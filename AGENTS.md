@@ -23,7 +23,7 @@ realization, constraint meanings and finite verification.
 Every agent must use [IntentBond](https://github.com/kbak/intentbond) for planning,
 implementation, and review. Read the development skill and its relevant references
 from the revision pinned in [requirements/intentbond.txt](requirements/intentbond.txt):
-[IntentBond skill](https://github.com/kbak/intentbond/blob/778c9c9c0acd78fb8c63a58c39c1a99992e4807c/intentbond/skills/intentbond/SKILL.md).
+[IntentBond skill](https://github.com/kbak/intentbond/blob/fa69e573c87ac427f7437caf66f6da15e5d83e75/intentbond/skills/intentbond/SKILL.md).
 Use the installed package's matching skill when available. If tooling is missing,
 follow [CONTRIBUTING.md](CONTRIBUTING.md); report a concrete blocker instead of
 silently skipping IntentBond.
