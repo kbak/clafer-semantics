@@ -12,7 +12,7 @@ import json
 import re
 import copy
 import compiler_profile as current
-import release060_profile
+from build_profiles import IMPORT_PROFILES, STRUCTURAL_060
 from pathlib import Path
 
 SCHEMA = "clafer-import/1"
@@ -290,10 +290,10 @@ def decode_ir(document, *, profile=current):
             if not re.fullmatch(IDENTIFIER, name):
                 reject("name_syntax", uid)
             fields = {"_abstract", "_initial", "_final", "_finalReferences"}
-            if profile is release060_profile:
+            if profile in STRUCTURAL_060:
                 fields.add("_enum")
             mods = exact(c["_modifiers"], fields, uid)
-            if profile is release060_profile and boolean(mods["_enum"], uid):
+            if profile in STRUCTURAL_060 and boolean(mods["_enum"], uid):
                 unsupported("enum", uid)
             reference_modifiers(mods["_finalReferences"], uid)
             for key in ("_abstract", "_initial", "_final"):
@@ -399,7 +399,7 @@ def validate_generation(g, source, ir, alloy, *, profile=current):
     if g["status"] != "captured" or g["backend"] != "als":
         unsupported("backend")
     # JSON true == 1 in Python; byte-canonical comparison preserves scalar types.
-    release060 = profile is release060_profile
+    release060 = profile in STRUCTURAL_060
     options = dict(OPTIONS, core=False, record_provenance=False) if release060 else OPTIONS
     if encoded(g["effective_options"]) != encoded(options):
         unsupported("options")
@@ -642,7 +642,7 @@ def validate_generation(g, source, ir, alloy, *, profile=current):
 
 @strict_boundary
 def import_bundle(directory, *, profile=current):
-    if profile not in (current, release060_profile):
+    if profile not in IMPORT_PROFILES:
         unsupported("version")
     p = Path(directory)
     manifest = loads((p / "manifest.json").read_bytes())
