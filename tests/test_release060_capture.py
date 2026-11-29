@@ -8,6 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/verification"))
+import candidate060_profile as candidate
 import compiler_profile as current
 import protocol as p
 import release060_profile as release
@@ -87,6 +88,35 @@ class ReleaseCaptureTests(unittest.TestCase):
         check(lambda r: r.update(schema=current.GENERATION), "unsupported:generation_version")
         check(lambda r: r["post_strings"]["_mDecls"][0]["_iClafer"].update(_card=[0, 0]),
               "unsupported:string_pass_changed_ir")
+
+    def test_tag_and_candidate_require_distinct_producers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "input.cfr"
+            source.write_text("a\n")
+            bundle = Path(tmp) / "release"
+            capture(source, self.exporter, self.build, {"root": 1, "a": 1}, bundle, profile=release)
+            with self.assertRaisesRegex(p.Rejection, "unsupported:version"):
+                p.import_bundle(bundle, profile=candidate)
+
+            # A candidate label on a tag build still fails the build check.
+            manifest_path = bundle / "manifest.json"
+            manifest = p.loads(manifest_path.read_bytes())
+            manifest["compiler_commit"] = candidate.PIN
+            manifest_path.write_bytes(p.encoded(manifest))
+            with self.assertRaisesRegex(p.Rejection, "unsupported:build_identity"):
+                p.import_bundle(bundle, profile=candidate)
+
+            # Matching compiler bytes cannot substitute for the paired IG archive.
+            manifest["compiler_commit"] = release.PIN
+            build_file = bundle / "build.json"
+            build = p.loads(build_file.read_bytes())
+            build["instance_generator_commit"] = candidate.IG_PIN
+            build["instance_generator_archive_sha256"] = candidate.IG_ARCHIVE
+            build_file.write_bytes(p.encoded(build))
+            manifest["inputs"]["build.json"] = p.digest(build_file.read_bytes())
+            manifest_path.write_bytes(p.encoded(manifest))
+            with self.assertRaisesRegex(p.Rejection, "unsupported:instance_generator_pin"):
+                p.import_bundle(bundle, profile=release)
 
     def test_metadata_probe_on_shared_fixture(self):
         source = ROOT / "tests/fixtures/importer/identities.cfr"

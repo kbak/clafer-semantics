@@ -1,7 +1,7 @@
-"""Exact identity of the sole admitted structural compiler revision.
+"""Exact identity of the default structural compiler revision.
 
 The immutable 0.5.8 release replaces the previously qualified prerelease. The
-candidate selector remains an alias; only this module selects current admission.
+candidate selector remains an alias; this module selects the default importer and bounded comparison.
 """
 from candidate_profile import (
     VERSION, PIN, ARCHIVE, SOURCE_TREE, EXPORTER, RESOLVER, GHC_VERSION,
