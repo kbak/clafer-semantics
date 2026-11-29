@@ -10,15 +10,25 @@ harness](bounded-comparison.md) supplies candidate pinning, scoped solver execut
 command replacement and replay; these remain outside the importer theorem. Broader Appendix 6
 realization does not enlarge the import whitelist.
 
-## 0.6.0 candidate capture and replay
+## 0.6.0 capture and replay
 
-Select `--profile 0.6.0-candidate` explicitly on both `capture.py capture` and
-`capture.py import` to qualify a bundle from the 0.6.0 library. Build the
-exporter and matching claferIG metadata probe with the same profile on
-`runtime.py` or `build.py`. The default importer and bounded-comparison
-harness retain the accepted 0.5.8 identity.
+Select `--profile 0.6.0` on `runtime.py` or `build.py` to build the exporter and
+metadata probe, and use the same selector on `capture.py capture` and
+`capture.py import`. The profile pairs the tagged [compiler](https://github.com/gsdlab/clafer/tree/6ca00eae77186514f344f2317b45441d37b5b069)
+and [claferIG](https://github.com/gsdlab/claferIG/tree/c2e677bcab3c7ef2d4bcb0eb55de3c934e564112).
+An explicitly configured release exporter uses `CLAFER_060_RELEASE_CAPTURE`.
 
-The candidate checks rich JSON and static Alloy from one library invocation.
+### 0.6.0 candidate capture and replay
+
+Use `--profile 0.6.0-candidate` for bundles made with the earlier
+[compiler](https://github.com/gsdlab/clafer/tree/a7c58d30a4c04c566e9a53b03d013cff19f192f0)
+and [claferIG](https://github.com/gsdlab/claferIG/tree/4c66e9e90c392d4d97c5c849d3fad8043833df38)
+pair. Each tag has the same source tree as its respective candidate.
+The exporter and wire schemas are shared. Each selector requires its own exact
+compiler commit, compiler archive and claferIG identity on replay.
+The default importer and bounded comparison use the accepted 0.5.8 profile.
+
+Both 0.6.0 profiles check rich JSON and static Alloy from one library invocation.
 Every declaration and implicit registry entry has a Boolean `_enum` modifier.
 Only `false` is admissible. The source audit also excludes enum declarations
 before desugaring. The exporter records the rich/core and provenance options.
@@ -27,7 +37,7 @@ is a zero card on unused abstract leaves. The returned declarations retain
 their rich bounds. The backend always rebuilds its UID map after lowering.
 The importer checks this map and the Alloy module returned by the generator
 even when every name maps to itself. See the
-[pinned generator](https://github.com/gsdlab/clafer/blob/a7c58d30a4c04c566e9a53b03d013cff19f192f0/src/Language/Clafer.hs#L632-L710).
+[pinned generator](https://github.com/gsdlab/clafer/blob/6ca00eae77186514f344f2317b45441d37b5b069/src/Language/Clafer.hs#L632-L710).
 
 ## Build and replay
 
@@ -195,12 +205,14 @@ separates these local observations from upstream equivalence reports.
 
 ## Artifacts and deterministic admission
 
-`manifest.json` uses schema `clafer-import/1`. The current adapter supports only
-the following exact compiler identity; all fields must match:
+`manifest.json` uses schema `clafer-import/1`. The importer checks every field against
+the selected profile. Omitting the selector uses `0.5.8`.
 
 | Profile | Compiler commit | Export schema | Generation receipt |
 | --- | --- | --- | --- |
-| 0.5.8 release | `dbc06d37ef23eb9186d1016e3bf678858621e92d` | `generic-aeson-0.5.8/1` | `clafer-generation/2` |
+| `0.5.8` | `dbc06d37ef23eb9186d1016e3bf678858621e92d` | `generic-aeson-0.5.8/1` | `clafer-generation/2` |
+| `0.6.0` | `6ca00eae77186514f344f2317b45441d37b5b069` | `generic-aeson-0.6.0/1` | `clafer-generation/3` |
+| `0.6.0-candidate` | `a7c58d30a4c04c566e9a53b03d013cff19f192f0` | `generic-aeson-0.6.0/1` | `clafer-generation/3` |
 
 Other revisions, including the earlier 0.5.8 prerelease
 `fca0deb9c766261f5c0d2ae57af4ba9b07e1279a`, 0.5.7 and 0.5.4, and mixed schemas

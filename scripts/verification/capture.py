@@ -7,8 +7,7 @@ import subprocess
 import sys
 import tempfile
 import compiler_profile as current
-import release060_profile
-from build_profiles import select
+from build_profiles import IMPORT_PROFILES, select
 from protocol import SCHEMA, Rejection, digest, encoded, import_bundle, loads, reject, seal_receipt, check_candidate_bounds, strict_boundary
 
 
@@ -60,7 +59,7 @@ def main():
     r.add_argument("bundle", type=Path)
     r.add_argument("--candidate", type=Path)
     for command in (c, r):
-        command.add_argument("--profile", choices=(current.NAME, release060_profile.NAME), default=current.NAME)
+        command.add_argument("--profile", choices=[p.NAME for p in IMPORT_PROFILES], default=current.NAME)
     args = p.parse_args()
     profile = select(args.profile)
     try:

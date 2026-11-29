@@ -108,7 +108,7 @@ The [earlier 0.6.0 candidate's birth test](https://github.com/gsdlab/clafer/blob
 omits current presence. Attachment supplies it at entry, but two nested next
 operators can reach the second absent state of a child whose parent survives.
 The [checked example](../Clafer/Behavioral/AnchorExamples.lean) distinguishes
-the two meanings there. The [0.6.0 release-branch implementation](https://github.com/gsdlab/clafer/blob/a7c58d30a4c04c566e9a53b03d013cff19f192f0/src/Language/Clafer/Intermediate/Core.hs#L292-L308)
+the two meanings there. The [tagged 0.6.0 implementation](https://github.com/gsdlab/clafer/blob/6ca00eae77186514f344f2317b45441d37b5b069/src/Language/Clafer/Intermediate/Core.hs#L292-L308)
 requires current presence for a nested context. Both the Haskell and Java core
 printers emit that conjunct under two nested next operators. The root specialization
 uses the assumption that the root is always live.

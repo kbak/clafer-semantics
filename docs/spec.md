@@ -3511,10 +3511,11 @@ and escaped, collision-distinct UIDs. Reject other compiler revisions, including
 the previous 0.5.8 prerelease, 0.5.7 and 0.5.4, and mixed schemas. Historical
 capture import and comparison replay use the original repository revision and
 matching tools; preserve their evidence unchanged.
-An explicitly selected [0.6.0 candidate](resolved-import.md#060-candidate-capture-and-replay)
-may capture and replay the same guarded fragment under its own producer,
-generation and export identities. Require the enum flag to be false on user
-declarations and registry entries, check the lowering of unused abstracts and
+The explicitly selected [0.6.0 release and candidate](resolved-import.md#060-capture-and-replay)
+may capture and replay the same guarded fragment. Both use the same generation
+and export schemas. Each requires its own compiler and claferIG commits and
+archives, including when the two versions have identical source trees.
+Require the enum flag to be false on user declarations and registry entries, check the lowering of unused abstracts and
 the rebuilt backend map, and reject cross-profile bundles in both directions.
 Check the modifier lists, decimal registry and exact default options
 without adding temporal, inherited-reference or primitive-value support.
