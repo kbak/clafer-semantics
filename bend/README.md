@@ -13,11 +13,15 @@ work through DPGraph, FormalCD and Clafer.
 | [Formula](../DPGraph/Formula.lean), `translate`, `translate_id`, `translate_comp` | [Formula](DPGraph/Formula.bend) and the same laws/proofs | Full bindings, including isolated vertices and parallel arrows; translation identity and composition |
 | [Interpretation.Satisfies / satisfies_translate](../DPGraph/Semantics.lean) | [Semantics](DPGraph/Semantics.bend) and the same laws/proofs | Both directions for arbitrary predicates on full arity diagrams; no whole-model reduct or category packaging yet |
 | [BendFoundation](../DPGraph/BendFoundation.lean) | [Examples](DPGraph/Examples.bend), [Fixture](DPGraph/Fixture.bend) | Concrete full-binding comparison; the parallel-arrow mutation challenges the supplied map's observation law |
+| [Basic / Morphism / Category](../DPGraph/Morphism.lean) | [Semantic graphs](DPGraph/semantic/Graph.bend), [diagrams](DPGraph/semantic/Diagram.bend), [laws](DPGraph/semantic/LAWS.bend), [proofs](DPGraph/semantic/PROOF.bend) | Total edges, certified maps and declarations; pointwise semantic equality, proof-insensitive morphisms, identity, composition, congruence and category laws |
+| [Interpretation.Satisfies](../DPGraph/Semantics.lean) | [Semantic satisfaction](DPGraph/semantic/Semantics.bend) | Certified bindings/models; both directions of translation and equality-respect, with arbitrary extensional meanings; whole-model restriction remains separate |
+| [Mathematical correspondence](../DPGraph/BendMorphism.lean) | [Semantic witnesses](DPGraph/semantic/Fixture.bend), [finite arity](DPGraph/semantic/Finite.bend) | General graph/map correspondence and arbitrary set representation; infinite vertices, parallel arrows, isolated bindings, equivalent descriptions and missing-declaration rejection |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
-Graph carriers need not be finite, decidable or `Data`. Graph maps contain affine
-functions; concrete observation code reconstructs maps for repeated runtime use.
+The original [graph presentation](DPGraph/Graph.bend) admits arbitrary native
+`Type` carriers. Its maps contain affine functions; concrete observation code
+reconstructs maps for repeated runtime use.
 Bend's single universe and proof types are not a translation of Lean's independent
 universe parameters and `Prop`. Whole-map units use the separately pinned,
 proved eta kernel described in the [assurance notes](../docs/bend-multiplicity.md#toolchain-and-assurance).
@@ -29,16 +33,34 @@ issues record delivered clauses and remaining gaps; a trace link does not mean
 that an entire requirement is delivered in each language. Bounded comparison
 does not establish cross-language equivalence.
 
-The [morphism port (#225)](https://github.com/kbak/clafer-semantics/issues/225)
-is blocked by a stronger equality difference: the checked
+Native equality has a stronger limitation: the checked
 [boundary example](kernel/extensionality/PROOF.bend) proves two functions equal
 at every live input of an inhabited domain, but refutes their whole-function
 equality and hence unrestricted function extensionality. Equality motives can
 use dead inputs unavailable to the pointwise proof. Erased fields can also hold
 dead `Empty` terms, so erasure does not supply Lean's proof-irrelevant certificates.
 The [Lean comparison](../tests/bend_extensionality.lean) proves function equality
-and certificate extensionality there. These checks document an obstruction;
-declaration-preserving morphisms and their required extensionality remain undelivered.
+and certificate extensionality there.
+
+The semantic presentation therefore uses pointwise equality of both vertex and
+arrow actions, ignoring certificate differences. Its abstract `Data` carriers
+represent copyable mathematical elements; they need not be finite, enumerable or
+decidable. Function descriptions are reusable, but erased code supplies no
+correctness evidence. Live realizers return actual images with equality and
+incidence proofs. A declaration includes a valid full binding and membership
+evidence; a morphism must preserve both. Signatures and graph objects also carry
+live endpoint evidence.
+
+Declarations and meanings carry live proofs that membership respects represented
+equality. This makes mathematical set equality explicit, without adding inference
+or isomorphism closure. Certified satisfaction requires valid binding and model
+maps; the underlying description-level equations are also available separately.
+The [Lean correspondence](../DPGraph/BendMorphism.lean) proves that every quiver
+has the total-edge presentation, maps correspond bijectively, semantic equality
+is ordinary mathematical map equality, and arbitrary declaration/meaning sets
+are representable. This justifies the representation; it is not a verified
+translation of Bend source into Lean. Native type theory and universe differences
+remain, and full Clafer correspondence is still the roadmap's destination.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing

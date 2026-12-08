@@ -1469,7 +1469,7 @@ Needs: impl
 
 `req~dpgraph-core~1`
 
-Implement SoSyM Appendix B.4, Definitions 6–9, using Mathlib `Quiver`,
+In Lean, implement SoSyM Appendix B.4, Definitions 6–9, using Mathlib `Quiver`,
 `Prefunctor` and bundled `CategoryTheory.Quiv`, with explicit independent symbol,
 arity vertex/arrow and carrier vertex/arrow universe parameters. Pin Mathlib to
 fc4f59e577feb1a4956671bc04ac18aaaf8cd842 and use Lean v4.36.0. A signature
@@ -1479,6 +1479,12 @@ Retain repeated arguments and isolated arity vertices. Do not impose categorical
 structure on carrier arrows, global finiteness, decidable equality or dependency
 closure. Explain the total-edge/dependent-sum correspondence. Provide the
 independently importable `DPGraph` with no `FormalCD`/`Clafer` dependencies.
+
+Bend may use a total-edge presentation with explicit source/target maps and
+semantic equality. Justify its correspondence with arbitrary mathematical
+graphs and full bindings. Copyable descriptions must carry live realization and
+incidence evidence when used as maps; erased annotations alone are not evidence.
+Do not impose finiteness, enumeration or decidable equality on the generic domain.
 
 Covers:
 - `intent~formalization-foundation~1`
@@ -1508,13 +1514,17 @@ A DP morphism is a graph morphism with a proof that translation maps every
 source declaration to a target declaration (SoSyM B.4, Definition 10).
 For a fixed signature, provide identity and composition, prove their declaration
 preservation, associativity and both unit laws, and provide extensionality from
-the underlying graph map and its vertex/arrow actions. Reuse `Prefunctor` laws.
+the underlying graph map and its vertex/arrow actions. Reuse `Prefunctor` laws in
+Lean. Bend may express these laws using semantic equality that compares both
+actions and ignores preservation-witness differences. Prove equivalence and
+composition congruence, and justify correspondence with mathematical map equality.
 There is no injectivity requirement and no inference-closure condition.
 
 Covers:
 - `intent~formalization-foundation~1`
+- `intent~parallel-bend-formalization~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Finite witnesses and failed preservation
 
@@ -1534,23 +1544,29 @@ local to these examples, not a restriction on the core.
 
 Covers:
 - `intent~formalization-foundation~1`
+- `intent~parallel-bend-formalization~1`
 
-Needs: impl, proof
+Needs: impl, proof, utest, itest
 
 ## Fixed-signature category
 
 `req~dpgraph-category~1`
 
-For each signature and fixed carrier vertex/arrow universes, provide a Mathlib
-`Category` instance on DP-graphs using exactly the existing `Hom`, identity and
+In Lean, for each signature and fixed carrier vertex/arrow universes, provide a
+Mathlib `Category` instance on DP-graphs using exactly the existing `Hom`, identity and
 composition from B.4 Definitions 9–10. Reuse their associativity, unit laws and
 extensionality. Keep carrier arrows as arbitrary quiver arrows; the category
 structure concerns maps between DP-graphs. Expose it through `import DPGraph`.
 
+In Bend, provide the corresponding objects, morphisms, operations and laws using
+the justified semantic equality. All operations must respect that equality;
+changing the proof witness must not change a morphism's mathematical identity.
+
 Covers:
 - `intent~formalization-foundation~1`
+- `intent~parallel-bend-formalization~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Abstract interpretation and satisfaction
 
@@ -1569,6 +1585,12 @@ Keep semantic vertex and arrow universes independent of signature and carrier
 universes. This abstract interface does not select concrete span predicate
 interpretations. No all-universes SetMap object, resizing axioms, solver or
 executable instance generation are included.
+
+In a representation with explicit semantic equality, predicate membership must
+respect that equality of full bindings. Carry and check this representation
+obligation explicitly; it is not an additional closure under graph isomorphism
+or inference. Prove satisfaction is independent of equivalent binding and model
+descriptions, as well as proving the translation condition above.
 
 Covers:
 - `intent~formalization-foundation~1`

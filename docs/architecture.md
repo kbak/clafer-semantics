@@ -28,6 +28,13 @@ Lean comparison fixtures stay under their owning public roots, and executable
 bridges under `tests/`. Both languages retain separate meanings, implementations
 and correctness proofs.
 
+The Bend graph layer also supplies a total-edge presentation with explicit
+semantic equality and live realization certificates. Its graph maps, declarations
+and meanings represent the same mathematical objects; they need not use Lean's
+native record or function equality. The [Bend index](../bend/README.md) records
+the correspondence proofs and the boundary between checked mathematical
+representation and direct cross-language equivalence.
+
 ## Behavioral extension boundary
 
 The [behavioral contract](behavioral-profile.md) provides an optional
@@ -202,7 +209,8 @@ boundaries.
 An explicit vertex/edge/source/target record is mathematically equivalent to
 endpoint-indexed arrows: take the total edge type `Σ x y, (x ⟶ y)` in one
 direction and the fiber `{e // source e = x ∧ target e = y}` in the other.
-This is an explanatory correspondence, not a new Lean equivalence theorem.
+The [Bend correspondence](../DPGraph/BendMorphism.lean) checks these roundtrips,
+a bijection on maps, composition and exact satisfaction membership.
 `Set (Formula σ G)` matches Definition 9 without global finiteness or decidable
 equality; finite lists, `Finset` and executable maps belong at algorithmic
 boundaries. `Quiv` also supplies the category and colimit interfaces. A local

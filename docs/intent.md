@@ -167,8 +167,10 @@ Needs: req
 `intent~parallel-bend-formalization~1`
 
 Develop a parallel Bend formalization of the accepted Clafer semantics, with
-comparable definitions, theorem statements and explicit assumptions. Lean remains
-the priority on `main`; Bend work integrates on `bend` through scoped topic PRs.
+comparable mathematical definitions, laws and explicit assumptions. Each language
+may use its own representation and semantic equality, justified by correspondence
+with the accepted mathematics; reproducing Lean's native equality is not a goal.
+Lean remains the priority on `main`; Bend work integrates on `bend` through scoped topic PRs.
 Follow `DPGraph -> FormalCD -> Clafer`, including the adopted behavioral semantics,
 using the [Bend roadmap](https://github.com/kbak/clafer-semantics/issues/220).
 The [Bend index](../bend/README.md) records delivered correspondence and gaps.
