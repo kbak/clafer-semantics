@@ -15,7 +15,8 @@ def main (args : List String) : IO Unit := do
     results := results.push <| Lean.toJson (observations collapse vshift eshift)
   IO.println <| (Lean.Json.arr results).compress
 
--- [utest->req~bend-graph-foundation~1]
+-- [utest->req~dpgraph-core~1]
+-- [utest->req~dpgraph-interpretation~1]
 def smokeTests : IO Unit := do
   unless observations false 0 0 == [0,2,4,5,6,1] &&
       observations true 0 0 == [0,0,0,5,6,0] do

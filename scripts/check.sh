@@ -75,7 +75,6 @@ done < "$validation_dir/tests.txt"
 
 # [itest->req~bend-local-multiplicity~1]
 # [itest->req~bend-initializer-guard~1]
-# [itest->req~bend-graph-foundation~1]
 run_step 'Bend proofs, Lean comparison and mutation' python3 bend/check.py
 
 python_tests=(python3 -m unittest discover -s tests -v)

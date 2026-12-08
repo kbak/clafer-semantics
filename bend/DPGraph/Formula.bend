@@ -2,7 +2,6 @@ import Base
 import ./Graph.bend as Graph
 
 # SoSyM Appendix 2 Definitions 7–8: signature (S,A,R), full binding.
-# [impl->req~bend-graph-foundation~1]
 # [impl->req~dpgraph-core~1]
 type Formula<-S: Type, -A: @-p: S -> Type,
              -R: @-p: S -> @-x: A(p) -> @-y: A(p) -> Type,

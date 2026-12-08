@@ -2,7 +2,6 @@ import Base
 
 # SoSyM Appendix 2 Definition 6: an unbundled graph is (V, E).
 # No finiteness, decidable equality or copyability is assumed.
-# [impl->req~bend-graph-foundation~1]
 # [impl->req~dpgraph-core~1]
 type GraphMap<-V: Type, -E: @-x: V -> @-y: V -> Type,
               -W: Type, -F: @-x: W -> @-y: W -> Type> is Type:

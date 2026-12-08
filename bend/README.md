@@ -23,9 +23,10 @@ universe parameters and `Prop`. At the pinned revision, a whole-map identity pro
 accepted by the front end fails BendTT; pointwise unit laws and whole-map
 associativity pass. No extensionality axiom is assumed. This unresolved obligation
 is retained in the [whole-map identity issue](https://github.com/kbak/clafer-semantics/issues/222).
-Shared requirement tags identify corresponding clauses; the scoped Bend requirement
-records the delivered obligations. These links and bounded comparison do not
-establish cross-language equivalence.
+Bend artifacts link to the same semantic requirements as Lean. The table and
+issues record delivered clauses and remaining gaps; a trace link does not mean
+that an entire requirement is delivered in each language. Bounded comparison
+does not establish cross-language equivalence.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing

@@ -4,7 +4,6 @@ import ./Formula.bend as Formula
 
 # SoSyM Appendix 2, satisfaction preceding Theorem 3 (legacy B.5).
 # An arbitrary predicate on full arity diagrams; no invariance premise.
-# [impl->req~bend-graph-foundation~1]
 # [impl->req~dpgraph-interpretation~1]
 def Satisfies(-S: Type, -A: @-p: S -> Type,
               -R: @-p: S -> @-x: A(p) -> @-y: A(p) -> Type,

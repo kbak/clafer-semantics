@@ -41,7 +41,9 @@ def expected(case, mutated=False):
     return vertices + edges + [accepted]
 
 
-# [itest->req~bend-graph-foundation~1]
+# [itest->req~dpgraph-core~1]
+# [itest->req~formula-translation~1]
+# [itest->req~dpgraph-interpretation~1]
 def check_foundation(command, environment, out):
     evidence = out / 'foundation'
     evidence.mkdir()

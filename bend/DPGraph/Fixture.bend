@@ -9,7 +9,7 @@ def vertex_shift(collapse: Bool, shift: Nat, n: Nat) -> Nat:
     case False{}: Nat.add(n,shift)
     case True{}: 0n
 
-# [impl->req~bend-graph-foundation~1]
+# [impl->req~dpgraph-core~1]
 # Named concrete map operation: preserve each parallel occurrence's label.
 def edge_shift(shift: Nat, label: Nat) -> Nat:
   Nat.add(label,shift)

@@ -32,7 +32,7 @@ abbrev signature : Signature where
 
 abbrev carrier : Quiv := Quiv.of Nat
 
--- [impl->req~bend-graph-foundation~1]
+-- [impl->req~dpgraph-core~1]
 def binding : Quiv.of Vertex ⥤q carrier where
   obj
     | .source => (0 : Nat)
@@ -59,7 +59,7 @@ def verdict (collapse : Bool) (vshift eshift : Nat) : Bool :=
   let b := ((formula.translate (mapping collapse vshift eshift)).binding).comp model
   (Nat.beq (b.obj .isolated) 4) && (Nat.beq (b.map Arrow.second) 6)
 
--- [proof->req~bend-graph-foundation~1]
+-- [proof->req~dpgraph-interpretation~1]
 theorem verdict_correct (collapse : Bool) (vshift eshift : Nat) :
     verdict collapse vshift eshift = true ↔
       interpretation.Satisfies model (formula.translate (mapping collapse vshift eshift)) := by
@@ -68,6 +68,7 @@ theorem verdict_correct (collapse : Bool) (vshift eshift : Nat) :
     simp only [Bool.and_eq_true, Nat.beq_eq]
   exact reflected _ _
 
+-- [proof->req~dpgraph-interpretation~1]
 theorem satisfaction_translation (collapse : Bool) (vshift eshift : Nat) :
     interpretation.Satisfies model (formula.translate (mapping collapse vshift eshift)) ↔
       interpretation.Satisfies ((mapping collapse vshift eshift).comp model) formula :=
@@ -79,7 +80,8 @@ def observations (collapse : Bool) (vshift eshift : Nat) : List Nat :=
   [b.obj .source, b.obj .target, b.obj .isolated,
    b.map Arrow.first, b.map Arrow.second, if verdict collapse vshift eshift then 1 else 0]
 
--- [utest->req~bend-graph-foundation~1]
+-- [utest->req~dpgraph-core~1]
+-- [utest->req~dpgraph-interpretation~1]
 theorem witnesses :
     observations false 0 0 = [0,2,4,5,6,1] ∧
     observations true 0 0 = [0,0,0,5,6,0] ∧

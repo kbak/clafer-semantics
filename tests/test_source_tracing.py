@@ -15,7 +15,7 @@ class LeanSourceTracingTests(unittest.TestCase):
     def test_pinned_checker_retains_bend_artifacts_at_actual_declarations(self):
         # [itest->req~bend-local-multiplicity~1]
         # [itest->req~bend-initializer-guard~1]
-        # [itest->req~bend-graph-foundation~1]
+        # [itest->req~intentbond-workflow~1]
         sources = ['bend/' + name for name in
                    ('model.bend', 'checker.bend', 'PROOF.bend', 'examples.bend')]
         sources += ['bend/initializer/' + name for name in
@@ -43,7 +43,7 @@ class LeanSourceTracingTests(unittest.TestCase):
             for item in items:
                 line = originals[item['path']].decode().splitlines()[item['line'] - 1]
                 self.assertIn('[' + item['type'] + '->req~', line)
-                allowed = ({'bend-graph-foundation', 'dpgraph-core', 'formula-translation',
+                allowed = ({'dpgraph-core', 'formula-translation',
                             'dpgraph-interpretation'} if '/DPGraph/' in item['path'] else
                            {'bend-initializer-guard'} if '/initializer/' in item['path'] else
                            {'bend-local-multiplicity'})
