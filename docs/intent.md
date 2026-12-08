@@ -162,6 +162,18 @@ the source revision separately from the paper. Research snapshots follow
 
 Needs: req
 
+## Evaluate alternative formalization tools on bounded experiments
+
+`intent~formalization-experiments~1`
+
+Use small, isolated experiments to assess alternative languages against known
+Clafer semantic boundaries and the existing Lean baseline. Keep their assumptions,
+proof scope, comparison evidence and maintenance status explicit. The
+[Bend multiplicity experiment](bend-multiplicity.md) evaluates independent meaning,
+checker correctness and mutation diagnostics without replacing the Lean foundation.
+
+Needs: req
+
 ## Consistent work by people and agents
 
 `intent~traceable-contributions~1`

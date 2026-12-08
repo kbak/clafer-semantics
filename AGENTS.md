@@ -23,7 +23,7 @@ realization, constraint meanings and finite verification.
 Every agent must use [IntentBond](https://github.com/kbak/intentbond) for planning,
 implementation, and review. Read the development skill and its relevant references
 from the revision pinned in [requirements/intentbond.txt](requirements/intentbond.txt):
-[IntentBond skill](https://github.com/kbak/intentbond/blob/fa69e573c87ac427f7437caf66f6da15e5d83e75/intentbond/skills/intentbond/SKILL.md).
+[IntentBond skill](https://github.com/kbak/intentbond/blob/29f91a040cb8cd1d1f699be6f3f3ddfcf9023f9e/intentbond/skills/intentbond/SKILL.md).
 Use the installed package's matching skill when available. If tooling is missing,
 follow [CONTRIBUTING.md](CONTRIBUTING.md); report a concrete blocker instead of
 silently skipping IntentBond.
@@ -98,3 +98,11 @@ and run IDs, execution diaries and handoff reports out of living docs; preserve
 source commits and hashes used as citations. Obey controller retention requirements:
 keep frozen package snapshots unchanged and required plans concise and current
 until the retention policy permits removal.
+
+## Bend
+
+When using Bend:
+- run `bend guide` to learn it
+- use `LAWS.bend` to keep important rules
+- run `bend PROOF.bend` before committing
+- parallelize the code whenever possible

@@ -12,6 +12,34 @@ SOURCE = 'DPGraph/Formula.lean'
 
 
 class LeanSourceTracingTests(unittest.TestCase):
+    def test_pinned_checker_retains_bend_artifacts_at_actual_declarations(self):
+        # [itest->req~bend-local-multiplicity~1]
+        sources = ['experimental/bend/' + name for name in
+                   ('model.bend', 'checker.bend', 'PROOF.bend', 'examples.bend')]
+        with tempfile.TemporaryDirectory(prefix="clafer-bend-trace-") as temporary:
+            root = Path(temporary)
+            originals = {}
+            for name in sources:
+                originals[name] = (ROOT / name).read_bytes()
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(originals[name])
+            output = root / 'evidence'
+            output.mkdir()
+            snapshot = Snapshot(root, 'bend-import-regression', 'worktree',
+                                [{'path': name, 'mode': '100644'} for name in sources])
+            jar = default_jar()
+            validate_jar(jar)
+            items, result, _ = export_items(snapshot, sources, jar, 'java', output, 'source')
+            self.assertEqual(result['status'], 'passed')
+            self.assertEqual({item['path'] for item in items}, set(sources))
+            self.assertTrue({'proof', 'impl', 'utest'} <= {item['type'] for item in items})
+            for item in items:
+                line = originals[item['path']].decode().splitlines()[item['line'] - 1]
+                self.assertIn('[' + item['type'] + '->req~bend-local-multiplicity~1]', line)
+            for name in sources:
+                self.assertEqual((root / name).read_bytes(), originals[name])
+
     def test_pinned_checker_retains_real_lean_artifacts_and_locations(self):
         # [itest->req~intentbond-workflow~1]
         source = (ROOT / SOURCE).read_bytes()

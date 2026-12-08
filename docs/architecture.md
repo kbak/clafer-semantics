@@ -17,6 +17,14 @@ public roots. Imports flow `Clafer -> FormalCD -> DPGraph -> Mathlib`.
 | `FormalCD` | Class-diagram metadata, morphisms, metamodel disciplines, restricted realization and bounded self-instantiation | [FormalCD](../FormalCD.lean), built on `DPGraph` |
 | `Clafer` | Resolved syntax, Shapes, MCS, Compile/gluing, constraint meanings and finite structural verification | [Clafer](../Clafer.lean), built on `FormalCD` |
 
+## Experimental implementations
+
+The separate [Bend experiment](bend-multiplicity.md) lives under
+`experimental/bend/`. It does not add a Lake package or public library root.
+Its Lean comparison fixture belongs to `Clafer/Examples`; the executable bridge
+belongs to `tests/`. Source meanings, executable decisions and correspondence
+proofs remain separate in the experiment as in the maintained Lean implementation.
+
 ## Behavioral extension boundary
 
 The [behavioral contract](behavioral-profile.md) provides an optional

@@ -3862,3 +3862,39 @@ Covers:
 - `intent~formalization-foundation~1`
 
 Needs: impl, proof
+
+## Bend local multiplicity
+
+`req~bend-local-multiplicity~1`
+
+Maintain an isolated experiment under `experimental/bend/` for the canonical
+finite basic-containment domain in the [experiment contract](bend-multiplicity.md).
+Represent every finite list of natural child counts, including empty parent
+collections and zero-child parents, with ownership and distinct identities
+built in. State optional `0..1` and mandatory `1..1` obligations independently
+of checker output. Prove both directions of acceptance iff every parent's
+count satisfies its selected bound, without a fixed carrier bound, proof holes,
+unsafe definitions or foreign assumptions. Recheck using pinned Bend `--verdict`.
+
+Expand the same candidates into the existing Lean structural checker. Compare
+both modes exhaustively for zero through three parents and zero through three
+children per parent, retaining rejects and independent expected outcomes.
+Check phone/camera counts `0`, `1`, `2`, empty parents, and exact-one `[1,1]`
+versus `[2,0]`. In an isolated copy replace only the checker with global-total
+counting: require a valid executable mutant, its wrong cross-parent result,
+and failure of the unchanged general proof at its soundness obligation.
+Require the original proof to pass again. Parse errors, missing prerequisites,
+timeouts and unrelated proof failures do not qualify as mutation detection.
+
+Pin tools and retain source-linked evidence outside the repository. Native Bend
+comment tracing and the complete experiment must run through the normal full
+validation; preserve existing Lean module ownership, kernel and coverage checks.
+No cross-language equivalence, full Clafer semantics, runtime verification or
+production Bend API is claimed. Initializers and temporal semantics remain out
+of scope.
+
+Covers:
+- `intent~formalization-experiments~1`
+- `intent~traceable-contributions~1`
+
+Needs: impl, proof, utest, itest

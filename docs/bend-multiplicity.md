@@ -1,0 +1,78 @@
+# Bend local multiplicity
+
+The [experimental Bend implementation](../experimental/bend/README.md) tests
+proof expression, induction, rewriting and diagnostic usefulness on one Clafer
+structural obligation. It preserves the existing Lean package and public roots.
+Its separate [requirement](spec.md#bend-local-multiplicity) does not
+expand the delivered [structural checker](structural-checker.md) fragment.
+
+## Domain and independent meaning
+
+A candidate is a finite list of natural child counts. Parent identities are list
+positions; the children of parent `p` have identities `(p, i)` for `i < count[p]`.
+This canonically represents finite basic containment forests with distinct
+parents, distinct children and exactly one owner per child. Zero-child parents
+remain present. Empty parent collections are admitted. The representation builds
+in ownership and disjointness, but never the multiplicity being checked.
+
+Each parent must have zero or one child in optional mode, or exactly one child
+in mandatory mode. `Model.Allowed` states this as natural-number equalities;
+`Model.Every` supplies one proof per parent as a recursive product. It is
+independent of checker output. `Laws.sound` and `Laws.complete` prove
+`check counts mode = true` iff this meaning holds, for arbitrary finite list
+lengths and natural counts. Counts use `Nat`, not wrapping machine integers.
+The checker uses Bend's parallel-call notation for independent local and
+remaining-parent checks, without a performance claim.
+
+Source: SoSyM §§5.3–5.4 and §6.2.3/Figure 23, via the
+[published source mapping](sources.md#published-locators-and-legacy-aliases),
+the existing `Configuration.Multiplicities` predicate, and the
+[phone/camera walkthrough](../Clafer/Examples/Walkthrough.lean).
+References, groups, inheritance, malformed ownership, arbitrary object labels,
+expressions, initializers and temporal behavior are outside this trial.
+
+## Lean comparison and mutation
+
+[BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) expands the same
+count vector to Lean's actual `Candidate` object and containment tables. A fresh
+root owns every parent; parent multiplicity is unrestricted and child
+multiplicity selects `optional` or `one`. The existing `Verification.check`
+evaluates the complete candidate. Model validity/support and concrete outcomes
+are kernel checked, and `verdict_correct` applies the existing checker theorem.
+
+The [comparison runner](../experimental/bend/check.py) enumerates both modes,
+zero through three parents, and zero through three children per parent. It
+compares exact results from Bend and the Lean checker with independently stated
+fixture expectations. This finite enumeration is evidence of agreement, not a
+proof that the encodings or full formalizations coincide.
+
+The mandatory `[1, 1]` candidate accepts, while `[2, 0]` rejects despite their
+equal totals. In an isolated copy, the runner replaces only the checker with a
+global-total check. It first verifies that the mutant is valid Bend code and
+actually accepts both candidates. It then requires the unchanged general proof
+to fail at `Laws.sound`, with expected/observed types rather than a parse error,
+missing tool or timeout. Meaning, laws and proof bytes must be unchanged. The
+original proof is checked again afterward. Optional phone counts `0`, `1`, `2`
+and the empty-parent boundary also have direct checked witnesses.
+
+## Toolchain and assurance
+
+[toolchain.json](../experimental/bend/toolchain.json) pins Bend source and Bun
+archives by checksum, plus BendTT's Lean toolchain. The runner verifies cached
+archives and restores source from them on every run. Kernel binary reuse requires
+a matching source/toolchain/build receipt. Bend's TypeScript checker and
+`--verdict` both accept the proof and example files; the latter checks the
+elaboration with the upstream BendTT kernel. The elaborated input, diagnostics,
+fixtures and results are retained outside source. No proof holes, open laws,
+unsafe definitions or foreign effects belong to the proof dependency closure.
+
+The upstream [Bend guide](https://github.com/bendlang/bend/blob/7ac3ae514b9b3f7caf9ba579e3a3fab012072554/guide/GUIDE.md)
+and [kernel](https://github.com/bendlang/bend/blob/7ac3ae514b9b3f7caf9ba579e3a3fab012072554/bend2/bendtt.lean)
+describe its live/dead distinction. This experiment does not independently audit
+that type theory, prove its elaborator correct, or verify the Bun/native runtime.
+The Lean comparison's runtime results are not fresh per-candidate kernel proofs.
+
+Full [repository validation](../CONTRIBUTING.md#setup-and-checks) runs this
+experiment as a required gate. Native IntentBond Bend comment importing retains
+coverage links at their original declarations; it does not itself check Bend
+proofs. The experiment's support status grants no scope or coverage exemption.

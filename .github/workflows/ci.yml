@@ -240,6 +240,18 @@ jobs:
           echo "CLAFER_ALLOY_CACHE=$RUNNER_TEMP/clafer-alloy-runtime" >> "$GITHUB_ENV"
           echo "CLAFER_COMPARISON_EVIDENCE=$RUNNER_TEMP/clafer-comparison-evidence" >> "$GITHUB_ENV"
           echo "CLAFER_CANDIDATE_EVIDENCE=$RUNNER_TEMP/clafer-candidate-evidence" >> "$GITHUB_ENV"
+      - name: Cache pinned Bend experiment tools
+        if: steps.selection.outputs.mode != 'docs'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/clafer-bend-tools
+          key: bend-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('experimental/bend/toolchain.json', 'experimental/bend/runtime.py') }}
+      - name: Prepare pinned Bend experiment tools
+        if: steps.selection.outputs.mode != 'docs'
+        run: |
+          python3 experimental/bend/runtime.py --cache "$RUNNER_TEMP/clafer-bend-tools"
+          echo "CLAFER_BEND_CACHE=$RUNNER_TEMP/clafer-bend-tools" >> "$GITHUB_ENV"
+          echo "CLAFER_BEND_EVIDENCE=$RUNNER_TEMP/bend-evidence" >> "$GITHUB_ENV"
       # [impl->req~intentbond-workflow~1]
       - name: Check source, traceability, and selected validation
         env:
@@ -298,5 +310,6 @@ jobs:
             ${{ runner.temp }}/clafer-comparison-evidence/
             ${{ runner.temp }}/clafer-candidate-evidence/
             ${{ runner.temp }}/python-tests/
+            ${{ runner.temp }}/bend-evidence/
           if-no-files-found: warn
           retention-days: 30

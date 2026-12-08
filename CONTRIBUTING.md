@@ -25,7 +25,7 @@ For a first look, use the [README build](README.md#get-started) and
 [Lean walkthrough](docs/getting-started.md). Building Lean examples requires
 Git and Lean; it does not provision the Haskell exporter or Alloy.
 
-For contribution checks, install Python 3.11+, Git, Java 17+ and Bash 4+.
+For full contribution checks, install Python 3.12+, Git, Java 17+ and Bash 4+.
 The [GitHub CLI](https://cli.github.com/) is needed only for the ticket helper and
 command-line GitHub operations. Full validation is exercised in CI on Linux
 x86_64 (Ubuntu 24.04); automatic Haskell exporter setup supports that platform.
@@ -176,6 +176,17 @@ execution receipts go beneath `CLAFER_TEST_EVIDENCE` (default system temporary
 directory), outside source; CI retains them with IntentBond evidence. Writable
 Alloy runtimes and comparison outputs are isolated per worker. This parallelizes
 execution without caching test verdicts or reducing candidate enumeration.
+
+### Bend experiment validation
+
+The full check also runs the [Bend multiplicity experiment](docs/bend-multiplicity.md).
+Its setup currently supports Linux x86_64 and requires Python 3.12+, elan and a
+C toolchain. It downloads checksum-pinned Bend and Bun archives and builds BendTT
+using Lean 4.34.0 alongside the repository's own Lean version. The first run needs
+network access; subsequent runs verify cached tool identities. Set
+`CLAFER_BEND_CACHE` to an external tools directory and optionally
+`CLAFER_BEND_EVIDENCE` to a fresh external evidence directory. Documentation-only
+validation does not provision or run Bend.
 
 ## Tickets and pull requests
 
