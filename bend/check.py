@@ -12,6 +12,7 @@ import tempfile
 from runtime import HERE, ROOT, digest, prepare
 from support import run, verdict
 from initializers import check_initializers
+from foundation import check_foundation
 
 
 def candidates():
@@ -62,13 +63,15 @@ def check(+xs: List<&2, Nat>, mode: Model.Mode) -> Bool:
 def check(out, cache):
     out = Path(out).resolve()
     if out.is_relative_to(ROOT):
-        raise ValueError("Keep experiment evidence outside the repository")
+        raise ValueError("Keep Bend evidence outside the repository")
     out.mkdir(parents=True, exist_ok=False)
     command, environment = prepare(cache)
     original = out / "original"
     original.mkdir()
-    for source in HERE.glob("*.bend"):
-        shutil.copyfile(source, original / source.name)
+    for source in HERE.rglob("*.bend"):
+        destination = original / source.relative_to(HERE)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
     verdict(command, original / "PROOF.bend", environment, out / "proof.log")
     verdict(command, original / "examples.bend", environment, out / "examples.log")
     # Retain the elaboration consumed by BendTT for inspection as well as its verdict.
@@ -112,6 +115,7 @@ def check(out, cache):
         "cross_language_equivalence_proved": False}, indent=2) + "\n")
     print("Bend kernel proofs, Lean comparison and global-count mutation passed.", flush=True)
     check_initializers(command, environment, out)
+    check_foundation(command, environment, out)
 
 
 if __name__ == "__main__":

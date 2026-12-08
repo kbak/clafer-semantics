@@ -119,7 +119,6 @@ def check_initializers(command, environment, out):
     evidence = out / "initializer"
     evidence.mkdir()
     original = out / "original" / "initializer"
-    shutil.copytree(HERE / "initializer", original)
     verdict(command, original / "PROOF.bend", environment, evidence / "proof.log")
     verdict(command, original / "examples.bend", environment, evidence / "examples.log")
     run([*command, str(original / "PROOF.bend"), "-o", str(evidence / "proof.bendtt")],

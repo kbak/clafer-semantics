@@ -3867,8 +3867,8 @@ Needs: impl, proof
 
 `req~bend-local-multiplicity~1`
 
-Maintain an isolated experiment under `experimental/bend/` for the canonical
-finite basic-containment domain in the [experiment contract](bend-multiplicity.md).
+Maintain the local multiplicity slice under `bend/` for the canonical
+finite basic-containment domain in the [multiplicity contract](bend-multiplicity.md).
 Represent every finite list of natural child counts, including empty parent
 collections and zero-child parents, with ownership and distinct identities
 built in. State optional `0..1` and mandatory `1..1` obligations independently
@@ -3894,7 +3894,7 @@ production Bend API is claimed. Initializers and temporal semantics remain out
 of scope.
 
 Covers:
-- `intent~formalization-experiments~1`
+- `intent~parallel-bend-formalization~1`
 - `intent~traceable-contributions~1`
 
 Needs: impl, proof, utest, itest
@@ -3931,7 +3931,48 @@ existing pinned CPU tooling. No cross-language equivalence, independent proof
 of the division algorithm, full initializer semantics or GPU execution is claimed.
 
 Covers:
-- `intent~formalization-experiments~1`
+- `intent~parallel-bend-formalization~1`
+- `intent~traceable-contributions~1`
+
+Needs: impl, proof, utest, itest
+
+## Bend graph foundation
+
+`req~bend-graph-foundation~1`
+
+Maintain the generic graph foundation under `bend/DPGraph/`, corresponding to
+SoSyM Appendix 2 Definitions 6–8 and 10 and the satisfaction argument preceding
+Theorem 3. Reuse the [existing graph contracts](architecture.md#dpgraph-core-and-models)
+and [source correspondence](sources.md#published-locators-and-legacy-aliases).
+Graphs retain arbitrary vertex types and dependent edge families; maps preserve
+incidence by their types. No finiteness, decidable equality or copyability premise
+may be added to the generic laws. Formula bindings retain all vertices and edges.
+
+Kernel-check pointwise vertex/edge identity laws, whole-map associativity,
+formula translation composition and both implications of satisfaction under
+translation for arbitrary predicates on full arity diagrams. Record the exact
+Bend/Lean correspondence and remaining whole-map identity obligation in the
+[Bend index](../bend/README.md). Do not claim equality of functions from pointwise
+agreement, full category packaging, independent Lean universe parameters, the
+whole-model reduct theorem or cross-language equivalence.
+
+Compare full concrete binding observations with Lean's existing graph-map and
+formula semantics, using an arity with an isolated vertex and parallel arrows,
+identity and noninjective maps, satisfying and failing predicates. Preserve
+independent expected observations. In an isolated copy, mutate only the supplied
+concrete map to discard a parallel-arrow label. Require a well-typed mutant,
+a changed concrete observation and failure of the unchanged parallel-arrow
+observation proof, with meanings and generic laws unchanged. This mutation tests
+the supplied map's intended action, not rejection of arbitrary graph maps by the
+generic transport theorem. Unrelated errors do not qualify; recheck the original.
+
+Run all existing and new proof/comparison/mutation gates on CPU with native trace
+locations. Preserve the previous Bend slice obligations during the directory move.
+Shared semantic documentation stays authoritative; performance and GPU work are
+outside this requirement.
+
+Covers:
+- `intent~parallel-bend-formalization~1`
 - `intent~traceable-contributions~1`
 
 Needs: impl, proof, utest, itest

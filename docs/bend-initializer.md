@@ -1,6 +1,6 @@
 # Bend initializer presence guard
 
-The [initializer slice](../experimental/bend/initializer/model.bend) checks the
+The [initializer slice](../bend/initializer/model.bend) checks the
 adopted declaration guard on an optional scalar reference in a fixed resolved
 context. It runs on CPU beside the [multiplicity slice](bend-multiplicity.md).
 The existing Lean package roots and production initializer semantics are unchanged.
@@ -52,7 +52,7 @@ checker is proved equivalent to `Initializers.Candidate.Guarded` with the actual
 empty/singleton head and target sets. It does not translate full Clafer syntax,
 run a frontend, or establish a full expression-evaluator correspondence theorem.
 
-The [runner](../experimental/bend/initializers.py) exhaustively pairs leaves
+The [runner](../bend/initializers.py) exhaustively pairs leaves
 `empty, 0, 1, 2, 6, 7` for division, nests each division on both sides of a further
 division by/into `2`, and includes both-sided nested zero-divisor witnesses.
 Every expression is tested with both presence values and targets `0, 1, 2, 3, 6, 7`.

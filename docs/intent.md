@@ -162,16 +162,23 @@ the source revision separately from the paper. Research snapshots follow
 
 Needs: req
 
-## Evaluate alternative formalization tools on bounded experiments
+## Parallel Bend formalization
 
-`intent~formalization-experiments~1`
+`intent~parallel-bend-formalization~1`
 
-Use small, isolated experiments to assess alternative languages against known
-Clafer semantic boundaries and the existing Lean baseline. Keep their assumptions,
-proof scope, comparison evidence and maintenance status explicit. The
-[Bend multiplicity](bend-multiplicity.md) and
-[initializer guard](bend-initializer.md) slices evaluate independent meaning,
-checker correctness and mutation diagnostics without replacing the Lean foundation.
+Develop a parallel Bend formalization of the accepted Clafer semantics, with
+comparable definitions, theorem statements and explicit assumptions. Lean remains
+the priority on `main`; Bend work integrates on `bend` through scoped topic PRs.
+Follow `DPGraph -> FormalCD -> Clafer`, including the adopted behavioral semantics,
+using the [Bend roadmap](https://github.com/kbak/clafer-semantics/issues/220).
+The [Bend index](../bend/README.md) records delivered correspondence and gaps.
+
+Reuse the shared requirements, semantic documents, source citations and decision
+history. Add Bend-specific notes only for representations, proof boundaries and
+unresolved differences. Native trace links identify declarations; shared IDs and
+bounded comparisons do not themselves prove equivalence. Preserve the accepted
+semantic domains rather than silently narrowing them to simplify a port.
+Run and check on CPU. Performance measurement and GPU work are deferred.
 
 Needs: req
 

@@ -1,4 +1,4 @@
-"""Provision the pinned Linux x86_64 Bend experiment tools outside source."""
+"""Provision the pinned Linux x86_64 Bend tools outside source."""
 
 import argparse
 import hashlib
@@ -14,7 +14,7 @@ from urllib.request import urlopen
 import zipfile
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
+ROOT = HERE.parent
 
 
 def digest(path):
@@ -37,7 +37,7 @@ def prepare(work):
     if work.is_relative_to(ROOT):
         raise ValueError("Keep Bend tools and evidence outside the repository")
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
-        raise RuntimeError("The pinned experiment setup supports Linux x86_64")
+        raise RuntimeError("The pinned Bend setup supports Linux x86_64")
     work.mkdir(parents=True, exist_ok=True)
     pin = json.loads((HERE / "toolchain.json").read_text())
     archive = work / "bend.tar.gz"

@@ -73,7 +73,7 @@ to IntentBond; build, kernel, axiom and semantic checks remain here.
 The pinned IntentBond also imports `#` coverage comments from Bend source,
 excluding strings and character literals and preserving original `.bend` paths
 and physical lines. Keep tags beside the corresponding definitions, proofs and
-witnesses as in Lean. The [Bend experiment](bend-multiplicity.md) has a source-import
+witnesses as in Lean. The [Bend multiplicity slice](bend-multiplicity.md) has a source-import
 regression and a required proof/comparison/mutation gate. A `proof` trace tag
 does not replace Bend's `--verdict` or establish correspondence to Lean.
 
