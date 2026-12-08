@@ -1725,10 +1725,19 @@ span reduction is existence of a link with the given endpoints, and family
 reduction is existence of an index evaluating to the target. Neither representation
 requires finite indices or decidable equality.
 
+Bend presents the dependent sum as an arbitrary total index carrier with
+ownership and evaluation maps. A source fiber retains a live ownership certificate
+and compares original indices, ignoring certificate differences. Prove equivalence
+between its global index isomorphisms and source-fiber bijections, preserving the
+complete actions on admitted indices. Supply the dependent-sum constructor and
+mathematical correspondence with arbitrary dependent families; no uniform or
+finite index bound is imposed.
+
 Covers:
 - `intent~formalization-foundation~1`
+- `intent~parallel-bend-formalization~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Set-valued spans and relation reduction
 
