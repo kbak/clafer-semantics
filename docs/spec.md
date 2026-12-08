@@ -1701,10 +1701,16 @@ The three universes are independent; distinct links may have equal endpoints.
 An isomorphism is a head equivalence commuting with both legs, including across
 head universes. Supply identity, symmetry and transitivity operations.
 
+Bend uses arbitrary abstract copyable carriers with live endpoint and head-map
+realizations. Both inverse equations and both endpoint equations remain required;
+certificate differences do not replace or identify link identities. Independent
+Lean universe parameters remain a documented language boundary.
+
 Covers:
 - `intent~formalization-foundation~1`
+- `intent~parallel-bend-formalization~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Span and indexed-family correspondence
 
@@ -1767,8 +1773,9 @@ asserts no categorical invertibility of arbitrary spans.
 
 Covers:
 - `intent~formalization-foundation~1`
+- `intent~parallel-bend-formalization~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 <a id="relation-composition-adopted-q1-correction"></a>
 
@@ -1811,8 +1818,9 @@ separate modules covered by the full build, kernel and axiom audits.
 
 Covers:
 - `intent~formalization-foundation~1`
+- `intent~parallel-bend-formalization~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Bounded semantic graph
 

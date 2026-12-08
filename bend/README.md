@@ -19,6 +19,7 @@ work through DPGraph, FormalCD and Clafer.
 | [ModelTransport](../DPGraph/ModelTransport.lean) | [Transport](DPGraph/transport/Transport.bend), [laws](DPGraph/transport/LAWS.bend), [proofs](DPGraph/transport/PROOF.bend) | Split-morphism injectivity and explicit model preimages under semantic equality; infinite-carrier witnesses refute both reversed directions |
 | [Whole-model correspondence](../DPGraph/BendRestriction.lean) | [Interpreted witnesses](DPGraph/restriction/Fixture.bend) | Exact model correspondence and restriction in Lean; finite/infinite observations, failed bare-map restriction, failed reflection and reversed-precomposition rejection |
 | [Mathematical correspondence](../DPGraph/BendMorphism.lean) | [Semantic witnesses](DPGraph/semantic/Fixture.bend), [finite arity](DPGraph/semantic/Finite.bend) | General graph/map correspondence and arbitrary set representation; infinite vertices, parallel arrows, isolated bindings, equivalent descriptions and missing-declaration rejection |
+| [Span.Basic](../DPGraph/Span/Basic.lean), [mathematical correspondence](../DPGraph/BendSpan.lean) | [Spans](DPGraph/span/Span.bend), [isomorphisms](DPGraph/span/Iso.bend), [laws](DPGraph/span/LAWS.bend), [proofs](DPGraph/span/PROOF.bend) | Individually identified links, live endpoint maps, head isomorphisms, reduction and inversion; parallel/empty/infinite witnesses |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -80,6 +81,14 @@ restriction operation. Surjectivity returns a certified preimage. The explicit
 true interpretation in its witnesses isolates the split laws; no such meaning
 restriction is imposed on the abstract theorems. Exact declaration-image
 reflection remains separate.
+
+Spans retain their arbitrary head carrier separately from both endpoint maps.
+Head isomorphisms return live images with inverse and endpoint equations; proofs
+travel with each image so composition does not need to copy affine proof
+functions. The Lean correspondence shows that this evidence describes exactly
+ordinary head isomorphisms. Reduction preserves endpoint membership, while
+inversion swaps legs and retains every link. Indexed families, set-valuedness
+and pullback composition remain subsequent slices.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
