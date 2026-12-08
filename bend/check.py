@@ -15,6 +15,7 @@ from initializers import check_initializers
 from foundation import check_foundation
 from kernel_checks import check_kernel
 from semantic_equality import check_semantic_equality
+from model_restriction import check_model_restriction
 
 
 def candidates():
@@ -124,6 +125,7 @@ def check(out, cache):
     check_initializers(command, environment, out)
     check_foundation(command, environment, out)
     check_semantic_equality(command, environment, out)
+    check_model_restriction(command, environment, out)
 
 
 if __name__ == "__main__":

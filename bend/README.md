@@ -14,7 +14,9 @@ work through DPGraph, FormalCD and Clafer.
 | [Interpretation.Satisfies / satisfies_translate](../DPGraph/Semantics.lean) | [Semantics](DPGraph/Semantics.bend) and the same laws/proofs | Both directions for arbitrary predicates on full arity diagrams; no whole-model reduct or category packaging yet |
 | [BendFoundation](../DPGraph/BendFoundation.lean) | [Examples](DPGraph/Examples.bend), [Fixture](DPGraph/Fixture.bend) | Concrete full-binding comparison; the parallel-arrow mutation challenges the supplied map's observation law |
 | [Basic / Morphism / Category](../DPGraph/Morphism.lean) | [Semantic graphs](DPGraph/semantic/Graph.bend), [diagrams](DPGraph/semantic/Diagram.bend), [laws](DPGraph/semantic/LAWS.bend), [proofs](DPGraph/semantic/PROOF.bend) | Total edges, certified maps and declarations; pointwise semantic equality, proof-insensitive morphisms, identity, composition, congruence and category laws |
-| [Interpretation.Satisfies](../DPGraph/Semantics.lean) | [Semantic satisfaction](DPGraph/semantic/Semantics.bend) | Certified bindings/models; both directions of translation and equality-respect, with arbitrary extensional meanings; whole-model restriction remains separate |
+| [Interpretation.Satisfies](../DPGraph/Semantics.lean) | [Semantic satisfaction](DPGraph/semantic/Semantics.bend) | Certified bindings/models; both directions of translation and equality-respect, with arbitrary extensional meanings |
+| [IsModel / Model / reduct](../DPGraph/Semantics.lean) | [Whole models](DPGraph/restriction/Model.bend), [laws](DPGraph/restriction/LAWS.bend), [proofs](DPGraph/restriction/PROOF.bend) | Universal declaration satisfaction; certified restriction by precomposition, identity/composition, certificate independence and semantic congruence |
+| [Whole-model correspondence](../DPGraph/BendRestriction.lean) | [Interpreted witnesses](DPGraph/restriction/Fixture.bend) | Exact model correspondence and restriction in Lean; finite/infinite observations, failed bare-map restriction, failed reflection and reversed-precomposition rejection |
 | [Mathematical correspondence](../DPGraph/BendMorphism.lean) | [Semantic witnesses](DPGraph/semantic/Fixture.bend), [finite arity](DPGraph/semantic/Finite.bend) | General graph/map correspondence and arbitrary set representation; infinite vertices, parallel arrows, isolated bindings, equivalent descriptions and missing-declaration rejection |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
@@ -61,6 +63,18 @@ is ordinary mathematical map equality, and arbitrary declaration/meaning sets
 are representable. This justifies the representation; it is not a verified
 translation of Bend source into Lean. Native type theory and universe differences
 remain, and full Clafer correspondence is still the roadmap's destination.
+
+Whole-model restriction quantifies over every declared full binding. It constructs
+the restricted map and its live satisfaction proof from the DP morphism's
+preservation evidence and the target model. The native identity/composition and
+congruence laws compare retained maps using semantic equality. The Lean
+correspondence proves exact whole-model satisfaction, its invariance under
+mathematical map equality, a bijection on models and agreement with the existing
+restriction operation. It remains a mathematical model of the representation.
+The interpreted witnesses use the existing finite collapse/swap graphs with a
+pointwise “every arrow maps to True” meaning, plus an infinite carrier. This is an
+illustrative interpretation, not the paper's concrete span semantics.
+Split-morphism consequences and exact declaration-image reflection remain separate.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
