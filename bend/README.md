@@ -16,6 +16,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Basic / Morphism / Category](../DPGraph/Morphism.lean) | [Semantic graphs](DPGraph/semantic/Graph.bend), [diagrams](DPGraph/semantic/Diagram.bend), [laws](DPGraph/semantic/LAWS.bend), [proofs](DPGraph/semantic/PROOF.bend) | Total edges, certified maps and declarations; pointwise semantic equality, proof-insensitive morphisms, identity, composition, congruence and category laws |
 | [Interpretation.Satisfies](../DPGraph/Semantics.lean) | [Semantic satisfaction](DPGraph/semantic/Semantics.bend) | Certified bindings/models; both directions of translation and equality-respect, with arbitrary extensional meanings |
 | [IsModel / Model / reduct](../DPGraph/Semantics.lean) | [Whole models](DPGraph/restriction/Model.bend), [laws](DPGraph/restriction/LAWS.bend), [proofs](DPGraph/restriction/PROOF.bend) | Universal declaration satisfaction; certified restriction by precomposition, identity/composition, certificate independence and semantic congruence |
+| [ModelTransport](../DPGraph/ModelTransport.lean) | [Transport](DPGraph/transport/Transport.bend), [laws](DPGraph/transport/LAWS.bend), [proofs](DPGraph/transport/PROOF.bend) | Split-morphism injectivity and explicit model preimages under semantic equality; infinite-carrier witnesses refute both reversed directions |
 | [Whole-model correspondence](../DPGraph/BendRestriction.lean) | [Interpreted witnesses](DPGraph/restriction/Fixture.bend) | Exact model correspondence and restriction in Lean; finite/infinite observations, failed bare-map restriction, failed reflection and reversed-precomposition rejection |
 | [Mathematical correspondence](../DPGraph/BendMorphism.lean) | [Semantic witnesses](DPGraph/semantic/Fixture.bend), [finite arity](DPGraph/semantic/Finite.bend) | General graph/map correspondence and arbitrary set representation; infinite vertices, parallel arrows, isolated bindings, equivalent descriptions and missing-declaration rejection |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
@@ -74,7 +75,11 @@ restriction operation. It remains a mathematical model of the representation.
 The interpreted witnesses use the existing finite collapse/swap graphs with a
 pointwise “every arrow maps to True” meaning, plus an infinite carrier. This is an
 illustrative interpretation, not the paper's concrete span semantics.
-Split-morphism consequences and exact declaration-image reflection remain separate.
+Split-morphism injectivity and surjectivity use the same equality and actual
+restriction operation. Surjectivity returns a certified preimage. The explicit
+true interpretation in its witnesses isolates the split laws; no such meaning
+restriction is imposed on the abstract theorems. Exact declaration-image
+reflection remains separate.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
