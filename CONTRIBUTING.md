@@ -184,7 +184,7 @@ execution without caching test verdicts or reducing candidate enumeration.
 ### Bend validation
 
 The full check also runs all [Bend](bend/README.md) proof, comparison and mutation
-gates on CPU.
+gates.
 Its setup currently supports Linux x86_64 and requires Python 3.12+, elan and a
 C toolchain. It downloads checksum-pinned Bend and Bun archives and builds BendTT
 using Lean 4.34.0 alongside the repository's own Lean version. The first run needs

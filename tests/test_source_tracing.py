@@ -13,8 +13,6 @@ SOURCE = 'DPGraph/Formula.lean'
 
 class LeanSourceTracingTests(unittest.TestCase):
     def test_pinned_checker_retains_bend_artifacts_at_actual_declarations(self):
-        # [itest->req~bend-local-multiplicity~1]
-        # [itest->req~bend-initializer-guard~1]
         # [itest->req~intentbond-workflow~1]
         sources = ['bend/' + name for name in
                    ('model.bend', 'checker.bend', 'PROOF.bend', 'examples.bend')]
@@ -45,8 +43,10 @@ class LeanSourceTracingTests(unittest.TestCase):
                 self.assertIn('[' + item['type'] + '->req~', line)
                 allowed = ({'dpgraph-core', 'formula-translation',
                             'dpgraph-interpretation'} if '/DPGraph/' in item['path'] else
-                           {'bend-initializer-guard'} if '/initializer/' in item['path'] else
-                           {'bend-local-multiplicity'})
+                           {'behavioral-structural-compatibility', 'behavioral-integer-arithmetic',
+                            'behavioral-integer-coercion'} if '/initializer/' in item['path'] else
+                           {'clafer-structural-satisfaction', 'clafer-finite-checker',
+                            'clafer-checker-witnesses'})
                 self.assertTrue(any('->req~' + name + '~1]' in line for name in allowed))
             for name in sources:
                 self.assertEqual((root / name).read_bytes(), originals[name])

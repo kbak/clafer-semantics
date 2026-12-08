@@ -78,8 +78,8 @@ language contributes its own artifact links to the same contract. Record port
 status and proof gaps in the [Bend index](../bend/README.md) and issues, rather than
 creating a parallel requirement or documentation hierarchy.
 
-The [Bend multiplicity slice](bend-multiplicity.md) has a source-import
-regression and a required proof/comparison/mutation gate. A `proof` trace tag
+The [Bend validation gates](../CONTRIBUTING.md#bend-validation) and native
+source-import regression remain required. A `proof` trace tag
 does not replace Bend's `--verdict` or establish correspondence to Lean.
 
 ## Scope selection

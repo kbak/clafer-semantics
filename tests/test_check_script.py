@@ -61,7 +61,7 @@ fi
                 self.assertTrue(any("runtime.py lake env python3 scripts/run_tests.py --jobs 2" in call for call in calls))
                 self.assertEqual(any("leanchecker" in call for call in calls), code == 0)
 
-    # [utest->req~bend-local-multiplicity~1]
+    # [itest->req~lean-validation~1]
     def test_bend_failure_prevents_successful_full_validation(self):
         result, calls = self.run_check(fail="bend/check.py")
         self.assertEqual(result.returncode, 23)

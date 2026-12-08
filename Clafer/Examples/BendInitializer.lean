@@ -30,6 +30,7 @@ def Expr.divide (left right : Expr) : Expr := left ++ right ++ [.divide]
 /-- Outer none is undefined; inner none is a defined empty collection. -/
 abbrev Observation := Option (Option Int)
 
+-- [impl->req~behavioral-integer-coercion~1]
 def step (stack : List Observation) (token : Token) : Except String (List Observation) :=
   match token, stack with
   | .empty, _ => .ok (some none :: stack)
@@ -39,7 +40,7 @@ def step (stack : List Observation) (token : Token) : Except String (List Observ
       (right.map (·.getD 0))).map some :: rest)
   | .divide, _ => .error "division requires two operands"
 
--- [impl->req~bend-initializer-guard~1]
+-- [impl->req~behavioral-integer-arithmetic~1]
 /-- Reuse actual mathematical partial arithmetic, including its zero-divisor guard.
 Defined empty collections contribute zero to the arithmetic sum coercion.
 Malformed serialization is an error, distinct from an undefined RHS observation.
@@ -66,7 +67,7 @@ def checkObservation (present : Bool) (target : Nat) (rhs : Observation) : Bool 
     | _ => false
   else true
 
--- [proof->req~bend-initializer-guard~1]
+-- [proof->req~behavioral-structural-compatibility~1]
 theorem observation_correct (present : Bool) (target : Nat) (rhs : Observation) :
     checkObservation present target rhs = true ↔
       Initializers.Candidate.Guarded (heads present) (targets present target) (rhs.map values) := by
@@ -87,7 +88,8 @@ theorem check_correct (expr : Expr) (present : Bool) (target : Nat) :
   | error message => simp [check, h, Except.map]
   | ok rhs => simp [check, h, Except.map, observation_correct]
 
--- [utest->req~bend-initializer-guard~1]
+-- [utest->req~behavioral-structural-compatibility~1]
+-- [utest->req~behavioral-integer-arithmetic~1]
 theorem absent_division_by_zero :
     observe (.divide (.literal 6) (.literal 0)) = .ok none ∧
     check (.divide (.literal 6) (.literal 0)) false 3 = .ok true ∧
@@ -96,6 +98,7 @@ theorem absent_division_by_zero :
     List.foldlM, Arithmetic.Binary.eval, Arithmetic.Binary.apply, checkObservation,
     Except.map, bind, pure, Except.bind, Except.pure]
 
+-- [utest->req~behavioral-integer-coercion~1]
 theorem empty_and_scalar :
     observe .empty = .ok (some none) ∧ check .empty true 0 = .ok false ∧
     observe (.divide .empty (.literal 2)) = .ok (some (some 0)) ∧

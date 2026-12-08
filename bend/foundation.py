@@ -1,4 +1,4 @@
-"""Replay generic graph laws and compare full binding observations on CPU."""
+"""Replay generic graph laws and compare full binding observations."""
 
 import itertools
 import json

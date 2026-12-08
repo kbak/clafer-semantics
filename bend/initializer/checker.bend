@@ -11,7 +11,7 @@ def matches(target: Nat, rhs: Model.Observation) -> Bool:
     case Model.Scalar{value}:
       Nat.is_eq(value, target)
 
-# [impl->req~bend-initializer-guard~1]
+# [impl->req~behavioral-structural-compatibility~1]
 def guarded(present: Bool, target: Nat, rhs: Model.Observation) -> Bool:
   match present:
     case False{}:

@@ -1,10 +1,12 @@
 # Bend local multiplicity
 
-The [Bend implementation](../bend/README.md) tests
-proof expression, induction, rewriting and diagnostic usefulness on one Clafer
-structural obligation. It preserves the existing Lean package and public roots.
-Its separate [requirement](spec.md#bend-local-multiplicity) does not
-expand the delivered [structural checker](structural-checker.md) fragment.
+The [Bend implementation](../bend/README.md) specializes the shared
+[structural satisfaction](spec.md#whole-model-structural-satisfaction-and-interpretation)
+and [finite checker](spec.md#finite-structural-checker-and-input-protocol) contracts
+to basic containment. This note records its representation and proof/comparison
+limits; it does not expand the delivered [structural checker](structural-checker.md)
+fragment. Its boundary examples trace to the existing
+[checker witnesses](spec.md#structural-checker-boundary-and-mutation-witnesses).
 
 ## Domain and independent meaning
 

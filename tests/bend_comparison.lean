@@ -15,7 +15,7 @@ def main (args : List String) : IO Unit := do
     results := results.push <| Lean.toJson (verdict optionalChild counts)
   IO.println <| (Lean.Json.arr results).compress
 
--- [utest->req~bend-local-multiplicity~1]
+-- [utest->req~clafer-checker-witnesses~1]
 def smokeTests : IO Unit := do
   unless verdict false [1, 1] && !verdict false [2, 0] &&
       verdict true [0] && verdict true [1] && !verdict true [2] do

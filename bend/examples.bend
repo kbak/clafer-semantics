@@ -2,7 +2,7 @@ import Base
 import ./checker.bend as Checker
 import ./model.bend as Model
 
-# [utest->req~bend-local-multiplicity~1]
+# [utest->req~clafer-checker-witnesses~1]
 def no_camera() -> {Checker.check([0n], Model.Optional{}) == True{} : Bool}:
   {==}
 

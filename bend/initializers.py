@@ -55,7 +55,6 @@ def expression(code):
 
 def evaluate(command, directory, environment, cases, evidence, prefix):
     results = []
-    # A value main uses CPU normalization, with no native/GPU launch.
     for start in range(0, len(cases), 96):
         calls = []
         for case in cases[start:start + 96]:
@@ -114,7 +113,9 @@ def mutate(source):
 def guarded(''' + guard + "\ndef check(" + check
 
 
-# [itest->req~bend-initializer-guard~1]
+# [itest->req~behavioral-structural-compatibility~1]
+# [itest->req~behavioral-integer-arithmetic~1]
+# [itest->req~behavioral-integer-coercion~1]
 def check_initializers(command, environment, out):
     evidence = out / "initializer"
     evidence.mkdir()

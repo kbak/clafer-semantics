@@ -26,7 +26,7 @@ Shared semantic documents remain authoritative. The Bend index records exact
 correspondence, representation differences and remaining proof obligations.
 Lean comparison fixtures stay under their owning public roots, and executable
 bridges under `tests/`. Both languages retain separate meanings, implementations
-and correctness proofs, with CPU-only validation and no performance claims.
+and correctness proofs.
 
 ## Behavioral extension boundary
 

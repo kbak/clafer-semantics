@@ -107,7 +107,6 @@ semantic documents and source requirements. Ports reuse existing semantic
 requirement IDs; a new implementation does not create a new requirement. Record
 correspondence and proof limits in `bend/README.md`, without duplicating the
 semantic documentation.
-CPU only; performance measurement and GPU work are deferred.
 
 When using Bend:
 - run `bend guide` to learn it

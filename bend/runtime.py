@@ -31,7 +31,7 @@ def download(url, path, expected):
     path.write_bytes(data)
 
 
-# [impl->req~bend-local-multiplicity~1]
+# [impl->req~lean-validation~1]
 def prepare(work):
     work = Path(work).resolve()
     if work.is_relative_to(ROOT):

@@ -4,7 +4,7 @@ Parallel formalization on the `bend` integration branch; topic PRs target `bend`
 Lean remains the priority on `main`. The [shared intent](../docs/intent.md),
 [requirements](../docs/spec.md) and [source map](../docs/sources.md) own the semantics.
 The [roadmap](https://github.com/kbak/clafer-semantics/issues/220) orders the remaining
-work through DPGraph, FormalCD and Clafer. CPU only; performance work is deferred.
+work through DPGraph, FormalCD and Clafer.
 
 | Lean correspondence | Bend declarations | Delivered boundary |
 | --- | --- | --- |
@@ -13,8 +13,8 @@ work through DPGraph, FormalCD and Clafer. CPU only; performance work is deferre
 | [Formula](../DPGraph/Formula.lean), `translate`, `translate_comp` | [Formula](DPGraph/Formula.bend) and the same laws/proofs | Full bindings, including isolated vertices and parallel arrows; translation composition |
 | [Interpretation.Satisfies / satisfies_translate](../DPGraph/Semantics.lean) | [Semantics](DPGraph/Semantics.bend) and the same laws/proofs | Both directions for arbitrary predicates on full arity diagrams; no whole-model reduct or category packaging yet |
 | [BendFoundation](../DPGraph/BendFoundation.lean) | [Examples](DPGraph/Examples.bend), [Fixture](DPGraph/Fixture.bend) | Concrete full-binding comparison; the parallel-arrow mutation challenges the supplied map's observation law |
-| [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity contract](../docs/bend-multiplicity.md) |
-| [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer guard contract](../docs/bend-initializer.md) |
+| [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
+| [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
 Graph carriers need not be finite, decidable or `Data`. Graph maps contain affine
 functions; concrete observation code reconstructs maps for repeated runtime use.

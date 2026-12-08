@@ -39,7 +39,10 @@ def evaluate(command, directory, environment, cases, log):
 
 def mutate(source):
     """Replace only checker code, retaining the independent meaning and laws."""
-    before = source[:source.index("# [impl->req~bend-local-multiplicity~1]")]
+    marker = "def check("
+    if source.count(marker) != 1:
+        raise RuntimeError("Missing unique multiplicity checker mutation site")
+    before = source[:source.index(marker)]
     return before + '''def total(xs: List<&2, Nat>) -> Nat:
   match xs:
     case Nil{}:
@@ -59,7 +62,8 @@ def check(+xs: List<&2, Nat>, mode: Model.Mode) -> Bool:
 '''
 
 
-# [itest->req~bend-local-multiplicity~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
 def check(out, cache):
     out = Path(out).resolve()
     if out.is_relative_to(ROOT):

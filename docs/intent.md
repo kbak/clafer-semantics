@@ -178,7 +178,7 @@ history. Add Bend-specific notes only for representations, proof boundaries and
 unresolved differences. Native trace links identify declarations; shared IDs and
 bounded comparisons do not themselves prove equivalence. Preserve the accepted
 semantic domains rather than silently narrowing them to simplify a port.
-Run and check on CPU. Performance measurement and GPU work are deferred.
+Performance measurement is not a current priority.
 
 Needs: req
 
