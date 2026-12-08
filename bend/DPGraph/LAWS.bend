@@ -5,6 +5,22 @@ import ./Graph.bend as Graph
 import ./Formula.bend as Formula
 import ./Semantics.bend as Semantics
 
+law identity_left:
+  for -V: Type
+  for -E: @-x: V -> @-y: V -> Type
+  for -W: Type
+  for -F: @-x: W -> @-y: W -> Type
+  for f: Graph.GraphMap<V,E,W,F>
+  {Graph.compose(V,E,V,E,W,F,Graph.identity(V,E),f) == f : Graph.GraphMap<V,E,W,F>}
+
+law identity_right:
+  for -V: Type
+  for -E: @-x: V -> @-y: V -> Type
+  for -W: Type
+  for -F: @-x: W -> @-y: W -> Type
+  for f: Graph.GraphMap<V,E,W,F>
+  {Graph.compose(V,E,W,F,W,F,f,Graph.identity(W,F)) == f : Graph.GraphMap<V,E,W,F>}
+
 law identity_left_vertex:
   for -V: Type
   for -E: @-x: V -> @-y: V -> Type
@@ -61,6 +77,15 @@ law compose_assoc:
   for h: Graph.GraphMap<U,G,Z,H>
   {Graph.compose(V,E,U,G,Z,H,Graph.compose(V,E,W,F,U,G,f,g),h) ==
    Graph.compose(V,E,W,F,Z,H,f,Graph.compose(W,F,U,G,Z,H,g,h)) : Graph.GraphMap<V,E,Z,H>}
+
+law translate_id:
+  for -S: Type
+  for -A: @-p: S -> Type
+  for -R: @-p: S -> @-x: A(p) -> @-y: A(p) -> Type
+  for -V: Type
+  for -E: @-x: V -> @-y: V -> Type
+  for phi: Formula.Formula<S,A,R,V,E>
+  {Formula.translate(S,A,R,V,E,V,E,phi,Graph.identity(V,E)) == phi : Formula.Formula<S,A,R,V,E>}
 
 law translate_comp:
   for -S: Type

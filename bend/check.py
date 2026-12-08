@@ -13,6 +13,7 @@ from runtime import HERE, ROOT, digest, prepare
 from support import run, verdict
 from initializers import check_initializers
 from foundation import check_foundation
+from kernel_checks import check_kernel
 
 
 def candidates():
@@ -76,6 +77,7 @@ def check(out, cache):
         destination = original / source.relative_to(HERE)
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, destination)
+    check_kernel(command, environment, out, cache)
     verdict(command, original / "PROOF.bend", environment, out / "proof.log")
     verdict(command, original / "examples.bend", environment, out / "examples.log")
     # Retain the elaboration consumed by BendTT for inspection as well as its verdict.

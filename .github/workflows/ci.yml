@@ -245,7 +245,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/clafer-bend-tools
-          key: bend-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bend/toolchain.json', 'bend/runtime.py') }}
+          key: bend-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bend/toolchain.json', 'bend/runtime.py', 'bend/kernel-adequacy.patch') }}
       - name: Prepare pinned Bend tools
         if: steps.selection.outputs.mode != 'docs'
         run: |

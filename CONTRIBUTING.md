@@ -186,7 +186,8 @@ execution without caching test verdicts or reducing candidate enumeration.
 The full check also runs all [Bend](bend/README.md) proof, comparison and mutation
 gates.
 Its setup currently supports Linux x86_64 and requires Python 3.12+, elan and a
-C toolchain. It downloads checksum-pinned Bend and Bun archives and builds BendTT
+C toolchain and `patch`. It downloads checksum-pinned Bend and Bun archives and
+the [proved eta kernel](docs/bend-multiplicity.md#toolchain-and-assurance), building it
 using Lean 4.34.0 alongside the repository's own Lean version. The first run needs
 network access; subsequent runs verify cached tool identities. Set
 `CLAFER_BEND_CACHE` to an external tools directory and optionally
