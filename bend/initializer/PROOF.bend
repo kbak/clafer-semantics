@@ -68,10 +68,10 @@ def guarded_complete(+present: Bool, +target: Nat, +rhs: Model.Observation,
     case True{}:
       matches_complete(target, rhs, valid)
 
-# [proof->req~bend-initializer-guard~1]
+# [proof->req~behavioral-structural-compatibility~1]
 def Laws.sound(expr, present, target, accepted):
   guarded_sound(present, target, Eval.eval(expr), accepted)
 
-# [proof->req~bend-initializer-guard~1]
+# [proof->req~behavioral-structural-compatibility~1]
 def Laws.complete(expr, present, target, valid):
   guarded_complete(present, target, Eval.eval(expr), valid)

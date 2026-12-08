@@ -1,4 +1,4 @@
-"""Shared CPU proof invocation and retained diagnostics for Bend slices."""
+"""Shared proof invocation and retained diagnostics for Bend slices."""
 
 import subprocess
 

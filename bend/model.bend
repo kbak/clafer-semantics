@@ -8,7 +8,7 @@ type Mode is Data:
   Optional{}
   Mandatory{}
 
-# [impl->req~bend-local-multiplicity~1]
+# [impl->req~clafer-structural-satisfaction~1]
 # Independent cardinality meaning, without an executable Boolean test.
 def Allowed(n: Nat, mode: Mode) -> Type:
   match mode:

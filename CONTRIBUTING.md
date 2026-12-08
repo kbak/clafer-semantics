@@ -42,8 +42,12 @@ python -m pip install -r requirements/intentbond.txt -r requirements/documentati
 ib install-oft
 ```
 
-Before editing, retain the baseline commit (`git merge-base HEAD origin/main` on
-a feature branch; the starting `HEAD` on main). Keep the affected intent,
+Bend topic PRs target the `bend` integration branch; Lean topic PRs target `main`.
+Use the target branch as the baseline and keep shared semantic documentation authoritative.
+
+Before editing, retain the baseline commit (`git merge-base HEAD origin/main` for Lean or
+`git merge-base HEAD origin/bend` for Bend topic work; the starting `HEAD` on an
+integration branch). Keep the affected intent,
 requirements, source/proof references, and checks consistent. Run:
 
 ```sh
@@ -95,7 +99,7 @@ mathematical claims. Frozen change records remain under their retention policy;
 link checks cover living documentation.
 
 CI selects documentation or full validation before expensive toolchain setup,
-and runs IntentBond on pull requests and main. Follow the
+and runs IntentBond on pull requests and on `main` and `bend`. Follow the
 [scope-selection rules](docs/traceability.md#scope-selection) for baseline policy,
 first adoption and the exact public-root expansion. Local checks against the
 historical baseline require the independently approved scope via `--scope`.
@@ -177,10 +181,10 @@ directory), outside source; CI retains them with IntentBond evidence. Writable
 Alloy runtimes and comparison outputs are isolated per worker. This parallelizes
 execution without caching test verdicts or reducing candidate enumeration.
 
-### Bend experiment validation
+### Bend validation
 
-The full check also runs the Bend [multiplicity](docs/bend-multiplicity.md) and
-[initializer guard](docs/bend-initializer.md) slices on CPU.
+The full check also runs all [Bend](bend/README.md) proof, comparison and mutation
+gates.
 Its setup currently supports Linux x86_64 and requires Python 3.12+, elan and a
 C toolchain. It downloads checksum-pinned Bend and Bun archives and builds BendTT
 using Lean 4.34.0 alongside the repository's own Lean version. The first run needs

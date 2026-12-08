@@ -11,7 +11,6 @@ type Observation is Data:
   EmptyValue{}
   Scalar{value: Nat}
 
-# [impl->req~bend-initializer-guard~1]
 # Equality with a defined singleton target; no Boolean checker appears here.
 def Matches(target: Nat, rhs: Observation) -> Type:
   match rhs:
@@ -24,6 +23,7 @@ def Matches(target: Nat, rhs: Observation) -> Type:
 
 # Declaration presence guard from the adopted #169/#170 extension.
 # Behavioral section 6.1 supplies context, not this definedness decision.
+# [impl->req~behavioral-structural-compatibility~1]
 def Guarded(present: Bool, target: Nat, rhs: Observation) -> Type:
   match present:
     case False{}:

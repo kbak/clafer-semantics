@@ -13,12 +13,13 @@ SOURCE = 'DPGraph/Formula.lean'
 
 class LeanSourceTracingTests(unittest.TestCase):
     def test_pinned_checker_retains_bend_artifacts_at_actual_declarations(self):
-        # [itest->req~bend-local-multiplicity~1]
-        # [itest->req~bend-initializer-guard~1]
-        sources = ['experimental/bend/' + name for name in
+        # [itest->req~intentbond-workflow~1]
+        sources = ['bend/' + name for name in
                    ('model.bend', 'checker.bend', 'PROOF.bend', 'examples.bend')]
-        sources += ['experimental/bend/initializer/' + name for name in
+        sources += ['bend/initializer/' + name for name in
                     ('model.bend', 'eval.bend', 'checker.bend', 'PROOF.bend', 'examples.bend')]
+        sources += ['bend/DPGraph/' + name for name in
+                    ('Graph.bend', 'Formula.bend', 'Semantics.bend', 'Fixture.bend', 'PROOF.bend')]
         with tempfile.TemporaryDirectory(prefix="clafer-bend-trace-") as temporary:
             root = Path(temporary)
             originals = {}
@@ -39,9 +40,14 @@ class LeanSourceTracingTests(unittest.TestCase):
             self.assertTrue({'proof', 'impl', 'utest'} <= {item['type'] for item in items})
             for item in items:
                 line = originals[item['path']].decode().splitlines()[item['line'] - 1]
-                requirement = ('bend-initializer-guard' if '/initializer/' in item['path']
-                               else 'bend-local-multiplicity')
-                self.assertIn('[' + item['type'] + '->req~' + requirement + '~1]', line)
+                self.assertIn('[' + item['type'] + '->req~', line)
+                allowed = ({'dpgraph-core', 'formula-translation',
+                            'dpgraph-interpretation'} if '/DPGraph/' in item['path'] else
+                           {'behavioral-structural-compatibility', 'behavioral-integer-arithmetic',
+                            'behavioral-integer-coercion'} if '/initializer/' in item['path'] else
+                           {'clafer-structural-satisfaction', 'clafer-finite-checker',
+                            'clafer-checker-witnesses'})
+                self.assertTrue(any('->req~' + name + '~1]' in line for name in allowed))
             for name in sources:
                 self.assertEqual((root / name).read_bytes(), originals[name])
 

@@ -17,14 +17,16 @@ public roots. Imports flow `Clafer -> FormalCD -> DPGraph -> Mathlib`.
 | `FormalCD` | Class-diagram metadata, morphisms, metamodel disciplines, restricted realization and bounded self-instantiation | [FormalCD](../FormalCD.lean), built on `DPGraph` |
 | `Clafer` | Resolved syntax, Shapes, MCS, Compile/gluing, constraint meanings and finite structural verification | [Clafer](../Clafer.lean), built on `FormalCD` |
 
-## Experimental implementations
+## Parallel Bend formalization
 
-The separate Bend [multiplicity](bend-multiplicity.md) and
-[initializer guard](bend-initializer.md) slices live under
-`experimental/bend/`. These add no Lake package or public library root.
-Their Lean comparison fixtures belong to `Clafer/Examples`; executable bridges
-belong to `tests/`. Source meanings, executable decisions and correspondence
-proofs remain separate in the experiment as in the maintained Lean implementation.
+[Bend](../bend/README.md) lives under `bend/`, following the same layer ownership
+as Lean. The `bend` integration branch receives scoped topic PRs; `main` remains
+the Lean development line. These sources add no Lake package or public Lean root.
+Shared semantic documents remain authoritative. The Bend index records exact
+correspondence, representation differences and remaining proof obligations.
+Lean comparison fixtures stay under their owning public roots, and executable
+bridges under `tests/`. Both languages retain separate meanings, implementations
+and correctness proofs.
 
 ## Behavioral extension boundary
 

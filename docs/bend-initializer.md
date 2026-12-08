@@ -1,9 +1,11 @@
 # Bend initializer presence guard
 
-The [initializer slice](../experimental/bend/initializer/model.bend) checks the
-adopted declaration guard on an optional scalar reference in a fixed resolved
-context. It runs on CPU beside the [multiplicity slice](bend-multiplicity.md).
-The existing Lean package roots and production initializer semantics are unchanged.
+The [initializer slice](../bend/initializer/model.bend) specializes the shared
+[presence guard](spec.md#behavioral-structural-compatibility),
+[partial arithmetic](spec.md#behavioral-mathematical-arithmetic) and
+[integer coercion](spec.md#behavioral-integer-set-conversion) contracts to one
+optional scalar reference in a fixed resolved context. This note records the
+representation and proof/comparison limits of that fragment.
 
 ## Meaning and arithmetic
 
@@ -52,7 +54,7 @@ checker is proved equivalent to `Initializers.Candidate.Guarded` with the actual
 empty/singleton head and target sets. It does not translate full Clafer syntax,
 run a frontend, or establish a full expression-evaluator correspondence theorem.
 
-The [runner](../experimental/bend/initializers.py) exhaustively pairs leaves
+The [runner](../bend/initializers.py) exhaustively pairs leaves
 `empty, 0, 1, 2, 6, 7` for division, nests each division on both sides of a further
 division by/into `2`, and includes both-sided nested zero-divisor witnesses.
 Every expression is tested with both presence values and targets `0, 1, 2, 3, 6, 7`.
@@ -73,9 +75,8 @@ Parse errors, missing tools, timeouts and unrelated failures are not detections.
 The [pinned toolchain and assurance limits](bend-multiplicity.md#toolchain-and-assurance)
 apply to this slice. Both named initializer laws must occur in the retained
 kernel input. The evaluator uses parallel notation for independent operands,
-with no performance claim. Comparisons use CPU normalization, and proof rechecking
-uses the CPU BendTT kernel; no GPU executable is built or launched.
+with no performance claim. Proof rechecking uses the BendTT kernel.
 
 Full repository validation runs both slices and retains their separate evidence.
 Negative integers, multiple heads, general collections, navigation and context
-transport, temporal clocks and compiler lowering are outside this requirement.
+transport, temporal clocks and compiler lowering are outside this slice.

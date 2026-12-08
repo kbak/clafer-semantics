@@ -101,6 +101,13 @@ until the retention policy permits removal.
 
 ## Bend
 
+Bend topic PRs target the `bend` integration branch. Keep `main` focused on Lean.
+Place Bend modules under `bend/` following the owning Lean layer; use the shared
+semantic documents and source requirements. Ports reuse existing semantic
+requirement IDs; a new implementation does not create a new requirement. Record
+correspondence and proof limits in `bend/README.md`, without duplicating the
+semantic documentation.
+
 When using Bend:
 - run `bend guide` to learn it
 - use `LAWS.bend` to keep important rules

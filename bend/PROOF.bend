@@ -74,7 +74,7 @@ def local_complete(+n: Nat, +mode: Model.Mode, valid: Model.Allowed(n, mode)) ->
       %Equal.sym(Nat, n, 1n, valid) : {Checker.local(_, Model.Mandatory{}) == True{} : Bool}
       {==}
 
-# [proof->req~bend-local-multiplicity~1]
+# [proof->req~clafer-finite-checker~1]
 def Laws.sound(xs, mode, accepted):
   match xs:
     case Nil{}:
@@ -83,7 +83,7 @@ def Laws.sound(xs, mode, accepted):
       (local_sound(n, mode, and_left(Checker.local(n, mode), Checker.check(rest, mode), accepted)),
        Laws.sound(rest, mode, and_right(Checker.local(n, mode), Checker.check(rest, mode), accepted)))
 
-# [proof->req~bend-local-multiplicity~1]
+# [proof->req~clafer-finite-checker~1]
 def Laws.complete(xs, mode, valid):
   match xs:
     case Nil{}:

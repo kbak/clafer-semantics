@@ -1,10 +1,12 @@
 # Bend local multiplicity
 
-The [experimental Bend implementation](../experimental/bend/README.md) tests
-proof expression, induction, rewriting and diagnostic usefulness on one Clafer
-structural obligation. It preserves the existing Lean package and public roots.
-Its separate [requirement](spec.md#bend-local-multiplicity) does not
-expand the delivered [structural checker](structural-checker.md) fragment.
+The [Bend implementation](../bend/README.md) specializes the shared
+[structural satisfaction](spec.md#whole-model-structural-satisfaction-and-interpretation)
+and [finite checker](spec.md#finite-structural-checker-and-input-protocol) contracts
+to basic containment. This note records its representation and proof/comparison
+limits; it does not expand the delivered [structural checker](structural-checker.md)
+fragment. Its boundary examples trace to the existing
+[checker witnesses](spec.md#structural-checker-boundary-and-mutation-witnesses).
 
 ## Domain and independent meaning
 
@@ -29,7 +31,7 @@ Source: SoSyM §§5.3–5.4 and §6.2.3/Figure 23, via the
 the existing `Configuration.Multiplicities` predicate, and the
 [phone/camera walkthrough](../Clafer/Examples/Walkthrough.lean).
 References, groups, inheritance, malformed ownership, arbitrary object labels,
-expressions, initializers and temporal behavior are outside this trial.
+expressions, initializers and temporal behavior are outside this slice.
 
 ## Lean comparison and mutation
 
@@ -40,7 +42,7 @@ multiplicity selects `optional` or `one`. The existing `Verification.check`
 evaluates the complete candidate. Model validity/support and concrete outcomes
 are kernel checked, and `verdict_correct` applies the existing checker theorem.
 
-The [comparison runner](../experimental/bend/check.py) enumerates both modes,
+The [comparison runner](../bend/check.py) enumerates both modes,
 zero through three parents, and zero through three children per parent. It
 compares exact results from Bend and the Lean checker with independently stated
 fixture expectations. This finite enumeration is evidence of agreement, not a
@@ -57,7 +59,7 @@ and the empty-parent boundary also have direct checked witnesses.
 
 ## Toolchain and assurance
 
-[toolchain.json](../experimental/bend/toolchain.json) pins Bend source and Bun
+[toolchain.json](../bend/toolchain.json) pins Bend source and Bun
 archives by checksum, plus BendTT's Lean toolchain. The runner verifies cached
 archives and restores source from them on every run. Kernel binary reuse requires
 a matching source/toolchain/build receipt. Bend's TypeScript checker and
@@ -68,11 +70,11 @@ unsafe definitions or foreign effects belong to the proof dependency closure.
 
 The upstream [Bend guide](https://github.com/bendlang/bend/blob/7ac3ae514b9b3f7caf9ba579e3a3fab012072554/guide/GUIDE.md)
 and [kernel](https://github.com/bendlang/bend/blob/7ac3ae514b9b3f7caf9ba579e3a3fab012072554/bend2/bendtt.lean)
-describe its live/dead distinction. This experiment does not independently audit
+describe its live/dead distinction. This slice does not independently audit
 that type theory, prove its elaborator correct, or verify the Bun/native runtime.
 The Lean comparison's runtime results are not fresh per-candidate kernel proofs.
 
 Full [repository validation](../CONTRIBUTING.md#setup-and-checks) runs this
-experiment as a required gate. Native IntentBond Bend comment importing retains
+slice as a required gate. Native IntentBond Bend comment importing retains
 coverage links at their original declarations; it does not itself check Bend
-proofs. The experiment's support status grants no scope or coverage exemption.
+proofs. The same scope and coverage obligations apply to both languages.
