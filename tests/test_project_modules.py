@@ -221,6 +221,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "Clafer.Examples.BendMultiplicity",
             "Clafer.Examples.BendInitializer",
             "DPGraph.BendFoundation",
+            "DPGraph.BendMorphism",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",
