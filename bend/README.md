@@ -29,6 +29,17 @@ issues record delivered clauses and remaining gaps; a trace link does not mean
 that an entire requirement is delivered in each language. Bounded comparison
 does not establish cross-language equivalence.
 
+The [morphism port (#225)](https://github.com/kbak/clafer-semantics/issues/225)
+is blocked by a stronger equality difference: the checked
+[boundary example](kernel/extensionality/PROOF.bend) proves two functions equal
+at every live input of an inhabited domain, but refutes their whole-function
+equality and hence unrestricted function extensionality. Equality motives can
+use dead inputs unavailable to the pointwise proof. Erased fields can also hold
+dead `Empty` terms, so erasure does not supply Lean's proof-irrelevant certificates.
+The [Lean comparison](../tests/bend_extensionality.lean) proves function equality
+and certificate extensionality there. These checks document an obstruction;
+declaration-preserving morphisms and their required extensionality remain undelivered.
+
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
 [toolchain assurance notes](../docs/bend-multiplicity.md#toolchain-and-assurance)
