@@ -61,6 +61,16 @@ fi
                 self.assertTrue(any("runtime.py lake env python3 scripts/run_tests.py --jobs 2" in call for call in calls))
                 self.assertEqual(any("leanchecker" in call for call in calls), code == 0)
 
+    # [utest->req~bend-local-multiplicity~1]
+    def test_bend_failure_prevents_successful_full_validation(self):
+        result, calls = self.run_check(fail="experimental/bend/check.py")
+        self.assertEqual(result.returncode, 23)
+        self.assertIn("python3 experimental/bend/check.py", calls)
+        self.assertFalse(any("leanchecker" in call for call in calls))
+        result, calls = self.run_check(selection="docs")
+        self.assertEqual(result.returncode, 0)
+        self.assertNotIn("python3 experimental/bend/check.py", calls)
+
     def test_preflight_and_module_failure_never_provision_or_invoke_lake(self):
         for preflight, fail, code in [(True, "", 0), (False, "test_project_modules.py", 23),
                                       (False, "scripts/project_modules.py", 23)]:

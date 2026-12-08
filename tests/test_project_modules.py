@@ -218,6 +218,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "Clafer.Examples.Telematics.Structural", "Clafer.Examples.Telematics.StructuralRejections",
             "Clafer.Examples.Integration", "Clafer.Examples.VersionCompilation",
             "Clafer.Examples.Walkthrough",
+            "Clafer.Examples.BendMultiplicity",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",
@@ -232,6 +233,7 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/structural_without_behavioral.lean"), tests)
         self.assertIn(Path("tests/group_dependencies.lean"), tests)
         self.assertIn(Path("tests/structural_checker.lean"), tests)
+        self.assertIn(Path("tests/bend_comparison.lean"), tests)
         self.assertIn(Path("tests/resolved_import.lean"), tests)
 
     def test_project_artifact_cache_preserves_environment_control(self):

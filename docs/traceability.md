@@ -1,4 +1,4 @@
-# Tracing Lean definitions and proofs
+# Tracing definitions and proofs
 
 The pinned IntentBond imports OFT coverage tags from actual Lean line, nested
 block and documentation comments. Its temporary comment view lets OpenFastTrace
@@ -67,6 +67,15 @@ The source-import regression checks a real annotated Lean module through the
 installed IntentBond importer, so a future pin that silently drops Lean artifacts
 fails the repository check. Parser tests and broken-reference regressions belong
 to IntentBond; build, kernel, axiom and semantic checks remain here.
+
+## Bend artifacts
+
+The pinned IntentBond also imports `#` coverage comments from Bend source,
+excluding strings and character literals and preserving original `.bend` paths
+and physical lines. Keep tags beside the corresponding definitions, proofs and
+witnesses as in Lean. The [Bend experiment](bend-multiplicity.md) has a source-import
+regression and a required proof/comparison/mutation gate. A `proof` trace tag
+does not replace Bend's `--verdict` or establish correspondence to Lean.
 
 ## Scope selection
 
