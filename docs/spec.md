@@ -1608,6 +1608,10 @@ abstract form of SoSyM B.5 Theorem 3. Provide restriction on models retaining
 their underlying maps, and prove identity and composition laws:
 `reduct (id S) m = m` and `reduct (F ; J) m = reduct F (reduct J m)`.
 
+In the Bend presentation, these are semantic equalities of the retained maps.
+Prove restriction respects semantic equality of both morphisms and models;
+validity and satisfaction certificates remain live and do not change equality.
+
 State the exact assumptions: a semantic graph, meanings on arity diagrams,
 declaration preservation by `F`, and satisfaction of the target declarations.
 No additional closure/invariance properties of meanings are assumed. Do not
@@ -1616,8 +1620,9 @@ maps, nor concrete SetMap semantics before those interpretations are supplied.
 
 Covers:
 - `intent~formalization-foundation~1`
+- `intent~parallel-bend-formalization~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Model reduct injectivity
 
@@ -1672,8 +1677,9 @@ predicates. Keep all assertions kernel checked.
 
 Covers:
 - `intent~formalization-foundation~1`
+- `intent~parallel-bend-formalization~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Link-preserving spans and isomorphisms
 
