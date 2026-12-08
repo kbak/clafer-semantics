@@ -169,7 +169,8 @@ Needs: req
 Use small, isolated experiments to assess alternative languages against known
 Clafer semantic boundaries and the existing Lean baseline. Keep their assumptions,
 proof scope, comparison evidence and maintenance status explicit. The
-[Bend multiplicity experiment](bend-multiplicity.md) evaluates independent meaning,
+[Bend multiplicity](bend-multiplicity.md) and
+[initializer guard](bend-initializer.md) slices evaluate independent meaning,
 checker correctness and mutation diagnostics without replacing the Lean foundation.
 
 Needs: req

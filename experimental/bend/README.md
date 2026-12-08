@@ -8,6 +8,10 @@ the representation, theorem, Lean comparison and assurance limits.
 decision; `LAWS.bend` states both implications and `PROOF.bend` proves them.
 `examples.bend` retains positive and negative witnesses.
 
+`initializer/` adds a [presence-guarded initializer](../../docs/bend-initializer.md)
+with partial division, independent guard meaning, correctness proofs, a Lean
+observation comparison and a strict-definedness mutation. Both slices run on CPU.
+
 From the repository root, after the normal Lean build, run:
 
 ```sh
@@ -16,7 +20,7 @@ python3 experimental/bend/check.py
 
 The runner provisions checksum-pinned Bend and Bun on Linux x86_64, builds the
 BendTT kernel with its separate pinned Lean toolchain, and checks proofs,
-identical Lean/Bend candidates and a temporary global-count mutation. Git,
+identical Lean/Bend candidates and temporary checker mutations. Git,
 Python 3.12+, elan and a C toolchain are prerequisites. The first setup needs
 network access. Tools and evidence stay outside the repository; `--cache` and
 `--out` choose their locations. `CLAFER_BEND_CACHE` and `CLAFER_BEND_EVIDENCE`

@@ -7,31 +7,17 @@ import os
 from pathlib import Path
 import re
 import shutil
-import subprocess
 import tempfile
 
 from runtime import HERE, ROOT, digest, prepare
+from support import run, verdict
+from initializers import check_initializers
 
 
 def candidates():
     return [{"optional": optional, "counts": list(counts)}
             for optional in (True, False) for size in range(4)
             for counts in itertools.product(range(4), repeat=size)]
-
-
-def run(command, cwd, environment, log, success=True):
-    result = subprocess.run(command, cwd=cwd, env=environment, text=True,
-                            capture_output=True, timeout=180)
-    log.write_text(result.stdout + result.stderr)
-    if (result.returncode == 0) != success:
-        raise RuntimeError(f"Unexpected result for {log.name}:\n{result.stdout}{result.stderr}")
-    return result.stdout + result.stderr
-
-
-def verdict(command, source, environment, log):
-    output = run([*command, str(source), "--verdict"], source.parent, environment, log)
-    if output.strip() != "ALL PROOFS CHECK":
-        raise RuntimeError(f"Missing kernel proof verdict in {log.name}")
 
 
 def evaluate(command, directory, environment, cases, log):
@@ -125,6 +111,7 @@ def check(out, cache):
         "cases": len(cases), "agreement": True, "global_mutation_rejected": True,
         "cross_language_equivalence_proved": False}, indent=2) + "\n")
     print("Bend kernel proofs, Lean comparison and global-count mutation passed.", flush=True)
+    check_initializers(command, environment, out)
 
 
 if __name__ == "__main__":

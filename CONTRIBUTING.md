@@ -179,7 +179,8 @@ execution without caching test verdicts or reducing candidate enumeration.
 
 ### Bend experiment validation
 
-The full check also runs the [Bend multiplicity experiment](docs/bend-multiplicity.md).
+The full check also runs the Bend [multiplicity](docs/bend-multiplicity.md) and
+[initializer guard](docs/bend-initializer.md) slices on CPU.
 Its setup currently supports Linux x86_64 and requires Python 3.12+, elan and a
 C toolchain. It downloads checksum-pinned Bend and Bun archives and builds BendTT
 using Lean 4.34.0 alongside the repository's own Lean version. The first run needs
