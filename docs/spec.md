@@ -3898,3 +3898,40 @@ Covers:
 - `intent~traceable-contributions~1`
 
 Needs: impl, proof, utest, itest
+
+## Bend initializer presence guard
+
+`req~bend-initializer-guard~1`
+
+Maintain the CPU-only [initializer slice](bend-initializer.md) for one optional
+scalar reference in a fixed resolved context. Distinguish undefined, defined
+empty and singleton RHS observations. Support all finite expression trees of
+nonnegative natural literals, empty collections and division, using the adopted
+empty-sum coercion, propagation of undefined operands and undefined zero division.
+State the declaration guard independently of the Boolean checker: absence imposes
+no RHS obligation; presence requires a defined singleton equal to the target.
+Prove soundness and completeness for every expression/presence/target input
+against this meaning composed with the partial evaluator, without assumed RHS
+definedness, proof holes or unsafe dependencies. Recheck both laws with BendTT.
+
+Compare the exact expressions and inputs described in the contract using Lean's
+existing partial arithmetic and a proved bridge to `Initializers.Candidate.Guarded`.
+Require both partial observations and acceptance to agree with an independent
+oracle. Cover actual `6/0`, `0/0`, nested undefined operands, defined empty versus
+singleton zero, nonexact division, and matching/mismatching targets.
+
+Replace only the checker in an isolated copy with one that requires RHS
+definedness even when absent. Require a well-typed mutant, unchanged arithmetic
+observations, the wrong rejection of absent `6/0`, and failure of the unchanged
+completeness proof at its guard helper. Keep evaluator, meaning, laws and proofs
+unchanged, then recheck the original. Unrelated failures do not qualify.
+
+Retain native source trace links and the normal full validation gates. Use the
+existing pinned CPU tooling. No cross-language equivalence, independent proof
+of the division algorithm, full initializer semantics or GPU execution is claimed.
+
+Covers:
+- `intent~formalization-experiments~1`
+- `intent~traceable-contributions~1`
+
+Needs: impl, proof, utest, itest

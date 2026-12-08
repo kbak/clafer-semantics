@@ -14,8 +14,11 @@ SOURCE = 'DPGraph/Formula.lean'
 class LeanSourceTracingTests(unittest.TestCase):
     def test_pinned_checker_retains_bend_artifacts_at_actual_declarations(self):
         # [itest->req~bend-local-multiplicity~1]
+        # [itest->req~bend-initializer-guard~1]
         sources = ['experimental/bend/' + name for name in
                    ('model.bend', 'checker.bend', 'PROOF.bend', 'examples.bend')]
+        sources += ['experimental/bend/initializer/' + name for name in
+                    ('model.bend', 'eval.bend', 'checker.bend', 'PROOF.bend', 'examples.bend')]
         with tempfile.TemporaryDirectory(prefix="clafer-bend-trace-") as temporary:
             root = Path(temporary)
             originals = {}
@@ -36,7 +39,9 @@ class LeanSourceTracingTests(unittest.TestCase):
             self.assertTrue({'proof', 'impl', 'utest'} <= {item['type'] for item in items})
             for item in items:
                 line = originals[item['path']].decode().splitlines()[item['line'] - 1]
-                self.assertIn('[' + item['type'] + '->req~bend-local-multiplicity~1]', line)
+                requirement = ('bend-initializer-guard' if '/initializer/' in item['path']
+                               else 'bend-local-multiplicity')
+                self.assertIn('[' + item['type'] + '->req~' + requirement + '~1]', line)
             for name in sources:
                 self.assertEqual((root / name).read_bytes(), originals[name])
 

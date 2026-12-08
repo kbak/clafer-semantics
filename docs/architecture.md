@@ -19,10 +19,11 @@ public roots. Imports flow `Clafer -> FormalCD -> DPGraph -> Mathlib`.
 
 ## Experimental implementations
 
-The separate [Bend experiment](bend-multiplicity.md) lives under
-`experimental/bend/`. It does not add a Lake package or public library root.
-Its Lean comparison fixture belongs to `Clafer/Examples`; the executable bridge
-belongs to `tests/`. Source meanings, executable decisions and correspondence
+The separate Bend [multiplicity](bend-multiplicity.md) and
+[initializer guard](bend-initializer.md) slices live under
+`experimental/bend/`. These add no Lake package or public library root.
+Their Lean comparison fixtures belong to `Clafer/Examples`; executable bridges
+belong to `tests/`. Source meanings, executable decisions and correspondence
 proofs remain separate in the experiment as in the maintained Lean implementation.
 
 ## Behavioral extension boundary
