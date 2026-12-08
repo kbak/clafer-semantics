@@ -7,6 +7,18 @@ import ./Semantics.bend as Semantics
 import ./LAWS.bend as Laws
 
 # [proof->req~dpgraph-core~1]
+def Laws.identity_left(V, E, W, F, f):
+  match f:
+    case Graph.MkMap{fo,fe}:
+      {==}
+
+# [proof->req~dpgraph-core~1]
+def Laws.identity_right(V, E, W, F, f):
+  match f:
+    case Graph.MkMap{fo,fe}:
+      {==}
+
+# [proof->req~dpgraph-core~1]
 def Laws.identity_left_vertex(V, E, W, F, f, x):
   match f:
     case Graph.MkMap{fo,fe}:
@@ -30,6 +42,12 @@ def Laws.identity_right_edge(V, E, W, F, fo, fe, x, y, e):
 def Laws.compose_assoc(V, E, W, F, U, G, Z, H, f, g, h):
   match f g h:
     case Graph.MkMap{fo,fe} Graph.MkMap{go,ge} Graph.MkMap{ho,he}:
+      {==}
+
+# [proof->req~formula-translation~1]
+def Laws.translate_id(S, A, R, V, E, phi):
+  match phi:
+    case Formula.Formula{p,Graph.MkMap{bo,be}}:
       {==}
 
 # [proof->req~formula-translation~1]

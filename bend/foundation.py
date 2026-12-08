@@ -10,6 +10,7 @@ from support import run, verdict
 
 
 LAWS = (
+    "identity_left", "identity_right", "translate_id",
     "identity_left_vertex", "identity_left_edge", "identity_right_vertex",
     "identity_right_edge", "compose_assoc", "translate_comp",
     "satisfies_translate_forward", "satisfies_translate_backward",
@@ -94,6 +95,7 @@ def check_foundation(command, environment, out):
         'cases': len(cases), 'observations_agree': True,
         'parallel_arrow_mutation_rejected': True,
         'mutation_obligation': 'concrete parallel-arrow observation, not generic transport',
-        'whole_map_identity_proved': False, 'cross_language_equivalence_proved': False,
+        'whole_map_identity_proved': True, 'translation_identity_proved': True,
+        'cross_language_equivalence_proved': False,
         'execution': 'cpu-normalization'}, indent=2) + '\n')
     print('Bend graph laws, Lean full bindings and parallel-arrow mutation passed.', flush=True)

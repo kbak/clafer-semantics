@@ -59,19 +59,43 @@ and the empty-parent boundary also have direct checked witnesses.
 
 ## Toolchain and assurance
 
-[toolchain.json](../bend/toolchain.json) pins Bend source and Bun
-archives by checksum, plus BendTT's Lean toolchain. The runner verifies cached
-archives and restores source from them on every run. Kernel binary reuse requires
-a matching source/toolchain/build receipt. Bend's TypeScript checker and
-`--verdict` both accept the proof and example files; the latter checks the
-elaboration with the upstream BendTT kernel. The elaborated input, diagnostics,
+[toolchain.json](../bend/toolchain.json) pins Bend source, Bun and the
+[eta-kernel reference](https://github.com/sebastian-griego/bend/tree/5fae949141e14d25415815c36bec736f63a7a997/research/kernel-eta)
+by checksum, plus the kernel's Lean toolchain. The runner verifies cached
+downloads and restores source from them on every run. Kernel binary reuse requires
+a matching source/toolchain/build receipt and safety-audit log. Bend's TypeScript
+checker and `--verdict` both accept the proof and example files; the latter checks
+the elaboration with this separately pinned kernel. The elaborated input, diagnostics,
 fixtures and results are retained outside source. No proof holes, open laws,
 unsafe definitions or foreign effects belong to the proof dependency closure.
 
+The stock kernel lacks function eta under constructor fields
+([upstream #1623](https://github.com/bendlang/bend/issues/1623)), which prevents
+whole-map identity proofs without changing the representation or theorem.
+The reference extends conversion with eta and erases lambda/application quantity
+tags for comparison; function-type quantities and runtime liveness remain checked.
+Its complete Lean development proves checker soundness, substitution, runtime
+preservation, progress, termination, consistency and Data safety. The local
+[adequacy patch](../bend/kernel-adequacy.patch) additionally proves that a closed,
+live, typed equality proof has convertible sides under this revised conversion,
+with the same premises as current BendTT's adequacy theorem. It changes no checker
+code. The mandatory build checks the full development with warnings as errors and
+audits these proofs for only Lean's existing `propext`, `Classical.choice` and
+`Quot.sound` axioms. It introduces no Bend axiom or additional Lean axiom.
+
+This reference is not an upstream production release and lacks the newer
+rigid-first comparison strategy; compatibility with all Bend programs is not
+claimed. [Kernel regressions](../bend/kernel_checks.py) check constructor eta and
+direct rejection of unequal function fields, distinct values and differing
+function-type quantities. All slice proofs, Lean comparisons and mutation gates
+remain required. The reference is Apache-2.0 licensed and downloaded outside
+source with its complete proofs; its [license](https://github.com/sebastian-griego/bend/blob/5fae949141e14d25415815c36bec736f63a7a997/LICENSE)
+applies to that dependency.
+
 The upstream [Bend guide](https://github.com/bendlang/bend/blob/7ac3ae514b9b3f7caf9ba579e3a3fab012072554/guide/GUIDE.md)
 and [kernel](https://github.com/bendlang/bend/blob/7ac3ae514b9b3f7caf9ba579e3a3fab012072554/bend2/bendtt.lean)
-describe its live/dead distinction. This slice does not independently audit
-that type theory, prove its elaborator correct, or verify the Bun/native runtime.
+describe its live/dead distinction. Neither the kernel safety development nor
+these checks prove the elaborator correct or verify the Bun/native runtime.
 The Lean comparison's runtime results are not fresh per-candidate kernel proofs.
 
 Full [repository validation](../CONTRIBUTING.md#setup-and-checks) runs this

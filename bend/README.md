@@ -9,8 +9,8 @@ work through DPGraph, FormalCD and Clafer.
 | Lean correspondence | Bend declarations | Delivered boundary |
 | --- | --- | --- |
 | `Quiver`, `Prefunctor` / [Signature](../DPGraph/Signature.lean) | [Graph](DPGraph/Graph.bend) | Unbundled vertex type and dependent edge family; arbitrary carriers, incidence-preserving maps, identity and composition |
-| `Prefunctor` unit/associativity laws | [LAWS](DPGraph/LAWS.bend), [PROOF](DPGraph/PROOF.bend) | Pointwise vertex/edge units and whole-map associativity; whole-map units remain open |
-| [Formula](../DPGraph/Formula.lean), `translate`, `translate_comp` | [Formula](DPGraph/Formula.bend) and the same laws/proofs | Full bindings, including isolated vertices and parallel arrows; translation composition |
+| `Prefunctor` unit/associativity laws | [LAWS](DPGraph/LAWS.bend), [PROOF](DPGraph/PROOF.bend) | Whole-map left/right units and associativity; pointwise vertex/edge units |
+| [Formula](../DPGraph/Formula.lean), `translate`, `translate_id`, `translate_comp` | [Formula](DPGraph/Formula.bend) and the same laws/proofs | Full bindings, including isolated vertices and parallel arrows; translation identity and composition |
 | [Interpretation.Satisfies / satisfies_translate](../DPGraph/Semantics.lean) | [Semantics](DPGraph/Semantics.bend) and the same laws/proofs | Both directions for arbitrary predicates on full arity diagrams; no whole-model reduct or category packaging yet |
 | [BendFoundation](../DPGraph/BendFoundation.lean) | [Examples](DPGraph/Examples.bend), [Fixture](DPGraph/Fixture.bend) | Concrete full-binding comparison; the parallel-arrow mutation challenges the supplied map's observation law |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
@@ -19,10 +19,11 @@ work through DPGraph, FormalCD and Clafer.
 Graph carriers need not be finite, decidable or `Data`. Graph maps contain affine
 functions; concrete observation code reconstructs maps for repeated runtime use.
 Bend's single universe and proof types are not a translation of Lean's independent
-universe parameters and `Prop`. At the pinned revision, a whole-map identity proof
-accepted by the front end fails BendTT; pointwise unit laws and whole-map
-associativity pass. No extensionality axiom is assumed. This unresolved obligation
-is retained in the [whole-map identity issue](https://github.com/kbak/clafer-semantics/issues/222).
+universe parameters and `Prop`. Whole-map units use the separately pinned,
+proved eta kernel described in the [assurance notes](../docs/bend-multiplicity.md#toolchain-and-assurance).
+The stock kernel rejects these proofs because it lacks function eta under
+constructor fields; [#222](https://github.com/kbak/clafer-semantics/issues/222)
+records the diagnosis and dependency change. No extensionality axiom is assumed.
 Bend artifacts link to the same semantic requirements as Lean. The table and
 issues record delivered clauses and remaining gaps; a trace link does not mean
 that an entire requirement is delivered in each language. Bounded comparison

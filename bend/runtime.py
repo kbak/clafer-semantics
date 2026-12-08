@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import tarfile
@@ -31,6 +32,25 @@ def download(url, path, expected):
     path.write_bytes(data)
 
 
+def audit_kernel(output):
+    """Reject missing safety guarantees and axioms beyond Lean's standard ones."""
+    reports = dict(re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]", output))
+    required = {
+        'Candidate.accepted_text_no_empty', 'Revised.chk', 'Revised.book_check',
+        'Revised.typed_sub', 'Revised.sr', 'Revised.eval_preservation',
+        'Revised.progress', 'Revised.canon_data', 'Revised.checked_no_empty',
+        'FullDataSafety.typed_eta_factorization',
+        'TypedValueDataEquality.data_iff_same_type_join', 'halts', 'confluent',
+        'Revised.adequate', 'Revised.canon_eql', 'Revised.rfl_join',
+    }
+    if required - reports.keys():
+        raise RuntimeError(f'Missing kernel safety audit: {sorted(required - reports.keys())}')
+    for name, axioms in reports.items():
+        unexpected = set(axioms.split(', ')) - {'', 'propext', 'Classical.choice', 'Quot.sound'}
+        if unexpected:
+            raise RuntimeError(f'Unexpected kernel axioms in {name}: {sorted(unexpected)}')
+
+
 # [impl->req~lean-validation~1]
 def prepare(work):
     work = Path(work).resolve()
@@ -52,6 +72,18 @@ def prepare(work):
     with tarfile.open(archive) as bundle:
         bundle.extractall(source, filter="data")
     checkout = source / ("bend-" + pin["bend_revision"])
+    # The stock kernel lacks function eta under constructor fields (#222).
+    # Use the complete proved reference, with equality adequacy restored locally.
+    reference = work / 'eta-kernel.lean'
+    download('https://raw.githubusercontent.com/sebastian-griego/bend/'
+             f"{pin['eta_kernel_revision']}/research/kernel-eta/kernel/Consolidated.lean",
+             reference, pin['eta_kernel_sha256'])
+    kernel_source = source / 'kernel'
+    kernel_source.mkdir()
+    shutil.copyfile(reference, kernel_source / 'bendtt.lean')
+    subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i',
+                    str(HERE / 'kernel-adequacy.patch')], cwd=kernel_source, check=True,
+                   capture_output=True, text=True)
     bun_archive = work / "bun.zip"
     download(f"https://github.com/oven-sh/bun/releases/download/bun-v{pin['bun_version']}/bun-linux-x64.zip",
              bun_archive, pin["bun_linux_x64_sha256"])
@@ -61,23 +93,33 @@ def prepare(work):
         bun.chmod(0o755)
     kernel = work / "bendtt"
     receipt = work / "kernel.json"
-    identity = {"source": digest(checkout / "bend2/bendtt.lean"), "lean": pin["kernel_lean"]}
+    audit = work / 'kernel-audit.log'
+    identity = {"source": digest(kernel_source / 'bendtt.lean'), "lean": pin["kernel_lean"],
+                "builder": digest(Path(__file__).resolve())}
     try:
-        cached = json.loads(receipt.read_text()) == dict(identity, binary=digest(kernel))
+        cached = json.loads(receipt.read_text()) == dict(identity, binary=digest(kernel),
+                                                       audit=digest(audit))
     except (OSError, ValueError):
         cached = False
     if not cached:
         subprocess.run(["elan", "toolchain", "install", pin["kernel_lean"]], check=True)
         with tempfile.TemporaryDirectory(prefix="kernel-", dir=work) as build:
             build = Path(build)
-            shutil.copyfile(checkout / "bend2/bendtt.lean", build / "bendtt.lean")
-            for command in (["lean", "-c", "bendtt.c", "bendtt.lean"],
-                            ["leanc", "-O3", "-DNDEBUG", "bendtt.c", "-o", "bendtt"]):
-                subprocess.run(["elan", "run", pin["kernel_lean"], *command],
-                               cwd=build, check=True, timeout=600)
+            shutil.copyfile(kernel_source / 'bendtt.lean', build / 'bendtt.lean')
+            with audit.open('w') as log:
+                subprocess.run(['elan', 'run', pin['kernel_lean'], 'lean',
+                                '-DwarningAsError=true', '-c', 'bendtt.c', 'bendtt.lean'],
+                               cwd=build, stdout=log, stderr=subprocess.STDOUT,
+                               check=True, timeout=600)
+            audit_kernel(audit.read_text())
+            subprocess.run(['elan', 'run', pin['kernel_lean'], 'leanc',
+                            '-O3', '-DNDEBUG', 'bendtt.c', '-o', 'bendtt'],
+                           cwd=build, check=True, timeout=600)
             shutil.copyfile(build / "bendtt", kernel)
             kernel.chmod(0o755)
-        receipt.write_text(json.dumps(dict(identity, binary=digest(kernel)), indent=2) + "\n")
+        receipt.write_text(json.dumps(dict(identity, binary=digest(kernel), audit=digest(audit)),
+                                      indent=2) + "\n")
+    audit_kernel(audit.read_text())
     environment = dict(os.environ, BENDTT=str(kernel), BEND_NO_TELEMETRY="1")
     command = [str(bun), "--no-env-file", str(checkout / "bend2/main.ts")]
     return command, environment
