@@ -1638,10 +1638,15 @@ theorem or concrete Clafer/span semantics. Require no finiteness, decidable
 equality, interpretation invariance or injectivity assumptions, and assert no
 whole-model reflection for arbitrary DP morphisms.
 
+In Bend, use semantic equality of the complete retained maps for the split
+identity and injectivity conclusion. Ignore only certificate differences;
+retain arbitrary abstract carriers and live morphism/model evidence.
+
 Covers:
 - `intent~formalization-foundation~1`
+- `intent~parallel-bend-formalization~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Model reduct surjectivity
 
@@ -1657,10 +1662,15 @@ theorem or concrete Clafer/span semantics. Require no finiteness, decidable
 equality, interpretation invariance or injectivity assumptions, and assert no
 whole-model reflection for arbitrary DP morphisms.
 
+In Bend, return a certified target model whose restriction is semantically
+equal to the supplied source model. The split identity uses the same complete-map
+equality. Exercise proper split maps and refute the reversed inverse directions.
+
 Covers:
 - `intent~formalization-foundation~1`
+- `intent~parallel-bend-formalization~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Interpreted witnesses
 
