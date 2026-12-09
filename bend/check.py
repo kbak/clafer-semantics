@@ -33,6 +33,7 @@ from functional_keys import check_functional_keys
 from multiplicity_bounds import check_multiplicity_bounds
 from ambient_graph import check_ambient_graph
 from pushout_data import check_pushout_data
+from predicate_interpretation import check_predicate_interpretation
 
 
 def candidates():
@@ -160,6 +161,7 @@ def check(out, cache):
     check_multiplicity_bounds(command, environment, out)
     check_ambient_graph(command, environment, out)
     check_pushout_data(command, environment, out)
+    check_predicate_interpretation(command, environment, out)
 
 
 if __name__ == "__main__":
