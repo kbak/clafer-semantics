@@ -89,8 +89,9 @@ pushes) and uses its scope. If that base has no scope, the initial-adoption chec
 uses the candidate as baseline and explicitly leaves adoption to PR review.
 
 With an existing scope, [ci_scope.py](../scripts/ci_scope.py) accepts identical
-baseline/candidate bytes, the exact recognized public-root expansion, or the
-exact project-name migration from `clafer-lean` to `clafer-semantics`. For
+baseline/candidate bytes, the exact recognized public-root expansion, the
+exact project-name migration from `clafer-lean` to `clafer-semantics`, or the
+exact validation-timeout migration described below. For
 that expansion it derives `inputs: ["."]` and `review_paths: ["."]` from the
 recognized historical baseline, requires the pinned resulting bytes, and retains
 the actual Git baseline. These layout-independent paths capture both historical
@@ -99,6 +100,13 @@ revision/skipped-test policy, command and timeout remain baseline obligations.
 The project-name migration starts only from the pinned expanded scope and
 changes only `name`, requiring the exact resulting bytes. It leaves all source
 selection, coverage and execution obligations unchanged.
+The timeout migration starts only from the pinned renamed scope and increases
+the full validation allowance from 15 to 30 minutes so hosted runners can finish
+the combined Lean and Bend checks. Only `tests.timeout_seconds` changes; the
+command, source coverage and every validation gate remain required. The selector
+derives this policy from the baseline and requires the exact resulting bytes.
+Adoption remains an explicit checking-policy review under the
+[maintenance policy](maintenance.md), not approval conferred by passing CI.
 For scope changes, unknown baselines, partial migrations, reversions and unrelated
 policy edits are rejected by the selector and exercised in
 [regression tests](../tests/test_ci_scope.py).
