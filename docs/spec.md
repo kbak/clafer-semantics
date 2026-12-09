@@ -2410,7 +2410,7 @@ it requires no new axiom or metamodel-instance assertion.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Faithful restricted metamodel realization
 

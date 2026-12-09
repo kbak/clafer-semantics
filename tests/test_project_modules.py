@@ -247,6 +247,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "FormalCD.BendReferentDescent", "FormalCD.BendReferentDescentExamples",
             "FormalCD.BendMetamodelShape", "FormalCD.BendMetamodelShapeExamples",
             "FormalCD.BendFormulaIdentity", "FormalCD.BendFormulaIdentityExamples",
+            "FormalCD.BendSelfDescription",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",
