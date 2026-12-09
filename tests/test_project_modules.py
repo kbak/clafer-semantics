@@ -252,6 +252,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "FormalCD.BendNameDiscipline", "FormalCD.BendNameDisciplineExamples",
             "FormalCD.BendArityDiscipline", "FormalCD.BendArityDisciplineExamples",
             "FormalCD.BendDisciplineInterpretation", "FormalCD.BendDisciplineInterpretationExamples",
+            "FormalCD.BendIntegerOrder", "FormalCD.BendVC", "FormalCD.BendVCExamples",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",
@@ -296,6 +297,8 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/bend_name_discipline_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_arity_discipline_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_formalcd_morphism_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_vc_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_integer_order_comparison.lean"), tests)
         self.assertIn(Path("tests/resolved_import.lean"), tests)
 
     def test_project_artifact_cache_preserves_environment_control(self):

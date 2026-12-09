@@ -2526,7 +2526,7 @@ finiteness restriction or change to the generic predicate catalogue is allowed.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Figure 21b semantic witnesses
 
@@ -2546,7 +2546,7 @@ Preserve all existing validation, trace coverage and dependency/toolchain pins.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Resolved 2014 Clafer syntax
 
