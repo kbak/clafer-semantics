@@ -1974,7 +1974,7 @@ and the [ordinary-key correspondence issue](https://github.com/kbak/clafer-seman
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Covering common-target families
 
