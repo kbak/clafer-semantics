@@ -57,6 +57,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Canonical name discipline](../FormalCD/BendCanonicalNames.lean) | [Context](FormalCD/canonical_names/Context.bend), [name square](FormalCD/canonical_names/Square.bend), [satisfaction](FormalCD/canonical_names/Construct.bend), [laws](FormalCD/canonical_names/LAWS.bend) | All name obligations for the actual full-binding restriction; original-link isomorphism, duplicate/unrealized names and both predefined kinds |
 | [Canonical arity discipline](../FormalCD/BendCanonicalArities.lean), [selected-fiber correspondence](../FormalCD/BendFiberDescriptor.lean) | [Descriptor](FormalCD/canonical_arities/Descriptor.bend), [occurrence identities](DPGraph/family/Occurrence.bend), [satisfaction](FormalCD/canonical_arities/Construct.bend), [laws](FormalCD/canonical_arities/LAWS.bend) | Actual argument fibers, complete source bindings and exact targets; semantic occurrence equality with fixed descriptor selection |
 | [Canonical support and separation](../FormalCD/BendCanonicalRestrictions.lean) | [Support](FormalCD/canonical_restrictions/Support.bend), [argument bags](FormalCD/canonical_restrictions/Arguments.bend), [literal key](FormalCD/canonical_restrictions/LiteralKey.bend), [laws](FormalCD/canonical_restrictions/LAWS.bend) | Total args iff source support; literal bag key iff complete-formula separation, preserving repeated occurrences and isolated-vertex distinctions |
+| [Canonical builtin declarations](../FormalCD/BendCanonicalBuiltins.lean) | [Function spans](FormalCD/canonical_builtins/Unary.bend), [literal inclusions](FormalCD/canonical_builtins/Inclusions.bend), [partitions](FormalCD/canonical_builtins/Partitions.bend), [satisfaction](FormalCD/canonical_builtins/Extended.bend), [laws](FormalCD/canonical_builtins/LAWS.bend) | All unconditional declarations on the actual full encoding, with original link identities and common-target disjointness |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -252,6 +253,13 @@ proves agreement with the ordinary conjunction. Argument bags retain original
 formula/arrow identities and the fixed evaluator, whose agreement with decoded
 bindings is the existing `Arguments.Exact` source contract. Equal bags do not
 identify complete formulas: isolated vertex assignments remain significant.
+
+Canonical builtin declarations now have concrete and extended interpretation
+witnesses on the actual restrictions. Independent admission and annotation
+observations refer to the same fixed source descriptions; their mathematical
+availability imposes no support, separation or descriptor-selection condition.
+Literal inclusions retain ambient identity even when a target relabeling would
+preserve all function-span properties.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
