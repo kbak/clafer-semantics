@@ -2305,7 +2305,7 @@ model reduct laws at every supported common signature.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Figure 21c metamodel shape
 
