@@ -253,6 +253,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "FormalCD.BendArityDiscipline", "FormalCD.BendArityDisciplineExamples",
             "FormalCD.BendDisciplineInterpretation", "FormalCD.BendDisciplineInterpretationExamples",
             "FormalCD.BendIntegerOrder", "FormalCD.BendVC", "FormalCD.BendVCExamples",
+            "FormalCD.BendTelematicsShape", "FormalCD.BendTelematicsShapeExamples", "FormalCD.BendTelematicsModels",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",
@@ -298,6 +299,8 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/bend_arity_discipline_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_formalcd_morphism_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_vc_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_telematics_shape_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_telematics_models_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_integer_order_comparison.lean"), tests)
         self.assertIn(Path("tests/resolved_import.lean"), tests)
 

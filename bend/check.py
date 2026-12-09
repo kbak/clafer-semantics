@@ -48,6 +48,7 @@ from self_description import check_self_description
 from integer_realization import check_integer_realization
 from metamodel_disciplines import check_metamodel_disciplines
 from guarded_vc import check_guarded_vc
+from telematics import check_telematics
 
 
 def candidates():
@@ -190,6 +191,7 @@ def check(out, cache):
     check_integer_realization(command, environment, out)
     check_metamodel_disciplines(command, environment, out)
     check_guarded_vc(command, environment, out)
+    check_telematics(command, environment, out)
 
 
 if __name__ == "__main__":
