@@ -68,6 +68,7 @@ from resolved_syntax import check_resolved_syntax
 from input_validity import check_input_validity
 from shape_roles import check_shape_roles
 from shape_diagrams import check_shape_diagrams
+from mcs_metamodel import check_mcs_metamodel
 
 
 def candidates():
@@ -230,6 +231,7 @@ def check(out, cache):
     check_input_validity(command, environment, out)
     check_shape_roles(command, environment, out)
     check_shape_diagrams(command, environment, out)
+    check_mcs_metamodel(command, environment, out)
 
 
 if __name__ == "__main__":
