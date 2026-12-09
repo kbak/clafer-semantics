@@ -58,6 +58,7 @@ from canonical_restrictions import check_canonical_restrictions
 from canonical_builtins import check_canonical_builtins
 from canonical_reflection import check_canonical_reflection
 from canonical_model import check_canonical_model
+from reconstruction import check_reconstruction
 
 
 def candidates():
@@ -210,6 +211,7 @@ def check(out, cache):
     check_canonical_builtins(command, environment, out)
     check_canonical_reflection(command, environment, out)
     check_canonical_model(command, environment, out)
+    check_reconstruction(command, environment, out)
 
 
 if __name__ == "__main__":
