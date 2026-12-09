@@ -73,6 +73,7 @@ work through DPGraph, FormalCD and Clafer.
 | [MCS metamodel](../Clafer/BendMCSMetamodel.lean) | [Graph](Clafer/mcs_metamodel/Shape.bend), [declarations](Clafer/mcs_metamodel/Declarations.bend), [diagram](Clafer/mcs_metamodel/Basic.bend), [laws](Clafer/mcs_metamodel/LAWS.bend) | Figure 23 graph, complete declaration bank and corrected ownership bounds |
 | [Resolved MCS families](../Clafer/BendMCSFamilies.lean) | [Family](Clafer/mcs_family/Family.bend), [validity](Clafer/mcs_family/WellFormed.bend), [roles](Clafer/mcs_family/Roles.bend), [cojoining](Clafer/mcs_family/Canonical.bend), [laws](Clafer/mcs_family/LAWS.bend) | Arbitrary owner carriers and ranks, exact occurrence roles and canonical cojoining |
 | [MCS labels](../Clafer/BendMCSLabels.lean) | [Labels](Clafer/mcs_labels/Code.bend), [naming](Clafer/mcs_labels/Naming.bend), [laws](Clafer/mcs_labels/LAWS.bend) | Complete naming discipline with independent role, referent and name identities |
+| [MCS formulas and validity](../Clafer/BendMCSFormulas.lean) | [Bank](Clafer/mcs_formulas/Bank.bend), [bags](Clafer/mcs_formulas/Bag.bend), [model](Clafer/mcs_formulas/Bundle.bend), [local image](Clafer/mcs_formulas/Local.bend), [laws](Clafer/mcs_formulas/LAWS.bend) | Full bindings, exact occurrence bags, separate totality/key and bundled structural validity |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -340,6 +341,12 @@ MCS ordinary-name proofs use one guarded product of the four role cases per
 owner, exactly equivalent to the original universal condition. This supplies
 the head and target equations together without duplicating an affine callback.
 Class and map referents remain independent of role identities and names.
+
+MCS argument bags use a total relation with unique matches in both directions
+and separate mapped-arrow preservation, exactly an occurrence bijection. This
+lets full formula equality supply bag equivalence without duplicating an affine
+proof callback. Formula observations and local-row observations are tied to
+their fixed descriptions; their ordinary availability is proved separately.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing

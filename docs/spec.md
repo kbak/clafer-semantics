@@ -2732,7 +2732,7 @@ Keep those later obligations separate from structural validity.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Resolved core constraint typing
 
