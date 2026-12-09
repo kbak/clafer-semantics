@@ -61,6 +61,7 @@ from canonical_model import check_canonical_model
 from reconstruction import check_reconstruction
 from semantic_views import check_semantic_views
 from closed_arity import check_closed_arity
+from self_inventory import check_self_inventory
 
 
 def candidates():
@@ -216,6 +217,7 @@ def check(out, cache):
     check_reconstruction(command, environment, out)
     check_semantic_views(command, environment, out)
     check_closed_arity(command, environment, out)
+    check_self_inventory(command, environment, out)
 
 
 if __name__ == "__main__":
