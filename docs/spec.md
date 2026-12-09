@@ -2046,7 +2046,7 @@ ranges but failing every finite upper bound.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Concrete interpretation and generic model restriction
 
