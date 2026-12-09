@@ -2502,7 +2502,7 @@ syntactic well-formedness in the same CDOver family as the metamodel.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Corrected guarded VC semantics
 
