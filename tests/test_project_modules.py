@@ -222,7 +222,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "Clafer.Examples.BendInitializer",
             "DPGraph.BendFoundation",
             "DPGraph.BendMorphism",
-            "DPGraph.BendRestriction", "DPGraph.BendSpan", "DPGraph.BendFamily",
+            "DPGraph.BendRestriction", "DPGraph.BendSpan", "DPGraph.BendFamily", "DPGraph.BendComposition",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",
