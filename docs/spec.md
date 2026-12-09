@@ -2712,7 +2712,7 @@ claim; [structural Compile](compile.md) provides conversion from the already res
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## MCS formula bindings and literal constraints
 

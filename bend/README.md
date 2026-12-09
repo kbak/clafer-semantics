@@ -71,6 +71,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Individual role graphs](../Clafer/BendShapeRoles.lean) | [Roles](Clafer/shape/Roles.bend), [inventory](Clafer/shape/Indexing.bend), [realization](Clafer/shape/Realization.bend), [inclusions](Clafer/shape/Inclusions.bend), [laws](Clafer/shape/LAWS.bend) | Exact optional roles, incidence and mode-preserving realizations, with certified shared-role inclusions |
 | [Local Shape diagrams](../Clafer/BendShapeDiagrams.lean) | [Bindings](Clafer/shape_diagram/Bindings.bend), [declarations](Clafer/shape_diagram/Declarations.bend), [diagram](Clafer/shape_diagram/Basic.bend), [laws](Clafer/shape_diagram/LAWS.bend) | Complete local predicate bank, original metadata/defaults and identity realization |
 | [MCS metamodel](../Clafer/BendMCSMetamodel.lean) | [Graph](Clafer/mcs_metamodel/Shape.bend), [declarations](Clafer/mcs_metamodel/Declarations.bend), [diagram](Clafer/mcs_metamodel/Basic.bend), [laws](Clafer/mcs_metamodel/LAWS.bend) | Figure 23 graph, complete declaration bank and corrected ownership bounds |
+| [Resolved MCS families](../Clafer/BendMCSFamilies.lean) | [Family](Clafer/mcs_family/Family.bend), [validity](Clafer/mcs_family/WellFormed.bend), [roles](Clafer/mcs_family/Roles.bend), [cojoining](Clafer/mcs_family/Canonical.bend), [laws](Clafer/mcs_family/LAWS.bend) | Arbitrary owner carriers and ranks, exact occurrence roles and canonical cojoining |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -326,6 +327,13 @@ arbitrary targets and use the target's existing metadata/default obligations.
 The local diagram closes its indexed declarations under full formula equality;
 index certificates do not identify formulas. Construction accepts every syntactic
 interval, without assuming valid bounds or model existence.
+
+MCS inclusion occurrences follow the selected super directly, keeping proof
+certificates out of arrow identity. Families and rank functions have arbitrary
+owner carriers. Executable endpoint evidence is derived from observations of the
+same family and slot functions; the correspondence proves this evidence is
+available for every ordinary assignment. Canonical cojoining needs no family
+validity or finiteness premise.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
