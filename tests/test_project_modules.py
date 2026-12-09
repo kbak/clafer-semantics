@@ -257,6 +257,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "FormalCD.BendEffectiveSyntax", "FormalCD.BendEffectiveSyntaxExamples",
             "FormalCD.BendTaggedExtents", "FormalCD.BendTaggedExtentsExamples",
             "FormalCD.BendRealizationArrows", "FormalCD.BendRealizationArrowsExamples",
+            "FormalCD.BendCanonicalNames", "FormalCD.BendCanonicalNamesExamples",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",

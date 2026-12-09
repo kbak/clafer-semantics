@@ -54,6 +54,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Effective formula banks](../FormalCD/BendEffectiveSyntax.lean) | [Identities](FormalCD/realization/Bank.bend), [arguments](FormalCD/realization/Arguments.bend), [laws](FormalCD/realization/LAWS.bend) | Complete full-formula identities, original occurrence fibers and exact support/bag-separation conditions; empty, infinite and repeated-image witnesses |
 | [Tagged syntax extents](../FormalCD/BendTaggedExtents.lean) | [Carriers](FormalCD/reification/Extents.bend), [membership](FormalCD/reification/Membership.bend), [reserved names](FormalCD/reification/Reserved.bend), [laws](FormalCD/reification/LAWS.bend) | Exact Figure 21c node extents; original subclass identities, all symbols and Unicode names, and duplicate/unrealized registry names |
 | [Canonical realization spans](../FormalCD/BendRealizationArrows.lean) | [Arrows](FormalCD/encoding/Construct.bend), [full binding](FormalCD/encoding/Admission.bend), [laws](FormalCD/encoding/LAWS.bend) | Literal inclusions, source-indexed function links and original argument occurrences; exact endpoint correspondence to the canonical encoding |
+| [Canonical name discipline](../FormalCD/BendCanonicalNames.lean) | [Context](FormalCD/canonical_names/Context.bend), [name square](FormalCD/canonical_names/Square.bend), [satisfaction](FormalCD/canonical_names/Construct.bend), [laws](FormalCD/canonical_names/LAWS.bend) | All name obligations for the actual full-binding restriction; original-link isomorphism, duplicate/unrealized names and both predefined kinds |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -221,8 +222,12 @@ one object and unrealized identifiers remain included. Its mathematical existenc
 uses the existing ordinary image construction; no native generic quotient or choice
 constructor is claimed. Canonical arrows now form an admitted full binding; each
 original source object or argument occurrence remains a link identity. The
-predefined-name action follows source naming and the registry image. Canonical
-contexts, whole-metamodel characterization and reconstruction remain subsequent work.
+predefined-name action follows source naming and the registry image. The canonical
+name context now satisfies all name obligations on the actual restricted binding.
+Its commuting square preserves original links, and independent live resources
+refer to the same fixed source metadata and image; their mathematical existence
+is proved for every source CD. Canonical arity descriptors, whole-metamodel
+characterization and reconstruction remain subsequent work.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
