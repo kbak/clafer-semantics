@@ -39,6 +39,7 @@ from model_amalgamation import check_model_amalgamation
 from referent_image import check_referent_image
 from navigation import check_navigation
 from vocabulary import check_vocabulary
+from structure import check_structure
 
 
 def candidates():
@@ -172,6 +173,7 @@ def check(out, cache):
     check_referent_image(command, environment, out)
     check_navigation(command, environment, out)
     check_vocabulary(command, environment, out)
+    check_structure(command, environment, out)
 
 
 if __name__ == "__main__":

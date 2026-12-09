@@ -2197,7 +2197,7 @@ full object-diagram semantics remain future work.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## FormalCD naming and predefined identity
 
@@ -2214,7 +2214,7 @@ the selected library representation from verbatim paper statements.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## FormalCD effective declarations
 
@@ -2234,7 +2234,7 @@ These are the accepted §6.1.1–3 defaults, with Figure 21c's bag exception.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## FormalCD name-preserving morphisms
 
@@ -2287,7 +2287,7 @@ disabled warnings, skipped checks or weakened scope/coverage.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Compatible signature extension
 
