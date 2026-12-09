@@ -2027,7 +2027,7 @@ identity links; existence of an injection alone does not imply inclusion.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Cardinal multiplicity bounds on links
 
@@ -2083,7 +2083,7 @@ IntentBond coverage and independent semantic review. No solver is required.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Declaration unions on carrier cocones
 

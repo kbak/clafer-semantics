@@ -22,6 +22,7 @@ from families import check_families
 from composition import check_composition
 from relations import check_relations
 from support_spans import check_support_spans
+from unary_predicates import check_unary_predicates
 
 
 def candidates():
@@ -138,6 +139,7 @@ def check(out, cache):
     check_composition(command, environment, out)
     check_relations(command, environment, out)
     check_support_spans(command, environment, out)
+    check_unary_predicates(command, environment, out)
 
 
 if __name__ == "__main__":
