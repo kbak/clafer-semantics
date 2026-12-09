@@ -58,6 +58,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Canonical arity discipline](../FormalCD/BendCanonicalArities.lean), [selected-fiber correspondence](../FormalCD/BendFiberDescriptor.lean) | [Descriptor](FormalCD/canonical_arities/Descriptor.bend), [occurrence identities](DPGraph/family/Occurrence.bend), [satisfaction](FormalCD/canonical_arities/Construct.bend), [laws](FormalCD/canonical_arities/LAWS.bend) | Actual argument fibers, complete source bindings and exact targets; semantic occurrence equality with fixed descriptor selection |
 | [Canonical support and separation](../FormalCD/BendCanonicalRestrictions.lean) | [Support](FormalCD/canonical_restrictions/Support.bend), [argument bags](FormalCD/canonical_restrictions/Arguments.bend), [literal key](FormalCD/canonical_restrictions/LiteralKey.bend), [laws](FormalCD/canonical_restrictions/LAWS.bend) | Total args iff source support; literal bag key iff complete-formula separation, preserving repeated occurrences and isolated-vertex distinctions |
 | [Canonical satisfaction reflection](../FormalCD/BendCanonicalReflection.lean) | [Argument totality](FormalCD/canonical_reflection/Arguments.bend), [key reflection](FormalCD/canonical_reflection/KeyReflection.bend), [source separation](FormalCD/canonical_reflection/KeySatisfaction.bend), [laws](FormalCD/canonical_reflection/LAWS.bend) | Direct necessity and sufficiency on the actual full restrictions, consuming ordinary concrete witnesses without an extra extraction protocol |
+| [Canonical whole model](../FormalCD/BendCanonicalModel.lean) | [Interpretation](FormalCD/disciplines/FiberInterpretation.bend), [declarations](FormalCD/canonical_model/Declarations.bend), [whole model](FormalCD/canonical_model/Whole.bend), [laws](FormalCD/canonical_model/LAWS.bend) | Full declaration equality closure and the actual encoded model; satisfaction exactly when support and separation hold, under fixed selector alignment |
 | [Canonical builtin declarations](../FormalCD/BendCanonicalBuiltins.lean) | [Function spans](FormalCD/canonical_builtins/Unary.bend), [literal inclusions](FormalCD/canonical_builtins/Inclusions.bend), [partitions](FormalCD/canonical_builtins/Partitions.bend), [satisfaction](FormalCD/canonical_builtins/Extended.bend), [laws](FormalCD/canonical_builtins/LAWS.bend) | All unconditional declarations on the actual full encoding, with original link identities and common-target disjointness |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
@@ -244,7 +245,10 @@ the actual packet; it derives the discipline from independent source observation
 The mathematical model constructs the canonical selector and proves per-binding
 and coherent-family agreement with the existing interpretation. It does not supply
 a native equality decision for arbitrary packets or a verified cross-language
-compiler. Whole-metamodel characterization and reconstruction remain subsequent work.
+compiler. Whole-metamodel satisfaction is now characterized by support and
+separation, with the same selector-alignment premise. Native positive model
+constructors take that premise explicitly; mathematical availability does not
+claim native selector synthesis. Reconstruction remains subsequent work.
 
 The canonical args span is total exactly when every effective formula has an
 original arity-arrow occurrence. The literal `(args,pred)` key is equivalent to
