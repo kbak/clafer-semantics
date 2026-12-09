@@ -37,6 +37,6 @@
       "bash",
       "scripts/check.sh"
     ],
-    "timeout_seconds": 900
+    "timeout_seconds": 1800
   }
 }

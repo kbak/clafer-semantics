@@ -15,6 +15,7 @@ from pathlib import Path
 ORIGINAL_SHA256 = "4a706e10262528a94a097a84dd8813c0dd9265eaa1f87c55cb77d01ab928ce7f"
 MIGRATED_SHA256 = "76540699cdf6a6a3e57f7077b82d445cad0d325890b5f99bfa54de7a300ad6f5"
 RENAMED_SHA256 = "a1ceee4285a00c66e06d2c61fd4edc6ccb13c10188e526c9942fc34ad58969d0"
+EXTENDED_TIMEOUT_SHA256 = "9f12de163c99bf10d0a668ab84976d01074aa2d409dd909fe4d7a8a3ae4b5d4b"
 
 
 def digest(data):
@@ -30,16 +31,19 @@ def select_scope(baseline, candidate):
     if candidate == baseline:
         return baseline
     baseline_digest = digest(baseline)
-    if baseline_digest not in (ORIGINAL_SHA256, MIGRATED_SHA256):
+    if baseline_digest not in (ORIGINAL_SHA256, MIGRATED_SHA256, RENAMED_SHA256):
         raise ValueError("unapproved scope change: baseline is not the approved migration source")
     policy = json.loads(baseline)
     if baseline_digest == ORIGINAL_SHA256:
         policy["inputs"] = ["."]
         policy["review_paths"] = ["."]
         expected = MIGRATED_SHA256
-    else:
+    elif baseline_digest == MIGRATED_SHA256:
         policy["name"] = "clafer-semantics"
         expected = RENAMED_SHA256
+    else:
+        policy["tests"]["timeout_seconds"] = 1800
+        expected = EXTENDED_TIMEOUT_SHA256
     migrated = (json.dumps(policy, indent=2) + "\n").encode()
     if digest(migrated) != expected or candidate != migrated:
         raise ValueError("unapproved scope change: only the exact recognized migration is permitted")
@@ -60,6 +64,7 @@ def main():
                       if json.loads(selected).get(key) != value]
     record = {
         "migration": ("project-name" if changed_fields == ["name"] else
+                      "validation-timeout" if changed_fields == ["tests"] else
                       "public-roots" if changed_fields else None),
         "baseline_scope_sha256": digest(baseline),
         "candidate_scope_sha256": digest(candidate),

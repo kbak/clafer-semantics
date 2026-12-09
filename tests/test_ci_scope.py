@@ -6,7 +6,8 @@ from pathlib import Path
 import unittest
 
 from scripts.ci_scope import (
-    canonical, digest, MIGRATED_SHA256, ORIGINAL_SHA256, RENAMED_SHA256, select_scope,
+    canonical, digest, EXTENDED_TIMEOUT_SHA256, MIGRATED_SHA256, ORIGINAL_SHA256,
+    RENAMED_SHA256, select_scope,
 )
 
 # Historical bytes are intentional: the migration must cover the original layout.
@@ -21,6 +22,9 @@ class ScopeMigrationTest(unittest.TestCase):
         self.candidate = (json.dumps(self.expanded, indent=2) + "\n").encode()
         self.renamed = dict(self.expanded, name="clafer-semantics")
         self.renamed_bytes = (json.dumps(self.renamed, indent=2) + "\n").encode()
+        self.extended = deepcopy(self.renamed)
+        self.extended["tests"]["timeout_seconds"] = 1800
+        self.extended_bytes = (json.dumps(self.extended, indent=2) + "\n").encode()
 
     def test_exact_migration_preserves_all_other_fields(self):
         self.assertEqual(digest(BASELINE), ORIGINAL_SHA256)
@@ -35,7 +39,44 @@ class ScopeMigrationTest(unittest.TestCase):
         self.assertEqual(digest(selected), RENAMED_SHA256)
         for key in self.expanded.keys() - {"name"}:
             self.assertEqual(json.loads(selected)[key], self.expanded[key])
+
+    # [itest->req~lean-validation~1]
+    def test_exact_timeout_migration_preserves_all_validation_obligations(self):
+        selected = select_scope(self.renamed_bytes, self.extended_bytes)
+        self.assertEqual(digest(selected), EXTENDED_TIMEOUT_SHA256)
+        before, after = deepcopy(self.renamed), json.loads(selected)
+        self.assertEqual(before["tests"].pop("timeout_seconds"), 900)
+        self.assertEqual(after["tests"].pop("timeout_seconds"), 1800)
+        self.assertEqual(before, after)
         self.assertEqual(selected, (Path(__file__).resolve().parent.parent / ".intentbond/scope.json").read_bytes())
+
+    def test_timeout_migration_rejects_every_other_policy_change(self):
+        for key in self.extended:
+            with self.subTest(key=key):
+                changed = deepcopy(self.extended)
+                del changed[key]
+                with self.assertRaisesRegex(ValueError, "unapproved scope change"):
+                    select_scope(self.renamed_bytes, (json.dumps(changed, indent=2) + "\n").encode())
+        for key, value in [("timeout_seconds", 1801), ("timeout_seconds", 0),
+                           ("command", ["true"]), ("format", "junit")]:
+            with self.subTest(test_policy=key, value=value):
+                changed = deepcopy(self.extended)
+                changed["tests"][key] = value
+                with self.assertRaises(ValueError):
+                    select_scope(self.renamed_bytes, (json.dumps(changed, indent=2) + "\n").encode())
+        changed = deepcopy(self.extended)
+        changed["policy"]["allow_skipped_tests"] = True
+        with self.assertRaises(ValueError):
+            select_scope(self.renamed_bytes, (json.dumps(changed, indent=2) + "\n").encode())
+        for baseline, candidate in [
+            (self.renamed_bytes + b"\n", self.extended_bytes),
+            (self.renamed_bytes, self.extended_bytes + b"\n"),
+            (self.extended_bytes, self.renamed_bytes),
+            (self.candidate, self.extended_bytes),
+            (BASELINE, self.extended_bytes),
+        ]:
+            with self.subTest(baseline_digest=digest(baseline)), self.assertRaises(ValueError):
+                select_scope(baseline, candidate)
 
     def test_project_rename_rejects_each_additional_policy_change(self):
         for key in self.renamed:
@@ -61,7 +102,7 @@ class ScopeMigrationTest(unittest.TestCase):
                 select_scope(baseline, candidate)
 
     def test_unchanged_baseline_policy_and_post_migration_are_retained(self):
-        for policy in [BASELINE, self.candidate, self.renamed_bytes]:
+        for policy in [BASELINE, self.candidate, self.renamed_bytes, self.extended_bytes]:
             self.assertEqual(select_scope(policy, policy), policy)
 
     def test_each_unapproved_field_change_is_rejected(self):

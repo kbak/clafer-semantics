@@ -53,6 +53,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Complete Figure 21b](../FormalCD/BendTelematicsShape.lean), [whole models](../FormalCD/BendTelematicsModels.lean) | [Construction](FormalCD/telematics/Basic.bend), [whole model](FormalCD/telematics/ModelsWhole.bend), [protocol](FormalCD/telematics/ModelsProtocol.bend), [laws](FormalCD/telematics/ModelsLAWS.bend) | Exact effective bank and metadata; every non-VC declaration for arbitrary versions, with whole-model existence exactly the guarded comparison |
 | [Effective formula banks](../FormalCD/BendEffectiveSyntax.lean) | [Identities](FormalCD/realization/Bank.bend), [arguments](FormalCD/realization/Arguments.bend), [laws](FormalCD/realization/LAWS.bend) | Complete full-formula identities, original occurrence fibers and exact support/bag-separation conditions; empty, infinite and repeated-image witnesses |
 | [Tagged syntax extents](../FormalCD/BendTaggedExtents.lean) | [Carriers](FormalCD/reification/Extents.bend), [membership](FormalCD/reification/Membership.bend), [reserved names](FormalCD/reification/Reserved.bend), [laws](FormalCD/reification/LAWS.bend) | Exact Figure 21c node extents; original subclass identities, all symbols and Unicode names, and duplicate/unrealized registry names |
+| [Canonical realization spans](../FormalCD/BendRealizationArrows.lean) | [Arrows](FormalCD/encoding/Construct.bend), [full binding](FormalCD/encoding/Admission.bend), [laws](FormalCD/encoding/LAWS.bend) | Literal inclusions, source-indexed function links and original argument occurrences; exact endpoint correspondence to the canonical encoding |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -218,8 +219,10 @@ admission; this adds no general proof-irrelevance axiom. Reserved strings use th
 existing exact image presentation of all registry names, so duplicate names give
 one object and unrealized identifiers remain included. Its mathematical existence
 uses the existing ordinary image construction; no native generic quotient or choice
-constructor is claimed. Encoding arrows, canonical contexts and reconstruction
-remain subsequent work.
+constructor is claimed. Canonical arrows now form an admitted full binding; each
+original source object or argument occurrence remains a link identity. The
+predefined-name action follows source naming and the registry image. Canonical
+contexts, whole-metamodel characterization and reconstruction remain subsequent work.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
