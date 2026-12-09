@@ -265,6 +265,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "FormalCD.BendCanonicalReflection", "FormalCD.BendCanonicalReflectionExamples",
             "FormalCD.BendCanonicalModel", "FormalCD.BendCanonicalModelExamples",
             "FormalCD.BendReconstruction", "FormalCD.BendReconstructionExamples",
+            "DPGraph.BendSemanticViews", "DPGraph.BendSemanticViewsExamples",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",

@@ -34,6 +34,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Functional keys](../DPGraph/BendFunctionalKey.lean) | [Function spans](DPGraph/functionalkeys/Function.bend), [tuples](DPGraph/functionalkeys/Tuple.bend), [normalization](DPGraph/functionalkeys/Normalize.bend), [laws](DPGraph/functionalkeys/LAWS.bend) | Singleton bags and pointwise tuple injectivity; total/single-valued normalization with exact live-evidence packaging, zero arity and repeated marriages |
 | [Cardinal multiplicity](../DPGraph/BendMultiplicityBounds.lean) | [Embeddings](DPGraph/multiplicity/Embedding.bend), [ranges](DPGraph/multiplicity/Range.bend), [meanings](DPGraph/multiplicity/Meaning.bend), [laws](DPGraph/multiplicity/LAWS.bend) | Source/target bounds on semantic link fibers; coherent batches, invariance, duality, set-valued specialization and constructive infinite-fiber obstruction |
 | [Ambient semantic graph](../DPGraph/BendAmbientGraph.lean) | [Vertices](DPGraph/ambient/Vertex.bend), [arrows](DPGraph/ambient/Arrow.bend), [bindings](DPGraph/ambient/Binding.bend), [laws](DPGraph/ambient/LAWS.bend) | Equal subset extents with fixed ambient identity; full admission and precomposition, exact vertex observations and original-link-preserving diagram representations |
+| [Fixed semantic span views](../DPGraph/BendSemanticViews.lean) | [Spans](DPGraph/semantic_views/Span.bend), [realization](DPGraph/semantic_views/Realization.bend), [bindings](DPGraph/semantic_views/Binding.bend), [laws](DPGraph/semantic_views/LAWS.bend) | Literal designated-head and full-binding equality, preserving original links with arbitrary duplicate support witnesses |
 | [Concrete interpretation](../DPGraph/BendPredicateInterpretation.lean) | [Packets](DPGraph/interpretation/Packet.bend), [dispatch](DPGraph/interpretation/Dispatch.bend), [interpretation](DPGraph/interpretation/Concrete.bend), [laws](DPGraph/interpretation/LAWS.bend) | All built-in meanings on admitted full bindings, exact membership and ordinary-diagram completeness; generic satisfaction and whole-model restriction |
 | [Declaration unions](../DPGraph/BendPushoutData.lean) | [Banks](DPGraph/pushout/Bank.bend), [union](DPGraph/pushout/Union.bend), [cocones](DPGraph/pushout/Cocone.bend), [models](DPGraph/pushout/Models.bend), [laws](DPGraph/pushout/LAWS.bend) | Arbitrary declaration sets, exact translated union, certified injections and full commuting square; compatible models retain their actual reducts |
 | [Pushout universality](../DPGraph/BendPushoutUniversal.lean) | [Carrier property](DPGraph/pushoutuniversal/Carrier.bend), [mediator](DPGraph/pushoutuniversal/Lift.bend), [identity-leg construction](DPGraph/pushoutuniversal/Identity.bend), [laws](DPGraph/pushoutuniversal/LAWS.bend) | A supplied carrier universal property lifts to the exact declaration union; actual mediator, both full-map factors and uniqueness, with explicit universe bounds |
@@ -192,6 +193,15 @@ are copyable data: every ordinary isomorphism has an equality-graph presentation
 so this imposes no restriction on Clafer spans or their membership predicates.
 The correspondence proves exactness on represented heads and actions; it does
 not require the raw relation to contain every equivalent support pair.
+
+Fixed semantic views retain a designated original link carrier and endpoints;
+support witnesses realize those fixed identities. Their equality corresponds to
+literal ordinary span and full-binding equality, including isolated vertices.
+Every bounded ordinary binding has such a view. Constructing a view is separate
+from normalizing an arbitrary raw descriptor or choosing a convenient isomorphic
+replacement. Native relabeling regressions pin the reflexive head-identity path;
+Lean proves the broader ordinary equality-versus-isomorphism distinction. No
+native proof-irrelevance theorem for arbitrary type-equality paths is assumed.
 
 Literal inclusion uses carriers embedded injectively into one ambient object
 type. For each source it returns a live link and target fixing that object, with
