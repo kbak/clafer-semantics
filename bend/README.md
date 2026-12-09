@@ -24,8 +24,9 @@ work through DPGraph, FormalCD and Clafer.
 | [Span.Composition](../DPGraph/Span/Composition.lean), [mathematical correspondence](../DPGraph/BendComposition.lean) | [Admitted heads](DPGraph/admitted/Span.bend), [bijections](DPGraph/admitted/Bijection.bend), [composition](DPGraph/admitted/Composition.bend), [laws](DPGraph/admitted/LAWS.bend) | Certificate-insensitive link pairs, units, associativity, source-fiber compatibility and unconditional relational reduction |
 | [Span.Relation](../DPGraph/Span/Relation.lean), [mathematical correspondence](../DPGraph/BendRelation.lean) | [Relations](DPGraph/relation/Relation.bend), [canonical reduction](DPGraph/relation/Reduction.bend), [fibers](DPGraph/relation/Fiber.bend), [laws](DPGraph/relation/LAWS.bend) | Joint and fiberwise injectivity; exact criterion for witness-independent inverse extraction and ordinary relation-isomorphism existence |
 | [Composition criteria](../DPGraph/Span/Relation.lean), [mathematical correspondence](../DPGraph/BendSupport.lean) | [Support identities](DPGraph/support/Core.bend), [relations](DPGraph/support/Relational.bend), [laws](DPGraph/support/LAWS.bend) | Composite injectivity and unique intermediate objects; arbitrary supports with separate link keys, partial-relation sufficient cases and counterexamples |
-| [Unary meanings](../DPGraph/Predicates/Meaning.lean), [mathematical correspondence](../DPGraph/BendUnary.lean) | [Unary predicates](DPGraph/predicates/Unary.bend), [laws](DPGraph/predicates/LAWS.bend), [proofs](DPGraph/predicates/PROOF.bend) | Set-valuedness, totality and link-sensitive single-valuedness; exact source-fiber characterizations. Literal inclusion remains separate |
+| [Unary meanings](../DPGraph/Predicates/Meaning.lean), [mathematical correspondence](../DPGraph/BendUnary.lean) | [Unary predicates](DPGraph/predicates/Unary.bend), [laws](DPGraph/predicates/LAWS.bend), [proofs](DPGraph/predicates/PROOF.bend) | Set-valuedness, totality and link-sensitive single-valuedness; exact source-fiber characterizations |
 | [Semantic span isomorphisms](../DPGraph/BendIsomorphism.lean) | [Isomorphisms](DPGraph/isomorphism/Iso.bend), [unary invariance](DPGraph/isomorphism/Unary.bend), [laws](DPGraph/isomorphism/LAWS.bend), [proofs](DPGraph/isomorphism/PROOF.bend) | Isomorphisms of represented link identities, identity/symmetry/composition, live actions and semantic roundtrips, reduction and unary invariance |
+| [Literal inclusion](../DPGraph/BendInclusion.lean) | [Ambient carriers](DPGraph/inclusion/Ambient.bend), [inclusion](DPGraph/inclusion/Inclusion.bend), [laws](DPGraph/inclusion/LAWS.bend), [proofs](DPGraph/inclusion/PROOF.bend) | Exactly one semantic link per source fixing its ambient object; arbitrary subset presentations, isomorphism invariance, subset and identity consequences |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -157,6 +158,14 @@ are copyable data: every ordinary isomorphism has an equality-graph presentation
 so this imposes no restriction on Clafer spans or their membership predicates.
 The correspondence proves exactness on represented heads and actions; it does
 not require the raw relation to contain every equivalent support pair.
+
+Literal inclusion uses carriers embedded injectively into one ambient object
+type. For each source it returns a live link and target fixing that object, with
+pairwise uniqueness of the link key. This packages the existing inclusion meaning
+so affine certificates can supply the witnesses together. The correspondence
+identifies embedded carriers with their image subsets and covers arbitrary
+subsets without decidable membership. A moving permutation fails ambient
+identity even when its source map is bijective.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
