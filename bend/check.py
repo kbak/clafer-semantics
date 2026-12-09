@@ -25,6 +25,7 @@ from support_spans import check_support_spans
 from unary_predicates import check_unary_predicates
 from isomorphisms import check_isomorphisms
 from inclusions import check_inclusions
+from span_predicates import check_span_predicates
 
 
 def candidates():
@@ -144,6 +145,7 @@ def check(out, cache):
     check_unary_predicates(command, environment, out)
     check_isomorphisms(command, environment, out)
     check_inclusions(command, environment, out)
+    check_span_predicates(command, environment, out)
 
 
 if __name__ == "__main__":

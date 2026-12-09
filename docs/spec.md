@@ -1902,7 +1902,7 @@ endpoint-preserving relabelings of both link types, including across universes.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Triangle commutation
 
@@ -1917,7 +1917,7 @@ reduced relations agree but which fails commutation.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Bag-sensitive finite-family keys
 
