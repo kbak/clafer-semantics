@@ -35,6 +35,7 @@ from ambient_graph import check_ambient_graph
 from pushout_data import check_pushout_data
 from predicate_interpretation import check_predicate_interpretation
 from pushout_universal import check_pushout_universal
+from model_amalgamation import check_model_amalgamation
 
 
 def candidates():
@@ -164,6 +165,7 @@ def check(out, cache):
     check_pushout_data(command, environment, out)
     check_predicate_interpretation(command, environment, out)
     check_pushout_universal(command, environment, out)
+    check_model_amalgamation(command, environment, out)
 
 
 if __name__ == "__main__":
