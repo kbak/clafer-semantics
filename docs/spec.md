@@ -1868,7 +1868,7 @@ Exercise a larger link universe through the concrete interpretation.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Separate typed predicate arities
 
