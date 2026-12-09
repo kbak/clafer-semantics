@@ -2324,7 +2324,7 @@ No construction proof asserts semantic satisfaction or self-description.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Metamodel discipline meanings
 
