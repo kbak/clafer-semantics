@@ -41,6 +41,7 @@ from navigation import check_navigation
 from vocabulary import check_vocabulary
 from structure import check_structure
 from formalcd_morphism import check_formalcd_morphism
+from referent_descent import check_referent_descent
 
 
 def candidates():
@@ -176,6 +177,7 @@ def check(out, cache):
     check_vocabulary(command, environment, out)
     check_structure(command, environment, out)
     check_formalcd_morphism(command, environment, out)
+    check_referent_descent(command, environment, out)
 
 
 if __name__ == "__main__":

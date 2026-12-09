@@ -3937,7 +3937,7 @@ Source: SoSyM §§6.1.1–3 and 6.2.5.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Reusable explicit integer realization
 
