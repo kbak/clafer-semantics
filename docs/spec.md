@@ -3882,7 +3882,7 @@ Appendix 1, reused by Appendix 4 constraint meanings.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Exact declaration-image semantics
 
