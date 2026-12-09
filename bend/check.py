@@ -56,6 +56,7 @@ from canonical_names import check_canonical_names
 from canonical_arities import check_canonical_arities
 from canonical_restrictions import check_canonical_restrictions
 from canonical_builtins import check_canonical_builtins
+from canonical_reflection import check_canonical_reflection
 
 
 def candidates():
@@ -206,6 +207,7 @@ def check(out, cache):
     check_canonical_arities(command, environment, out)
     check_canonical_restrictions(command, environment, out)
     check_canonical_builtins(command, environment, out)
+    check_canonical_reflection(command, environment, out)
 
 
 if __name__ == "__main__":
