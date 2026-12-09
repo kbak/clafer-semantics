@@ -249,6 +249,9 @@ class PublicLibrariesTest(unittest.TestCase):
             "FormalCD.BendFormulaIdentity", "FormalCD.BendFormulaIdentityExamples",
             "FormalCD.BendSelfDescription",
             "FormalCD.BendInteger", "FormalCD.BendIntegerExamples",
+            "FormalCD.BendNameDiscipline", "FormalCD.BendNameDisciplineExamples",
+            "FormalCD.BendArityDiscipline", "FormalCD.BendArityDisciplineExamples",
+            "FormalCD.BendDisciplineInterpretation", "FormalCD.BendDisciplineInterpretationExamples",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",
@@ -290,6 +293,8 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/bend_metamodel_shape_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_formula_identity_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_integer_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_name_discipline_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_arity_discipline_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_formalcd_morphism_comparison.lean"), tests)
         self.assertIn(Path("tests/resolved_import.lean"), tests)
 

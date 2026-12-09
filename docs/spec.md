@@ -2349,7 +2349,7 @@ arities remain legal. State the interpretation's bounded domain and universe joi
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Full graph-formula identity and projection limits
 
@@ -2391,7 +2391,7 @@ coverage, warnings, proofs or scope.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Bounded syntactic self-description
 
