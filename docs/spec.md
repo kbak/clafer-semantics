@@ -2441,7 +2441,7 @@ realization. Preserve existing full-binding and bounded-self-description promise
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Particular metamodel semantic self-instantiation
 
@@ -2477,7 +2477,7 @@ public imports. Run the full validation, kernel, axiom and layer checks.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Complete Figure 21b example
 
