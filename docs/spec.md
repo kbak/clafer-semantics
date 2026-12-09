@@ -1704,7 +1704,11 @@ head universes. Supply identity, symmetry and transitivity operations.
 Bend uses arbitrary abstract copyable carriers with live endpoint and head-map
 realizations. Both inverse equations and both endpoint equations remain required;
 certificate differences do not replace or identify link identities. Independent
-Lean universe parameters remain a documented language boundary.
+Lean universe parameters remain a documented language boundary. Admitted heads
+may separate membership evidence from raw index identity. Witnessed bijective
+relations must give live images in both directions, uniqueness of indices and
+endpoint preservation, with mathematical correspondence to ordinary head
+isomorphisms. The fully admitted presentation remains a special case.
 
 Covers:
 - `intent~formalization-foundation~1`
@@ -1769,8 +1773,9 @@ is required. No finiteness or decidable equality is assumed.
 
 Covers:
 - `intent~formalization-foundation~1`
+- `intent~parallel-bend-formalization~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Span inversion
 
@@ -1808,8 +1813,9 @@ This correction is selected semantics, not a verbatim paper theorem.
 
 Covers:
 - `intent~formalization-foundation~1`
+- `intent~parallel-bend-formalization~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Span witnesses and universe boundaries
 
