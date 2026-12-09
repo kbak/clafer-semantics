@@ -1710,6 +1710,15 @@ relations must give live images in both directions, uniqueness of indices and
 endpoint preservation, with mathematical correspondence to ordinary head
 isomorphisms. The fully admitted presentation remains a special case.
 
+A support-carrier presentation may instead separate reusable support values from
+link identity keys. Equal keys must have equal endpoints, with live endpoint and
+key realizations. Its mathematical head is the image of the key map; repeated
+supports do not add links or multiplicity. Establish correspondence for arbitrary
+spans and admitted subsets, without requiring decidable membership. Pullback
+identity must retain both original keys and ignore matching certificates. This
+does not assert a native conversion of arbitrary affine membership proofs into
+copyable data.
+
 Covers:
 - `intent~formalization-foundation~1`
 - `intent~parallel-bend-formalization~1`

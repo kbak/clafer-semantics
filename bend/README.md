@@ -23,6 +23,7 @@ work through DPGraph, FormalCD and Clafer.
 | [IndexedFamily](../DPGraph/Span/IndexedFamily.lean), [mathematical correspondence](../DPGraph/BendFamily.lean) | [Families](DPGraph/family/Family.bend), [equivalences](DPGraph/family/Equivalence.bend), [dependent sums](DPGraph/family/Dependent.bend), [laws](DPGraph/family/LAWS.bend) | Owned index carriers, certificate-insensitive fibers, span roundtrips, global/fiberwise bijections and exact admitted actions |
 | [Span.Composition](../DPGraph/Span/Composition.lean), [mathematical correspondence](../DPGraph/BendComposition.lean) | [Admitted heads](DPGraph/admitted/Span.bend), [bijections](DPGraph/admitted/Bijection.bend), [composition](DPGraph/admitted/Composition.bend), [laws](DPGraph/admitted/LAWS.bend) | Certificate-insensitive link pairs, units, associativity, source-fiber compatibility and unconditional relational reduction |
 | [Span.Relation](../DPGraph/Span/Relation.lean), [mathematical correspondence](../DPGraph/BendRelation.lean) | [Relations](DPGraph/relation/Relation.bend), [canonical reduction](DPGraph/relation/Reduction.bend), [fibers](DPGraph/relation/Fiber.bend), [laws](DPGraph/relation/LAWS.bend) | Joint and fiberwise injectivity; exact criterion for witness-independent inverse extraction and ordinary relation-isomorphism existence |
+| [Composition criteria](../DPGraph/Span/Relation.lean), [mathematical correspondence](../DPGraph/BendSupport.lean) | [Support identities](DPGraph/support/Core.bend), [relations](DPGraph/support/Relational.bend), [laws](DPGraph/support/LAWS.bend) | Composite injectivity and unique intermediate objects; arbitrary supports with separate link keys, partial-relation sufficient cases and counterexamples |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -117,8 +118,20 @@ exactly what makes extraction independent of its choice. Both actual index
 roundtrips, the quotient/preimage actions and fiberwise equivalence are proved.
 This canonical certificate corresponds mathematically to ordinary existence of a
 span isomorphism, including its actions on every supplied witness. No opaque
-membership proof is duplicated. Specialized unique-intermediate criteria for
-relational composites remain separate.
+membership proof is duplicated.
+
+The composite-injectivity criteria use reusable support carriers with separate
+identity keys. Equal keys must have equal endpoints; both endpoints and keys have
+live realizations. Links are the represented keys, so repeated supports and
+matching certificates add no identities or multiplicity. A composite retains the
+pair of original keys. Bend proves both directions of the unique-intermediate
+criterion for jointly injective inputs, and the two sufficient partial-relation
+cases. The [correspondence](../DPGraph/BendSupport.lean) proves that every ordinary
+span, arbitrary admitted subset and relation has this presentation, and that
+composition agrees up to an endpoint-preserving isomorphism. It uses Lean's
+existing classical choice for mathematical representatives; no new axiom is
+introduced. This is a mathematical representation theorem, not a native converter
+from arbitrary affine membership proofs or a verified translation between languages.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
