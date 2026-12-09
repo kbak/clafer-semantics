@@ -1753,10 +1753,17 @@ iff every source fiber's target evaluation is injective, and iff a span is
 isomorphic to the relation span of its existential reduction. Supply the
 relation roundtrip by endpoint membership, preserving empty relations/fibers.
 
+Bend may retain live reduction witnesses while comparing only endpoint pairs.
+The canonical backward action must be independent of the selected witness;
+prove both index roundtrips, actual forward/preimage actions and equivalence
+with ordinary span-isomorphism existence. Membership evidence need not be
+copyable, and no choice function on inadmissible pairs is required.
+
 Covers:
 - `intent~formalization-foundation~1`
+- `intent~parallel-bend-formalization~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Pullback span composition and laws
 

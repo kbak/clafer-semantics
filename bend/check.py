@@ -20,6 +20,7 @@ from model_transport import check_model_transport
 from spans import check_spans
 from families import check_families
 from composition import check_composition
+from relations import check_relations
 
 
 def candidates():
@@ -134,6 +135,7 @@ def check(out, cache):
     check_spans(command, environment, out)
     check_families(command, environment, out)
     check_composition(command, environment, out)
+    check_relations(command, environment, out)
 
 
 if __name__ == "__main__":

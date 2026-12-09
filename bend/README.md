@@ -22,6 +22,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Span.Basic](../DPGraph/Span/Basic.lean), [mathematical correspondence](../DPGraph/BendSpan.lean) | [Spans](DPGraph/span/Span.bend), [isomorphisms](DPGraph/span/Iso.bend), [laws](DPGraph/span/LAWS.bend), [proofs](DPGraph/span/PROOF.bend) | Individually identified links, live endpoint maps, head isomorphisms, reduction and inversion; parallel/empty/infinite witnesses |
 | [IndexedFamily](../DPGraph/Span/IndexedFamily.lean), [mathematical correspondence](../DPGraph/BendFamily.lean) | [Families](DPGraph/family/Family.bend), [equivalences](DPGraph/family/Equivalence.bend), [dependent sums](DPGraph/family/Dependent.bend), [laws](DPGraph/family/LAWS.bend) | Owned index carriers, certificate-insensitive fibers, span roundtrips, global/fiberwise bijections and exact admitted actions |
 | [Span.Composition](../DPGraph/Span/Composition.lean), [mathematical correspondence](../DPGraph/BendComposition.lean) | [Admitted heads](DPGraph/admitted/Span.bend), [bijections](DPGraph/admitted/Bijection.bend), [composition](DPGraph/admitted/Composition.bend), [laws](DPGraph/admitted/LAWS.bend) | Certificate-insensitive link pairs, units, associativity, source-fiber compatibility and unconditional relational reduction |
+| [Span.Relation](../DPGraph/Span/Relation.lean), [mathematical correspondence](../DPGraph/BendRelation.lean) | [Relations](DPGraph/relation/Relation.bend), [canonical reduction](DPGraph/relation/Reduction.bend), [fibers](DPGraph/relation/Fiber.bend), [laws](DPGraph/relation/LAWS.bend) | Joint and fiberwise injectivity; exact criterion for witness-independent inverse extraction and ordinary relation-isomorphism existence |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -98,8 +99,7 @@ compares the index, so certificates add no identities and repeated values do not
 collapse indices. Native conversions reuse that carrier, while the Lean
 correspondence proves both ordinary dependent-sum/fiber roundtrips. Bend proves
 both directions between global index isomorphisms and fiberwise bijections,
-including preservation of the complete admitted actions. Set-valuedness remains
-a subsequent slice.
+including preservation of the complete admitted actions.
 
 Pullback heads use raw pairs with a separate admission predicate for membership
 and matching endpoints. Semantic identity compares only the original indices.
@@ -110,7 +110,15 @@ correspondence is exactly ordinary isomorphism on subtype heads; it requires no
 choice function on inadmissible raw indices. Units, reassociation and family
 composition retain each original index. Reduction uses a live endpoint realization
 to produce the intermediate object and proves the adopted Q1 law in both directions.
-The stronger relation-span isomorphism criterion remains separate.
+
+Relation reduction retains a live original-link witness but compares only endpoint
+pairs. The canonical backward action extracts that witness; joint injectivity is
+exactly what makes extraction independent of its choice. Both actual index
+roundtrips, the quotient/preimage actions and fiberwise equivalence are proved.
+This canonical certificate corresponds mathematically to ordinary existence of a
+span isomorphism, including its actions on every supplied witness. No opaque
+membership proof is duplicated. Specialized unique-intermediate criteria for
+relational composites remain separate.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
