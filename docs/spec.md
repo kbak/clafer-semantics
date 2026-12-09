@@ -2259,7 +2259,7 @@ laws. Do not re-prove the general reduct or claim arbitrary DP maps preserve met
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## FormalCD acceptance witnesses
 
