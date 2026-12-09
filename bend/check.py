@@ -26,6 +26,7 @@ from unary_predicates import check_unary_predicates
 from isomorphisms import check_isomorphisms
 from inclusions import check_inclusions
 from span_predicates import check_span_predicates
+from predicate_signatures import check_predicate_signatures
 
 
 def candidates():
@@ -146,6 +147,7 @@ def check(out, cache):
     check_isomorphisms(command, environment, out)
     check_inclusions(command, environment, out)
     check_span_predicates(command, environment, out)
+    check_predicate_signatures(command, environment, out)
 
 
 if __name__ == "__main__":

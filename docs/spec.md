@@ -1888,7 +1888,7 @@ built-in vocabulary. `FormalCD` extensions supply nd/ad and the selected VC.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Inverse predicate
 
