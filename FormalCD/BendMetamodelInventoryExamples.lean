@@ -1,6 +1,6 @@
 module
 
-public import FormalCD.BendMetamodelInventory
+public import FormalCD.Metamodel.Realization.Self
 
 /-! The ordinary Figure 21c inventory is the independent observation source.
 Duplicating one name-discipline occurrence preserves the total size but omits
@@ -45,7 +45,7 @@ theorem omitted_arrow : (⟨.class,.classifier,NameEdge.classIn⟩ : ArrowData n
 -- [itest->req~formalcd-metamodel-self-instance~1]
 def observations : List Nat :=
   [Fintype.card Declaration,
-   (List.ofFn BendMetamodelInventory.declarationAt).foldl (fun n d => n + (source d).length) 0,
+   Finset.univ.sum (fun (d : Declaration) => (source d).length),
    (source .nd).length,(source .ad).length,secondCode false]
 
 -- [proof->req~formalcd-metamodel-self-instance~1]
