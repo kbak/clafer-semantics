@@ -2646,7 +2646,7 @@ incidence/absent-role cases.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Finite syntax and compilation termination basis
 
