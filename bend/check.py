@@ -27,6 +27,7 @@ from isomorphisms import check_isomorphisms
 from inclusions import check_inclusions
 from span_predicates import check_span_predicates
 from predicate_signatures import check_predicate_signatures
+from cover_disjoint import check_coverage
 
 
 def candidates():
@@ -148,6 +149,7 @@ def check(out, cache):
     check_inclusions(command, environment, out)
     check_span_predicates(command, environment, out)
     check_predicate_signatures(command, environment, out)
+    check_coverage(command, environment, out)
 
 
 if __name__ == "__main__":

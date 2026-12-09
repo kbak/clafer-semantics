@@ -1988,7 +1988,7 @@ Check positive and negative cover, repeated bindings and empty domains.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 <a id="disjoint-images-accepted-q8-correction"></a>
 
@@ -2007,7 +2007,7 @@ domains. Record the accepted interpretation and exact source locators.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Set-valued, total, single-valued and inclusion maps
 
