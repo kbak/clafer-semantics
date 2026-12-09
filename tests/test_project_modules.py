@@ -269,6 +269,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "FormalCD.BendClosedArity", "FormalCD.BendClosedArityExamples",
             "FormalCD.BendMetamodelInventory", "FormalCD.BendMetamodelInventoryExamples",
             "FormalCD.BendLocalReconstruction", "FormalCD.BendLocalReconstructionExamples",
+            "FormalCD.BendSelfInstance", "FormalCD.BendSelfInstanceExamples",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",
