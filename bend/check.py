@@ -43,6 +43,7 @@ from structure import check_structure
 from formalcd_morphism import check_formalcd_morphism
 from referent_descent import check_referent_descent
 from metamodel_shape import check_metamodel_shape
+from formula_identity import check_formula_identity
 
 
 def candidates():
@@ -180,6 +181,7 @@ def check(out, cache):
     check_formalcd_morphism(command, environment, out)
     check_referent_descent(command, environment, out)
     check_metamodel_shape(command, environment, out)
+    check_formula_identity(command, environment, out)
 
 
 if __name__ == "__main__":
