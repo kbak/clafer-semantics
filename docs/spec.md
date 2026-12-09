@@ -2197,7 +2197,7 @@ full object-diagram semantics remain future work.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## FormalCD naming and predefined identity
 
@@ -2214,7 +2214,7 @@ the selected library representation from verbatim paper statements.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## FormalCD effective declarations
 
@@ -2234,7 +2234,7 @@ These are the accepted §6.1.1–3 defaults, with Figure 21c's bag exception.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## FormalCD name-preserving morphisms
 
@@ -2259,7 +2259,7 @@ laws. Do not re-prove the general reduct or claim arbitrary DP maps preserve met
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## FormalCD acceptance witnesses
 
@@ -2287,7 +2287,7 @@ disabled warnings, skipped checks or weakened scope/coverage.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Compatible signature extension
 
@@ -2305,7 +2305,7 @@ model reduct laws at every supported common signature.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Figure 21c metamodel shape
 
@@ -2324,7 +2324,7 @@ No construction proof asserts semantic satisfaction or self-description.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Metamodel discipline meanings
 
@@ -2349,7 +2349,7 @@ arities remain legal. State the interpretation's bounded domain and universe joi
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Full graph-formula identity and projection limits
 
@@ -2372,7 +2372,7 @@ universe, resizing, unchecked casts or escape axioms.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Metamodel acceptance witnesses
 
@@ -2391,7 +2391,7 @@ coverage, warnings, proofs or scope.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Bounded syntactic self-description
 
@@ -2410,7 +2410,7 @@ it requires no new axiom or metamodel-instance assertion.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Faithful restricted metamodel realization
 
@@ -3882,7 +3882,7 @@ Appendix 1, reused by Appendix 4 constraint meanings.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Exact declaration-image semantics
 
@@ -3900,7 +3900,7 @@ obligations. This is a derived Appendix 2 satisfaction law (legacy B.5).
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Reusable referent graph construction
 
@@ -3919,7 +3919,7 @@ resolved-identity obligations. Source: Appendix 2 Definitions 6–10 and §6.2.5
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Reusable FormalCD metadata descent
 
@@ -3937,7 +3937,7 @@ Source: SoSyM §§6.1.1–3 and 6.2.5.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Reusable explicit integer realization
 
@@ -3957,4 +3957,4 @@ Source: SoSyM §6.1/Figure 21 and the selected Appendix 4 primitive bridge.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest

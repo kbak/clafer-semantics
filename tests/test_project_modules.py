@@ -237,6 +237,21 @@ class PublicLibrariesTest(unittest.TestCase):
             "DPGraph.BendPushoutData", "DPGraph.BendPushoutDataExamples",
             "DPGraph.BendPredicateInterpretation", "DPGraph.BendPredicateInterpretationExamples",
             "DPGraph.BendPushoutUniversal", "DPGraph.BendPushoutUniversalExamples",
+            "DPGraph.BendModelAmalgamation", "DPGraph.BendModelAmalgamationExamples",
+            "DPGraph.BendReferentImage", "DPGraph.BendReferentImageExamples",
+            "DPGraph.BendNavigation", "DPGraph.BendFiniteCount",
+            "DPGraph.BendRelationalNormalization", "DPGraph.BendNavigationExamples",
+            "FormalCD.BendVocabulary", "FormalCD.BendVocabularyExamples",
+            "FormalCD.BendName", "FormalCD.BendStructure", "FormalCD.BendStructureExamples",
+            "FormalCD.BendMorphism", "FormalCD.BendMorphismExamples",
+            "FormalCD.BendReferentDescent", "FormalCD.BendReferentDescentExamples",
+            "FormalCD.BendMetamodelShape", "FormalCD.BendMetamodelShapeExamples",
+            "FormalCD.BendFormulaIdentity", "FormalCD.BendFormulaIdentityExamples",
+            "FormalCD.BendSelfDescription",
+            "FormalCD.BendInteger", "FormalCD.BendIntegerExamples",
+            "FormalCD.BendNameDiscipline", "FormalCD.BendNameDisciplineExamples",
+            "FormalCD.BendArityDiscipline", "FormalCD.BendArityDisciplineExamples",
+            "FormalCD.BendDisciplineInterpretation", "FormalCD.BendDisciplineInterpretationExamples",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",
@@ -268,6 +283,19 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/bend_pushout_data_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_predicate_interpretation_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_pushout_universal_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_model_amalgamation_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_referent_image_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_navigation_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_vocabulary_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_structure_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_morphism_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_referent_descent_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_metamodel_shape_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_formula_identity_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_integer_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_name_discipline_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_arity_discipline_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_formalcd_morphism_comparison.lean"), tests)
         self.assertIn(Path("tests/resolved_import.lean"), tests)
 
     def test_project_artifact_cache_preserves_environment_control(self):

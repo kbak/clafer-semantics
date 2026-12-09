@@ -35,6 +35,18 @@ from ambient_graph import check_ambient_graph
 from pushout_data import check_pushout_data
 from predicate_interpretation import check_predicate_interpretation
 from pushout_universal import check_pushout_universal
+from model_amalgamation import check_model_amalgamation
+from referent_image import check_referent_image
+from navigation import check_navigation
+from vocabulary import check_vocabulary
+from structure import check_structure
+from formalcd_morphism import check_formalcd_morphism
+from referent_descent import check_referent_descent
+from metamodel_shape import check_metamodel_shape
+from formula_identity import check_formula_identity
+from self_description import check_self_description
+from integer_realization import check_integer_realization
+from metamodel_disciplines import check_metamodel_disciplines
 
 
 def candidates():
@@ -164,6 +176,18 @@ def check(out, cache):
     check_pushout_data(command, environment, out)
     check_predicate_interpretation(command, environment, out)
     check_pushout_universal(command, environment, out)
+    check_model_amalgamation(command, environment, out)
+    check_referent_image(command, environment, out)
+    check_navigation(command, environment, out)
+    check_vocabulary(command, environment, out)
+    check_structure(command, environment, out)
+    check_formalcd_morphism(command, environment, out)
+    check_referent_descent(command, environment, out)
+    check_metamodel_shape(command, environment, out)
+    check_formula_identity(command, environment, out)
+    check_self_description(command, environment, out)
+    check_integer_realization(command, environment, out)
+    check_metamodel_disciplines(command, environment, out)
 
 
 if __name__ == "__main__":
