@@ -69,6 +69,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Resolved Clafer syntax](../Clafer/BendResolvedSyntax.lean) | [Fields](Clafer/syntax/Data.bend), [defaults](Clafer/syntax/Defaults.bend), [traversal](Clafer/syntax/Traversal.bend), [fold](Clafer/syntax/Fold.bend), [laws](Clafer/syntax/LAWS.bend) | Exact resolved fields, defaults, ordered occurrences and containment traversal with child-first folds |
 | [Resolved input validity](../Clafer/BendInputValidity.lean) | [Conditions](Clafer/validity/WellFormed.bend), [rank evidence](Clafer/validity/Facts.bend), [accessibility](Clafer/validity/Access.bend), [induction](Clafer/validity/Induction.bend), [laws](Clafer/validity/LAWS.bend) | Exact full input contract, actual parent/super accessibility and type-valued induction |
 | [Individual role graphs](../Clafer/BendShapeRoles.lean) | [Roles](Clafer/shape/Roles.bend), [inventory](Clafer/shape/Indexing.bend), [realization](Clafer/shape/Realization.bend), [inclusions](Clafer/shape/Inclusions.bend), [laws](Clafer/shape/LAWS.bend) | Exact optional roles, incidence and mode-preserving realizations, with certified shared-role inclusions |
+| [Local Shape diagrams](../Clafer/BendShapeDiagrams.lean) | [Bindings](Clafer/shape_diagram/Bindings.bend), [declarations](Clafer/shape_diagram/Declarations.bend), [diagram](Clafer/shape_diagram/Basic.bend), [laws](Clafer/shape_diagram/LAWS.bend) | Complete local predicate bank, original metadata/defaults and identity realization |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -321,6 +322,9 @@ type for an absent slot. Their exact correspondence with the original guarded
 roles preserves incidence without making admission certificates part of role
 identity. Realizations and shared-role inclusions retain full graph maps into
 arbitrary targets and use the target's existing metadata/default obligations.
+The local diagram closes its indexed declarations under full formula equality;
+index certificates do not identify formulas. Construction accepts every syntactic
+interval, without assuming valid bounds or model existence.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
