@@ -279,6 +279,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "Clafer.BendMCSLabels", "Clafer.BendMCSLabelsExamples",
             "Clafer.BendMCSFormulas", "Clafer.BendMCSFormulasExamples",
             "Clafer.BendMCSGluing", "Clafer.BendMCSGluingExamples",
+            "Clafer.BendMCSDescent", "Clafer.BendMCSDescentExamples",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",
