@@ -20,6 +20,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Whole-model correspondence](../DPGraph/BendRestriction.lean) | [Interpreted witnesses](DPGraph/restriction/Fixture.bend) | Exact model correspondence and restriction in Lean; finite/infinite observations, failed bare-map restriction, failed reflection and reversed-precomposition rejection |
 | [Mathematical correspondence](../DPGraph/BendMorphism.lean) | [Semantic witnesses](DPGraph/semantic/Fixture.bend), [finite arity](DPGraph/semantic/Finite.bend) | General graph/map correspondence and arbitrary set representation; infinite vertices, parallel arrows, isolated bindings, equivalent descriptions and missing-declaration rejection |
 | [Span.Basic](../DPGraph/Span/Basic.lean), [mathematical correspondence](../DPGraph/BendSpan.lean) | [Spans](DPGraph/span/Span.bend), [isomorphisms](DPGraph/span/Iso.bend), [laws](DPGraph/span/LAWS.bend), [proofs](DPGraph/span/PROOF.bend) | Individually identified links, live endpoint maps, head isomorphisms, reduction and inversion; parallel/empty/infinite witnesses |
+| [IndexedFamily](../DPGraph/Span/IndexedFamily.lean), [mathematical correspondence](../DPGraph/BendFamily.lean) | [Families](DPGraph/family/Family.bend), [equivalences](DPGraph/family/Equivalence.bend), [dependent sums](DPGraph/family/Dependent.bend), [laws](DPGraph/family/LAWS.bend) | Owned index carriers, certificate-insensitive fibers, span roundtrips, global/fiberwise bijections and exact admitted actions |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -87,8 +88,17 @@ Head isomorphisms return live images with inverse and endpoint equations; proofs
 travel with each image so composition does not need to copy affine proof
 functions. The Lean correspondence shows that this evidence describes exactly
 ordinary head isomorphisms. Reduction preserves endpoint membership, while
-inversion swaps legs and retains every link. Indexed families, set-valuedness
-and pullback composition remain subsequent slices.
+inversion swaps legs and retains every link.
+
+Indexed families use one total carrier of index identities with ownership and
+evaluation maps. Every dependent family has this presentation via its dependent
+sum; a source fiber retains its index and live ownership certificate. Equality
+compares the index, so certificates add no identities and repeated values do not
+collapse indices. Native conversions reuse that carrier, while the Lean
+correspondence proves both ordinary dependent-sum/fiber roundtrips. Bend proves
+both directions between global index isomorphisms and fiberwise bijections,
+including preservation of the complete admitted actions. Set-valuedness and
+pullback composition remain subsequent slices.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
