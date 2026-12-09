@@ -238,6 +238,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "DPGraph.BendPredicateInterpretation", "DPGraph.BendPredicateInterpretationExamples",
             "DPGraph.BendPushoutUniversal", "DPGraph.BendPushoutUniversalExamples",
             "DPGraph.BendModelAmalgamation", "DPGraph.BendModelAmalgamationExamples",
+            "DPGraph.BendReferentImage", "DPGraph.BendReferentImageExamples",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",
@@ -270,6 +271,7 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/bend_predicate_interpretation_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_pushout_universal_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_model_amalgamation_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_referent_image_comparison.lean"), tests)
         self.assertIn(Path("tests/resolved_import.lean"), tests)
 
     def test_project_artifact_cache_preserves_environment_control(self):
