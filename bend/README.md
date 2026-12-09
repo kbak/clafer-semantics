@@ -61,6 +61,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Canonical satisfaction reflection](../FormalCD/BendCanonicalReflection.lean) | [Argument totality](FormalCD/canonical_reflection/Arguments.bend), [key reflection](FormalCD/canonical_reflection/KeyReflection.bend), [source separation](FormalCD/canonical_reflection/KeySatisfaction.bend), [laws](FormalCD/canonical_reflection/LAWS.bend) | Direct necessity and sufficiency on the actual full restrictions, consuming ordinary concrete witnesses without an extra extraction protocol |
 | [Canonical whole model](../FormalCD/BendCanonicalModel.lean) | [Interpretation](FormalCD/disciplines/FiberInterpretation.bend), [declarations](FormalCD/canonical_model/Declarations.bend), [whole model](FormalCD/canonical_model/Whole.bend), [laws](FormalCD/canonical_model/LAWS.bend) | Full declaration equality closure and the actual encoded model; satisfaction exactly when support and separation hold, under fixed selector alignment |
 | [Exact raw reconstruction](../FormalCD/BendReconstruction.lean) | [Retained data](FormalCD/reconstruction/Representation.bend), [decoder](FormalCD/reconstruction/Decode.bend), [roundtrip](FormalCD/reconstruction/Full.bend), [laws](FormalCD/reconstruction/LAWS.bend) | Every typed effective declaration and all metadata roundtrip from the encoding, locally aligned context and explicit modes, including rejected encodings |
+| [Closed canonical interpretation](../FormalCD/BendClosedArity.lean) | [Fixed context](FormalCD/closed_arity/Context.bend), [meaning](FormalCD/closed_arity/Meaning.bend), [closed models](FormalCD/closed_arity/ClosedDefault.bend), [laws](FormalCD/closed_arity/LAWS.bend) | Canonical/missing alternatives over fixed semantic views; actual whole-model characterization without a supplied selector |
 | [Canonical builtin declarations](../FormalCD/BendCanonicalBuiltins.lean) | [Function spans](FormalCD/canonical_builtins/Unary.bend), [literal inclusions](FormalCD/canonical_builtins/Inclusions.bend), [partitions](FormalCD/canonical_builtins/Partitions.bend), [satisfaction](FormalCD/canonical_builtins/Extended.bend), [laws](FormalCD/canonical_builtins/LAWS.bend) | All unconditional declarations on the actual full encoding, with original link identities and common-target disjointness |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
@@ -250,20 +251,30 @@ coherence and both roundtrips preserve those identities without equating ownersh
 certificates. The mathematical correspondence proves that this relation is exactly
 ordinary arrow identity at a fixed formula. This does not claim a native generic
 proof-irrelevance theorem. Missing and malformed indices remain rejectable, and
-candidate admission retains isolated vertices and the complete binding. The native
+candidate admission retains isolated vertices and the complete binding. The raw-packet
 satisfaction constructor requires the fixed context to select this descriptor on
 the actual packet; it derives the discipline from independent source observations.
 The mathematical model constructs the canonical selector and proves per-binding
 and coherent-family agreement with the existing interpretation. It does not supply
 a native equality decision for arbitrary packets or a verified cross-language
-compiler. Whole-metamodel satisfaction is now characterized by support and
-separation, with the same selector-alignment premise. Native positive model
-constructors take that premise explicitly; mathematical availability does not
-claim native selector synthesis. Exact raw reconstruction uses that same local
+compiler. Its whole-metamodel satisfaction theorem characterizes support and
+separation under the same local selector-alignment premise. Exact raw reconstruction uses that same local
 alignment, retains mode data explicitly, and holds even when support or separation
 fails. Its decoder takes no original source diagram; equality compares all typed
 effective declarations and metadata, ignoring proof certificates and malformed raw
 predicate markings. See the existing [reconstruction contract](../docs/metamodel-realization.md#faithfulness-and-all-effective-declarations).
+
+The closed interpretation uses fixed semantic views and canonical/missing proof
+alternatives. Its native constructors build the full reference and model directly
+from source observations and support/separation, without a supplied selector or
+equality decision. Every admitted full query is compared to the exact designated
+reference; duplicate support witnesses preserve a link, while distinct semantic
+heads remain distinct. Builtin and name meanings retain their existing raw
+payloads through the fixed support realization. Default native heads are the
+original native support carriers. Correspondence with an ordinary source's
+literal encoding instead retains that encoding's original heads and transports
+the ambient source domain explicitly; an isomorphism alone is never used as
+literal equality. Both choices are fixed before interpretation.
 
 The canonical args span is total exactly when every effective formula has an
 original arity-arrow occurrence. The literal `(args,pred)` key is equivalent to
