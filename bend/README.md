@@ -51,6 +51,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Name and arity disciplines](../FormalCD/BendDisciplineInterpretation.lean) | [Name](FormalCD/disciplines/Name.bend), [arity](FormalCD/disciplines/Arity.bend), [fixed interpretation](FormalCD/disciplines/Interpretation.bend), [fragment](FormalCD/disciplines/Fragment.bend), [laws](FormalCD/disciplines/LAWS.bend) | Exact contexts, original-link indexing and literal keys; selected-descriptor correspondence per original binding and coherent family, with a three-declaration model |
 | [Guarded VC](../FormalCD/BendVC.lean) | [Integer order](FormalCD/integer/Order.bend), [raw/guarded laws](FormalCD/vc/Equivalence.bend), [interpretation](FormalCD/vc/Interpretation.bend), [extraction](FormalCD/vc/Extraction.bend), [laws](FormalCD/vc/LAWS.bend) | Actual full formula, original inherited links and all integers; absent-server truth retains exact integer-domain equality |
 | [Complete Figure 21b](../FormalCD/BendTelematicsShape.lean), [whole models](../FormalCD/BendTelematicsModels.lean) | [Construction](FormalCD/telematics/Basic.bend), [whole model](FormalCD/telematics/ModelsWhole.bend), [protocol](FormalCD/telematics/ModelsProtocol.bend), [laws](FormalCD/telematics/ModelsLAWS.bend) | Exact effective bank and metadata; every non-VC declaration for arbitrary versions, with whole-model existence exactly the guarded comparison |
+| [Effective formula banks](../FormalCD/BendEffectiveSyntax.lean) | [Identities](FormalCD/realization/Bank.bend), [arguments](FormalCD/realization/Arguments.bend), [laws](FormalCD/realization/LAWS.bend) | Complete full-formula identities, original occurrence fibers and exact support/bag-separation conditions; empty, infinite and repeated-image witnesses |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -205,6 +206,12 @@ The complete Figure 21b family constructs the actual whole model and retains
 this protocol for its VC binding. Its native converse consumes that protocol;
 mathematically, protocol existence is equivalent to ordinary whole-model
 satisfaction, including the lower-version rejection and optional-server case.
+
+Effective formula banks use explicit identities with a fixed full-formula decoder,
+complete coverage and semantic uniqueness. Argument occurrences retain the original
+arity-arrow indices and a target action certified against the binding. Every ordinary
+effective bank admits this representation; support and bag separation are independent
+conditions. Tagged realization, its canonical contexts and reconstruction remain subsequent work.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
