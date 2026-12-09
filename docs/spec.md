@@ -1935,7 +1935,7 @@ complete bag tuples at distinct sources.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Ordinary-key correspondence and repeated marriages
 

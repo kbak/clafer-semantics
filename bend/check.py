@@ -28,6 +28,7 @@ from inclusions import check_inclusions
 from span_predicates import check_span_predicates
 from predicate_signatures import check_predicate_signatures
 from cover_disjoint import check_coverage
+from bag_keys import check_bag_keys
 
 
 def candidates():
@@ -150,6 +151,7 @@ def check(out, cache):
     check_span_predicates(command, environment, out)
     check_predicate_signatures(command, environment, out)
     check_coverage(command, environment, out)
+    check_bag_keys(command, environment, out)
 
 
 if __name__ == "__main__":
