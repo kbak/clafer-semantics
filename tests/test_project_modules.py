@@ -255,6 +255,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "FormalCD.BendIntegerOrder", "FormalCD.BendVC", "FormalCD.BendVCExamples",
             "FormalCD.BendTelematicsShape", "FormalCD.BendTelematicsShapeExamples", "FormalCD.BendTelematicsModels",
             "FormalCD.BendEffectiveSyntax", "FormalCD.BendEffectiveSyntaxExamples",
+            "FormalCD.BendTaggedExtents", "FormalCD.BendTaggedExtentsExamples",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",

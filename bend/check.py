@@ -50,6 +50,7 @@ from metamodel_disciplines import check_metamodel_disciplines
 from guarded_vc import check_guarded_vc
 from telematics import check_telematics
 from effective_syntax import check_effective_syntax
+from tagged_extents import check_tagged_extents
 
 
 def candidates():
@@ -194,6 +195,7 @@ def check(out, cache):
     check_guarded_vc(command, environment, out)
     check_telematics(command, environment, out)
     check_effective_syntax(command, environment, out)
+    check_tagged_extents(command, environment, out)
 
 
 if __name__ == "__main__":
