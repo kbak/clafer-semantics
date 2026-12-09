@@ -60,6 +60,7 @@ from canonical_reflection import check_canonical_reflection
 from canonical_model import check_canonical_model
 from reconstruction import check_reconstruction
 from semantic_views import check_semantic_views
+from closed_arity import check_closed_arity
 
 
 def candidates():
@@ -214,6 +215,7 @@ def check(out, cache):
     check_canonical_model(command, environment, out)
     check_reconstruction(command, environment, out)
     check_semantic_views(command, environment, out)
+    check_closed_arity(command, environment, out)
 
 
 if __name__ == "__main__":
