@@ -49,6 +49,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Bounded syntactic self-description](../FormalCD/BendSelfDescription.lean) | [Representation](FormalCD/selfdescription/Description.bend), [laws](FormalCD/selfdescription/LAWS.bend) | Actual supported metamodel and full-formula round trips; syntactic well-formedness without a model assumption |
 | [Explicit integer realization](../FormalCD/BendInteger.lean) | [Integer domain](FormalCD/integer/Realization.bend), [partial extraction](FormalCD/integer/Result.bend), [laws](FormalCD/integer/LAWS.bend) | All integers; exact singleton extraction relation with admitted context and collection, without a general set decision procedure |
 | [Name and arity disciplines](../FormalCD/BendDisciplineInterpretation.lean) | [Name](FormalCD/disciplines/Name.bend), [arity](FormalCD/disciplines/Arity.bend), [fixed interpretation](FormalCD/disciplines/Interpretation.bend), [fragment](FormalCD/disciplines/Fragment.bend), [laws](FormalCD/disciplines/LAWS.bend) | Exact contexts, original-link indexing and literal keys; selected-descriptor correspondence per original binding and coherent family, with a three-declaration model |
+| [Guarded VC](../FormalCD/BendVC.lean) | [Integer order](FormalCD/integer/Order.bend), [raw/guarded laws](FormalCD/vc/Equivalence.bend), [interpretation](FormalCD/vc/Interpretation.bend), [extraction](FormalCD/vc/Extraction.bend), [laws](FormalCD/vc/LAWS.bend) | Actual full formula, original inherited links and all integers; absent-server truth retains exact integer-domain equality |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -188,6 +189,17 @@ so affine certificates can supply the witnesses together. The correspondence
 identifies embedded carriers with their image subsets and covers arbitrary
 subsets without decidable membership. A moving permutation fails ambient
 identity even when its source map is bijective.
+
+Guarded VC keeps the existing extensional interpretation. Its fixed-binding
+extraction protocol retains one admitted packet, independent equality witnesses
+about that same packet and binding, and live endpoint observations already
+required by admission. Native constructors and eliminators connect this protocol
+to raw VC, the guarded comparison and actual formula satisfaction. The
+[mathematical correspondence](../FormalCD/BendVC.lean) proves that protocol
+existence is exactly the existing satisfaction meaning for every admitted full
+binding. This does not supply a native converter from an arbitrary single affine
+satisfaction certificate. Literal inclusion and 1..1 version remain the only
+navigation hypotheses; no server-totality or finite-domain condition is added.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
