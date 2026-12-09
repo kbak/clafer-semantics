@@ -55,6 +55,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Tagged syntax extents](../FormalCD/BendTaggedExtents.lean) | [Carriers](FormalCD/reification/Extents.bend), [membership](FormalCD/reification/Membership.bend), [reserved names](FormalCD/reification/Reserved.bend), [laws](FormalCD/reification/LAWS.bend) | Exact Figure 21c node extents; original subclass identities, all symbols and Unicode names, and duplicate/unrealized registry names |
 | [Canonical realization spans](../FormalCD/BendRealizationArrows.lean) | [Arrows](FormalCD/encoding/Construct.bend), [full binding](FormalCD/encoding/Admission.bend), [laws](FormalCD/encoding/LAWS.bend) | Literal inclusions, source-indexed function links and original argument occurrences; exact endpoint correspondence to the canonical encoding |
 | [Canonical name discipline](../FormalCD/BendCanonicalNames.lean) | [Context](FormalCD/canonical_names/Context.bend), [name square](FormalCD/canonical_names/Square.bend), [satisfaction](FormalCD/canonical_names/Construct.bend), [laws](FormalCD/canonical_names/LAWS.bend) | All name obligations for the actual full-binding restriction; original-link isomorphism, duplicate/unrealized names and both predefined kinds |
+| [Canonical arity discipline](../FormalCD/BendCanonicalArities.lean), [selected-fiber correspondence](../FormalCD/BendFiberDescriptor.lean) | [Descriptor](FormalCD/canonical_arities/Descriptor.bend), [occurrence identities](DPGraph/family/Occurrence.bend), [satisfaction](FormalCD/canonical_arities/Construct.bend), [laws](FormalCD/canonical_arities/LAWS.bend) | Actual argument fibers, complete source bindings and exact targets; semantic occurrence equality with fixed descriptor selection |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -226,8 +227,21 @@ predefined-name action follows source naming and the registry image. The canonic
 name context now satisfies all name obligations on the actual restricted binding.
 Its commuting square preserves original links, and independent live resources
 refer to the same fixed source metadata and image; their mathematical existence
-is proved for every source CD. Canonical arity descriptors, whole-metamodel
-characterization and reconstruction remain subsequent work.
+is proved for every source CD.
+
+Canonical arity descriptors index only the selected candidate's argument fiber.
+Their output identities retain the formula object and original arity arrow;
+coherence and both roundtrips preserve those identities without equating ownership
+certificates. The mathematical correspondence proves that this relation is exactly
+ordinary arrow identity at a fixed formula. This does not claim a native generic
+proof-irrelevance theorem. Missing and malformed indices remain rejectable, and
+candidate admission retains isolated vertices and the complete binding. The native
+satisfaction constructor requires the fixed context to select this descriptor on
+the actual packet; it derives the discipline from independent source observations.
+The mathematical model constructs the canonical selector and proves per-binding
+and coherent-family agreement with the existing interpretation. It does not supply
+a native equality decision for arbitrary packets or a verified cross-language
+compiler. Whole-metamodel characterization and reconstruction remain subsequent work.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing

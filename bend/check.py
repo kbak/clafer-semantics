@@ -53,6 +53,7 @@ from effective_syntax import check_effective_syntax
 from tagged_extents import check_tagged_extents
 from realization_arrows import check_realization_arrows
 from canonical_names import check_canonical_names
+from canonical_arities import check_canonical_arities
 
 
 def candidates():
@@ -200,6 +201,7 @@ def check(out, cache):
     check_tagged_extents(command, environment, out)
     check_realization_arrows(command, environment, out)
     check_canonical_names(command, environment, out)
+    check_canonical_arities(command, environment, out)
 
 
 if __name__ == "__main__":

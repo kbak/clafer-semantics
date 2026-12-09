@@ -258,6 +258,8 @@ class PublicLibrariesTest(unittest.TestCase):
             "FormalCD.BendTaggedExtents", "FormalCD.BendTaggedExtentsExamples",
             "FormalCD.BendRealizationArrows", "FormalCD.BendRealizationArrowsExamples",
             "FormalCD.BendCanonicalNames", "FormalCD.BendCanonicalNamesExamples",
+            "FormalCD.BendFiberDescriptor", "FormalCD.BendCanonicalArities",
+            "FormalCD.BendCanonicalAritiesExamples",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",
