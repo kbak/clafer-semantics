@@ -3900,7 +3900,7 @@ obligations. This is a derived Appendix 2 satisfaction law (legacy B.5).
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Reusable referent graph construction
 
@@ -3919,7 +3919,7 @@ resolved-identity obligations. Source: Appendix 2 Definitions 6–10 and §6.2.5
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Reusable FormalCD metadata descent
 
