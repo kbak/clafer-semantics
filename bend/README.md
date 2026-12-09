@@ -56,6 +56,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Canonical realization spans](../FormalCD/BendRealizationArrows.lean) | [Arrows](FormalCD/encoding/Construct.bend), [full binding](FormalCD/encoding/Admission.bend), [laws](FormalCD/encoding/LAWS.bend) | Literal inclusions, source-indexed function links and original argument occurrences; exact endpoint correspondence to the canonical encoding |
 | [Canonical name discipline](../FormalCD/BendCanonicalNames.lean) | [Context](FormalCD/canonical_names/Context.bend), [name square](FormalCD/canonical_names/Square.bend), [satisfaction](FormalCD/canonical_names/Construct.bend), [laws](FormalCD/canonical_names/LAWS.bend) | All name obligations for the actual full-binding restriction; original-link isomorphism, duplicate/unrealized names and both predefined kinds |
 | [Canonical arity discipline](../FormalCD/BendCanonicalArities.lean), [selected-fiber correspondence](../FormalCD/BendFiberDescriptor.lean) | [Descriptor](FormalCD/canonical_arities/Descriptor.bend), [occurrence identities](DPGraph/family/Occurrence.bend), [satisfaction](FormalCD/canonical_arities/Construct.bend), [laws](FormalCD/canonical_arities/LAWS.bend) | Actual argument fibers, complete source bindings and exact targets; semantic occurrence equality with fixed descriptor selection |
+| [Canonical support and separation](../FormalCD/BendCanonicalRestrictions.lean) | [Support](FormalCD/canonical_restrictions/Support.bend), [argument bags](FormalCD/canonical_restrictions/Arguments.bend), [literal key](FormalCD/canonical_restrictions/LiteralKey.bend), [laws](FormalCD/canonical_restrictions/LAWS.bend) | Total args iff source support; literal bag key iff complete-formula separation, preserving repeated occurrences and isolated-vertex distinctions |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -242,6 +243,15 @@ The mathematical model constructs the canonical selector and proves per-binding
 and coherent-family agreement with the existing interpretation. It does not supply
 a native equality decision for arbitrary packets or a verified cross-language
 compiler. Whole-metamodel characterization and reconstruction remain subsequent work.
+
+The canonical args span is total exactly when every effective formula has an
+original arity-arrow occurrence. The literal `(args,pred)` key is equivalent to
+source separation. Its native antecedent is an indexed conjunction, so an affine
+callback is consumed in one selected branch; the mathematical correspondence
+proves agreement with the ordinary conjunction. Argument bags retain original
+formula/arrow identities and the fixed evaluator, whose agreement with decoded
+bindings is the existing `Arguments.Exact` source contract. Equal bags do not
+identify complete formulas: isolated vertex assignments remain significant.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing

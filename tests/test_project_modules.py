@@ -260,6 +260,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "FormalCD.BendCanonicalNames", "FormalCD.BendCanonicalNamesExamples",
             "FormalCD.BendFiberDescriptor", "FormalCD.BendCanonicalArities",
             "FormalCD.BendCanonicalAritiesExamples",
+            "FormalCD.BendCanonicalRestrictions", "FormalCD.BendCanonicalRestrictionsExamples",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",
