@@ -2062,7 +2062,7 @@ interfaces and their lack of whole-model reflection.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Predicate acceptance witnesses
 
