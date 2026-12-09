@@ -224,6 +224,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "DPGraph.BendMorphism",
             "DPGraph.BendRestriction", "DPGraph.BendSpan", "DPGraph.BendFamily", "DPGraph.BendComposition", "DPGraph.BendRelation",
             "DPGraph.BendSupport", "DPGraph.BendSupportExamples",
+            "DPGraph.BendUnary", "DPGraph.BendUnaryExamples",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",
@@ -242,6 +243,7 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/bend_initializer_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_foundation_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_support_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_unary_comparison.lean"), tests)
         self.assertIn(Path("tests/resolved_import.lean"), tests)
 
     def test_project_artifact_cache_preserves_environment_control(self):

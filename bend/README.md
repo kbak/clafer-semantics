@@ -24,6 +24,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Span.Composition](../DPGraph/Span/Composition.lean), [mathematical correspondence](../DPGraph/BendComposition.lean) | [Admitted heads](DPGraph/admitted/Span.bend), [bijections](DPGraph/admitted/Bijection.bend), [composition](DPGraph/admitted/Composition.bend), [laws](DPGraph/admitted/LAWS.bend) | Certificate-insensitive link pairs, units, associativity, source-fiber compatibility and unconditional relational reduction |
 | [Span.Relation](../DPGraph/Span/Relation.lean), [mathematical correspondence](../DPGraph/BendRelation.lean) | [Relations](DPGraph/relation/Relation.bend), [canonical reduction](DPGraph/relation/Reduction.bend), [fibers](DPGraph/relation/Fiber.bend), [laws](DPGraph/relation/LAWS.bend) | Joint and fiberwise injectivity; exact criterion for witness-independent inverse extraction and ordinary relation-isomorphism existence |
 | [Composition criteria](../DPGraph/Span/Relation.lean), [mathematical correspondence](../DPGraph/BendSupport.lean) | [Support identities](DPGraph/support/Core.bend), [relations](DPGraph/support/Relational.bend), [laws](DPGraph/support/LAWS.bend) | Composite injectivity and unique intermediate objects; arbitrary supports with separate link keys, partial-relation sufficient cases and counterexamples |
+| [Unary meanings](../DPGraph/Predicates/Meaning.lean), [mathematical correspondence](../DPGraph/BendUnary.lean) | [Unary predicates](DPGraph/predicates/Unary.bend), [laws](DPGraph/predicates/LAWS.bend), [proofs](DPGraph/predicates/PROOF.bend) | Set-valuedness, totality and link-sensitive single-valuedness; exact source-fiber characterizations. Literal inclusion and general native isomorphism invariance remain separate |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -132,6 +133,17 @@ composition agrees up to an endpoint-preserving isomorphism. It uses Lean's
 existing classical choice for mathematical representatives; no new axiom is
 introduced. This is a mathematical representation theorem, not a native converter
 from arbitrary affine membership proofs or a verified translation between languages.
+
+Unary map meanings use the same semantic link identities. Totality requires a
+link at every source, single-valuedness at most one link per source, and
+set-valuedness at most one link per endpoint pair. Their source-fiber laws ignore
+support and ownership-certificate differences. In particular, two distinct links
+to one target violate single-valuedness, even though the reduced relation has
+only one target value. The correspondence identifies these meanings and fibers
+with the existing ordinary span predicates for arbitrary carriers. A separate
+two-support observation adapter has native soundness/completeness proofs; its
+mutation compares target values instead of link keys. Its finite domain bounds
+only the executable comparison, not the abstract predicates or fiber laws.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
