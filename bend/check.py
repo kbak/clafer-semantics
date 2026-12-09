@@ -70,6 +70,7 @@ from shape_roles import check_shape_roles
 from shape_diagrams import check_shape_diagrams
 from mcs_metamodel import check_mcs_metamodel
 from mcs_families import check_mcs_families
+from mcs_labels import check_mcs_labels
 
 
 def candidates():
@@ -234,6 +235,7 @@ def check(out, cache):
     check_shape_diagrams(command, environment, out)
     check_mcs_metamodel(command, environment, out)
     check_mcs_families(command, environment, out)
+    check_mcs_labels(command, environment, out)
 
 
 if __name__ == "__main__":
