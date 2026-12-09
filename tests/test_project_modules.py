@@ -244,6 +244,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "FormalCD.BendVocabulary", "FormalCD.BendVocabularyExamples",
             "FormalCD.BendName", "FormalCD.BendStructure", "FormalCD.BendStructureExamples",
             "FormalCD.BendMorphism", "FormalCD.BendMorphismExamples",
+            "FormalCD.BendReferentDescent", "FormalCD.BendReferentDescentExamples",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",
@@ -281,6 +282,7 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/bend_vocabulary_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_structure_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_morphism_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_referent_descent_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_formalcd_morphism_comparison.lean"), tests)
         self.assertIn(Path("tests/resolved_import.lean"), tests)
 
