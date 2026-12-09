@@ -32,6 +32,7 @@ from bag_keys import check_bag_keys
 from functional_keys import check_functional_keys
 from multiplicity_bounds import check_multiplicity_bounds
 from ambient_graph import check_ambient_graph
+from pushout_data import check_pushout_data
 
 
 def candidates():
@@ -158,6 +159,7 @@ def check(out, cache):
     check_functional_keys(command, environment, out)
     check_multiplicity_bounds(command, environment, out)
     check_ambient_graph(command, environment, out)
+    check_pushout_data(command, environment, out)
 
 
 if __name__ == "__main__":
