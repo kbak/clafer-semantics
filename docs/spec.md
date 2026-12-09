@@ -3957,4 +3957,4 @@ Source: SoSyM §6.1/Figure 21 and the selected Appendix 4 primitive bridge.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest

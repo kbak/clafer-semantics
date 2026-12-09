@@ -45,6 +45,7 @@ from referent_descent import check_referent_descent
 from metamodel_shape import check_metamodel_shape
 from formula_identity import check_formula_identity
 from self_description import check_self_description
+from integer_realization import check_integer_realization
 
 
 def candidates():
@@ -184,6 +185,7 @@ def check(out, cache):
     check_metamodel_shape(command, environment, out)
     check_formula_identity(command, environment, out)
     check_self_description(command, environment, out)
+    check_integer_realization(command, environment, out)
 
 
 if __name__ == "__main__":
