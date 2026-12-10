@@ -78,6 +78,7 @@ from mcs_gluing import check_mcs_gluing
 from mcs_descent import check_mcs_descent
 from mcs_origins import check_mcs_origins
 from compile_local import check_compile_local
+from constraint_support import check_constraint_support
 
 
 SLICES = (
@@ -145,6 +146,7 @@ SLICES = (
     check_mcs_descent,
     check_mcs_origins,
     check_compile_local,
+    check_constraint_support,
 )
 
 
