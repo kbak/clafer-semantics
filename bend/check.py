@@ -8,7 +8,9 @@ from pathlib import Path
 import re
 import shutil
 import tempfile
+import time
 
+from parallel import resolve_jobs, run_slices
 from runtime import HERE, ROOT, digest, prepare
 from support import run, verdict
 from initializers import check_initializers
@@ -78,6 +80,74 @@ from mcs_origins import check_mcs_origins
 from compile_local import check_compile_local
 
 
+SLICES = (
+    check_initializers,
+    check_foundation,
+    check_semantic_equality,
+    check_model_restriction,
+    check_model_transport,
+    check_spans,
+    check_families,
+    check_composition,
+    check_relations,
+    check_support_spans,
+    check_unary_predicates,
+    check_isomorphisms,
+    check_inclusions,
+    check_span_predicates,
+    check_predicate_signatures,
+    check_coverage,
+    check_bag_keys,
+    check_functional_keys,
+    check_multiplicity_bounds,
+    check_ambient_graph,
+    check_pushout_data,
+    check_predicate_interpretation,
+    check_pushout_universal,
+    check_model_amalgamation,
+    check_referent_image,
+    check_navigation,
+    check_vocabulary,
+    check_structure,
+    check_formalcd_morphism,
+    check_referent_descent,
+    check_metamodel_shape,
+    check_formula_identity,
+    check_self_description,
+    check_integer_realization,
+    check_metamodel_disciplines,
+    check_guarded_vc,
+    check_telematics,
+    check_effective_syntax,
+    check_tagged_extents,
+    check_realization_arrows,
+    check_canonical_names,
+    check_canonical_arities,
+    check_canonical_restrictions,
+    check_canonical_builtins,
+    check_canonical_reflection,
+    check_canonical_model,
+    check_reconstruction,
+    check_semantic_views,
+    check_closed_arity,
+    check_self_inventory,
+    check_local_reconstruction,
+    check_self_instance,
+    check_resolved_syntax,
+    check_input_validity,
+    check_shape_roles,
+    check_shape_diagrams,
+    check_mcs_metamodel,
+    check_mcs_families,
+    check_mcs_labels,
+    check_mcs_formulas,
+    check_mcs_gluing,
+    check_mcs_descent,
+    check_mcs_origins,
+    check_compile_local,
+)
+
+
 def candidates():
     return [{"optional": optional, "counts": list(counts)}
             for optional in (True, False) for size in range(4)
@@ -127,7 +197,8 @@ def check(+xs: List<&2, Nat>, mode: Model.Mode) -> Bool:
 
 # [itest->req~clafer-finite-checker~1]
 # [itest->req~clafer-checker-witnesses~1]
-def check(out, cache):
+def check(out, cache, jobs=None):
+    workers = resolve_jobs(jobs)
     out = Path(out).resolve()
     if out.is_relative_to(ROOT):
         raise ValueError("Keep Bend evidence outside the repository")
@@ -182,70 +253,11 @@ def check(out, cache):
         "cases": len(cases), "agreement": True, "global_mutation_rejected": True,
         "cross_language_equivalence_proved": False}, indent=2) + "\n")
     print("Bend kernel proofs, Lean comparison and global-count mutation passed.", flush=True)
-    check_initializers(command, environment, out)
-    check_foundation(command, environment, out)
-    check_semantic_equality(command, environment, out)
-    check_model_restriction(command, environment, out)
-    check_model_transport(command, environment, out)
-    check_spans(command, environment, out)
-    check_families(command, environment, out)
-    check_composition(command, environment, out)
-    check_relations(command, environment, out)
-    check_support_spans(command, environment, out)
-    check_unary_predicates(command, environment, out)
-    check_isomorphisms(command, environment, out)
-    check_inclusions(command, environment, out)
-    check_span_predicates(command, environment, out)
-    check_predicate_signatures(command, environment, out)
-    check_coverage(command, environment, out)
-    check_bag_keys(command, environment, out)
-    check_functional_keys(command, environment, out)
-    check_multiplicity_bounds(command, environment, out)
-    check_ambient_graph(command, environment, out)
-    check_pushout_data(command, environment, out)
-    check_predicate_interpretation(command, environment, out)
-    check_pushout_universal(command, environment, out)
-    check_model_amalgamation(command, environment, out)
-    check_referent_image(command, environment, out)
-    check_navigation(command, environment, out)
-    check_vocabulary(command, environment, out)
-    check_structure(command, environment, out)
-    check_formalcd_morphism(command, environment, out)
-    check_referent_descent(command, environment, out)
-    check_metamodel_shape(command, environment, out)
-    check_formula_identity(command, environment, out)
-    check_self_description(command, environment, out)
-    check_integer_realization(command, environment, out)
-    check_metamodel_disciplines(command, environment, out)
-    check_guarded_vc(command, environment, out)
-    check_telematics(command, environment, out)
-    check_effective_syntax(command, environment, out)
-    check_tagged_extents(command, environment, out)
-    check_realization_arrows(command, environment, out)
-    check_canonical_names(command, environment, out)
-    check_canonical_arities(command, environment, out)
-    check_canonical_restrictions(command, environment, out)
-    check_canonical_builtins(command, environment, out)
-    check_canonical_reflection(command, environment, out)
-    check_canonical_model(command, environment, out)
-    check_reconstruction(command, environment, out)
-    check_semantic_views(command, environment, out)
-    check_closed_arity(command, environment, out)
-    check_self_inventory(command, environment, out)
-    check_local_reconstruction(command, environment, out)
-    check_self_instance(command, environment, out)
-    check_resolved_syntax(command, environment, out)
-    check_input_validity(command, environment, out)
-    check_shape_roles(command, environment, out)
-    check_shape_diagrams(command, environment, out)
-    check_mcs_metamodel(command, environment, out)
-    check_mcs_families(command, environment, out)
-    check_mcs_labels(command, environment, out)
-    check_mcs_formulas(command, environment, out)
-    check_mcs_gluing(command, environment, out)
-    check_mcs_descent(command, environment, out)
-    check_mcs_origins(command, environment, out)
-    check_compile_local(command, environment, out)
+    started = time.monotonic()
+    print(f"[bend] Running {len(SLICES)} slice checks across {min(workers, len(SLICES))} workers.", flush=True)
+    timings = run_slices(SLICES, command, environment, out, jobs=workers)
+    slowest = ", ".join(f"{name}={secs:.1f}s" for name, secs in sorted(timings, key=lambda x: -x[1])[:5])
+    print(f"[bend] All {len(SLICES)} slice checks passed in {time.monotonic() - started:.1f}s (slowest: {slowest}).", flush=True)
 
 
 if __name__ == "__main__":
@@ -253,6 +265,7 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, default=os.environ.get("CLAFER_BEND_EVIDENCE"))
     parser.add_argument("--cache", type=Path, default=Path(os.environ.get(
         "CLAFER_BEND_CACHE", str(Path.home() / ".cache/clafer-bend"))))
+    parser.add_argument("--jobs", type=int, default=None)
     args = parser.parse_args()
     output = args.out or Path(tempfile.mkdtemp(prefix="clafer-bend-evidence-")) / "run"
-    check(output, args.cache)
+    check(output, args.cache, jobs=args.jobs)

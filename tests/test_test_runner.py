@@ -126,6 +126,42 @@ class Example(unittest.TestCase):
                     process.kill()
                     process.wait()
 
+    def test_cached_alloy_and_jdk_paths_forward_without_sharing_writable_runtime(self):
+        parent_cache = self.root / "shared-alloy-cache"
+        jar = parent_cache / "alloy/alloy-6.2.0.jar"
+        javac = parent_cache / "jdk/jdk-17.0.20.1+1/bin/javac"
+        jar.parent.mkdir(parents=True)
+        javac.parent.mkdir(parents=True)
+        jar.write_text("jar")
+        javac.write_text("javac")
+        self.write('''from pathlib import Path
+import json
+class Example(unittest.TestCase):
+    def check_env(self):
+        cache = Path(os.environ['CLAFER_ALLOY_CACHE'])
+        cache.mkdir(parents=True, exist_ok=True)
+        (cache / f'{self.id()}.json').write_text(json.dumps({
+            'cache': str(cache),
+            'jar': os.environ.get('CLAFER_ALLOY_JAR'),
+            'java_home': os.environ.get('CLAFER_JAVA_HOME'),
+        }))
+    test_one = check_env
+    test_two = check_env
+''')
+        env = dict(os.environ, CLAFER_ALLOY_CACHE=str(parent_cache))
+        env.pop("CLAFER_ALLOY_JAR", None)
+        env.pop("CLAFER_JAVA_HOME", None)
+        env.pop("JAVA_HOME", None)
+        result = subprocess.run(self.command(jobs=2), env=env, capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        records = [json.loads(p.read_text()) for p in self.evidence.glob("*/*/alloy-runtime/*.json")]
+        self.assertEqual(len(records), 2)
+        self.assertEqual(len({r["cache"] for r in records}), 2)
+        for record in records:
+            self.assertNotEqual(record["cache"], str(parent_cache))
+            self.assertEqual(record["jar"], str(jar.resolve()))
+            self.assertEqual(record["java_home"], str(javac.parent.parent.resolve()))
+
 
 if __name__ == "__main__":
     unittest.main()

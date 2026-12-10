@@ -117,7 +117,11 @@ The [replay launcher](tests/leanchecker.lean) resolves package roots before
 Lean 4.36 releases the first imported environment, then runs the toolchain's
 checker with its ordinary arguments. This avoids repeated directory scans
 and overlapping module replay. The checker
-thread pool defaults to four threads; set `LEAN_NUM_THREADS` to choose its size.
+thread pool scales with physical RAM up to the detected CPU count (minimum and
+fallback four, avoiding swap thrashing across concurrent Mathlib environments);
+set `LEAN_NUM_THREADS` to choose its size, and optionally `CLAFER_LEAN_TEST_JOBS`
+to bound concurrent standalone Lean test checks (defaulting to the detected CPU
+count).
 It generates an `import all` audit from
 `tests/axiom_audit.lean`. After the build, it runs that audit, the independent public-import test, all Lean
 validation tests and Python tests, including dependency/scope/audit rejection cases.
@@ -190,8 +194,10 @@ C toolchain and `patch`. It downloads checksum-pinned Bend and Bun archives and
 the [proved eta kernel](docs/bend-multiplicity.md#toolchain-and-assurance), building it
 using Lean 4.34.0 alongside the repository's own Lean version. The first run needs
 network access; subsequent runs verify cached tool identities. Set
-`CLAFER_BEND_CACHE` to an external tools directory and optionally
-`CLAFER_BEND_EVIDENCE` to a fresh external evidence directory. Documentation-only
+`CLAFER_BEND_CACHE` to an external tools directory, optionally
+`CLAFER_BEND_EVIDENCE` to a fresh external evidence directory, and optionally
+`CLAFER_BEND_JOBS` to override the slice worker count (defaulting to the
+detected CPU count, with isolated working source trees per slice). Documentation-only
 validation does not provision or run Bend.
 
 ## Tickets and pull requests
