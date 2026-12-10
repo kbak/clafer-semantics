@@ -72,6 +72,7 @@ from mcs_metamodel import check_mcs_metamodel
 from mcs_families import check_mcs_families
 from mcs_labels import check_mcs_labels
 from mcs_formulas import check_mcs_formulas
+from mcs_gluing import check_mcs_gluing
 
 
 def candidates():
@@ -238,6 +239,7 @@ def check(out, cache):
     check_mcs_families(command, environment, out)
     check_mcs_labels(command, environment, out)
     check_mcs_formulas(command, environment, out)
+    check_mcs_gluing(command, environment, out)
 
 
 if __name__ == "__main__":

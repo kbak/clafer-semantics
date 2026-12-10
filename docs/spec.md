@@ -3121,7 +3121,7 @@ separate.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Effective structural core and supported fragment
 
