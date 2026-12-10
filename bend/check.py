@@ -85,6 +85,7 @@ from compile_basic import check_compile_basic
 from structural_semantics import check_structural_semantics
 from compile_groups import check_compile_groups
 from inherited_realization import check_inherited_realization
+from compile_realization import check_compile_realization
 
 
 SLICES = (
@@ -159,6 +160,7 @@ SLICES = (
     check_structural_semantics,
     check_compile_groups,
     check_inherited_realization,
+    check_compile_realization,
 )
 
 
