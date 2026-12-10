@@ -81,6 +81,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Resolved constraint support](../Clafer/BendConstraintSupport.lean) | [Support](Clafer/constraint_support/Support.bend), [resolution](Clafer/constraint_support/Resolution.bend), [widening](Clafer/constraint_support/Widen.bend), [boundary](Clafer/constraint_support/Boundary.bend), [laws](Clafer/constraint_support/LAWS.bend) | Copyable finite occurrence graphs, declaration-checked map roles and integer origins, explicit inheritance/equal-ID widening and boundary occurrence mappings |
 | [Typed resolved core constraints](../Clafer/BendConstraintTyping.lean) | [Scopes](Clafer/constraint_typing/Scope.bend), [expressions](Clafer/constraint_typing/Expr.bend), [paths](Clafer/constraint_typing/Path.bend), [constraints](Clafer/constraint_typing/Constraint.bend), [laws](Clafer/constraint_typing/LAWS.bend) | Copyable intrinsically typed expressions with empty collections, shadowed-name positional lexical bindings, map-path navigation, external domain chains and full-support DP-formula bindings |
 | [Structural Compile family and labels](../Clafer/BendCompileStructure.lean) | [Lookup](Clafer/compile_structure/Lookup.bend), [input](Clafer/compile_structure/Input.bend), [family](Clafer/compile_structure/Family.bend), [labels](Clafer/compile_structure/Labels.bend), [laws](Clafer/compile_structure/LAWS.bend) | Terminating preorder lookup without recursive reference traversal, occurrence-indexed positive-support attachments, pure-`Data` resolved family and canonical roles/labels, group preservation, direct-child head maps and complete Table 8 naming |
+| [Group compilation, gluing and semantics](../Clafer/BendCompileGroups.lean) | [Support](Clafer/compile_groups/Support.bend), [groups](Clafer/compile_groups/Groups.bend), [semantics](Clafer/compile_groups/Semantics.bend), [laws](Clafer/compile_groups/LAWS.bend) | Concrete-owner group arities and bindings, augmented Compile with forgetfulness, injective referent gluing with complete effective defaults, relational ambient-object union semantics and zero-arrow empty groups |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -398,6 +399,16 @@ satisfaction (including constraint-free `Compile.compile` erasure
 correspondence, aggregate abstract multiplicity bounds, root reachability,
 ambient object renaming and `SpanModel` normalization from aligned span tables
 with explicit `Copy` budgets for affine model and inverse-map premises).
+
+Group compilation augments structural `Compile` with concrete-owner group
+declarations (allowing zero-arrow empty inventories while keeping the original
+MCS total-args bank unchanged and forgetting back to `Compile.compile`), glues
+the complete declaration union injectively with complete effective defaults,
+and bridges generated/glued group satisfaction to ambient child-object union
+bounds over own and super-hierarchy heads. Explicit `BatchChildTyped` supplies
+and satisfaction `Certificate` witnesses keep affine typedness and model
+premises explicit without claiming cross-language equivalence or inherited
+field realization.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
