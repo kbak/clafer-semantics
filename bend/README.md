@@ -78,6 +78,7 @@ work through DPGraph, FormalCD and Clafer.
 | [MCS metadata/default descent](../Clafer/BendMCSDescent.lean) | [Compatibility](Clafer/mcs_descent/Metadata.bend), [defaults](Clafer/mcs_descent/Defaults.bend), [construction](Clafer/mcs_descent/Raw.bend), [laws](Clafer/mcs_descent/LAWS.bend) | Exact metadata preservation and FormalCD validity from explicit naming and complete source defaults; bag boundary and missing-default mutation |
 | [MCS canonical origin annotations](../Clafer/BendMCSOrigins.lean) | [Registry](Clafer/mcs_origins/Registry.bend), [annotations](Clafer/mcs_origins/Annotations.bend), [naming](Clafer/mcs_origins/Naming.bend), [construction](Clafer/mcs_origins/Construct.bend), [laws](Clafer/mcs_origins/LAWS.bend) | Semantic Sing/primitive registry, cojoining owner inverse and derived gluing naming; compatibility and effective defaults stay explicit |
 | [Generated local declarations](../Clafer/BendCompileLocal.lean) | [Identities](Clafer/compile_local/Id.bend), [bank](Clafer/compile_local/Bank.bend), [literal key](Clafer/compile_local/Key.bend), [inventory](Clafer/compile_local/Inventory.bend), [laws](Clafer/compile_local/LAWS.bend) | Exact six-form local declaration bank on canonical roles, constructive guard uniqueness, bidirectional local/inclusion inventory, and premise-free positive support and permutation-invariant literal keys |
+| [Resolved constraint support](../Clafer/BendConstraintSupport.lean) | [Support](Clafer/constraint_support/Support.bend), [resolution](Clafer/constraint_support/Resolution.bend), [widening](Clafer/constraint_support/Widen.bend), [boundary](Clafer/constraint_support/Boundary.bend), [laws](Clafer/constraint_support/LAWS.bend) | Copyable finite occurrence graphs, declaration-checked map roles and integer origins, explicit inheritance/equal-ID widening and boundary occurrence mappings |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -358,6 +359,13 @@ validity premises. Constructive uniqueness of discrete Boolean and declaration-k
 guard paths keeps applicability certificates from duplicating formula identities,
 and total projections from map-role occurrences recover the unique generating
 identity under arbitrary argument-bag permutations.
+
+Resolved constraint supports represent finite class-occurrence and map-reference
+tables directly as copyable `Data`, preserving repeated resolved IDs, repeated
+map references, isolated vertices and zero-arrow supports without deduplication.
+Declaration-checked map endpoints, primitive-integer origin witnesses and
+boundary occurrence mappings travel as copyable indexed tables, while explicit
+widening paths translate to reflexive-transitive AST inheritance closure.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
