@@ -382,6 +382,11 @@ and label codes from one `Compile.Input`. Group metadata and direct-child head
 maps (ending at each child's own head, including reference children) are
 preserved directly, while occurrence-indexed attachments enforce `Compile`'s
 positive-map-support boundary without restricting generic `Constraint.Input`.
+Complete resolved constraint bindings map all five support map roles into the
+canonical role graph while retaining isolated vertices and repeated class/map
+occurrences; disjoint vocabulary extension over attached `ConstraintId`
+occurrences combines embedded local shape/inclusion declarations and constraint
+formulas into one certified `MCS.Model`.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
