@@ -74,6 +74,7 @@ from mcs_labels import check_mcs_labels
 from mcs_formulas import check_mcs_formulas
 from mcs_gluing import check_mcs_gluing
 from mcs_descent import check_mcs_descent
+from mcs_origins import check_mcs_origins
 
 
 def candidates():
@@ -242,6 +243,7 @@ def check(out, cache):
     check_mcs_formulas(command, environment, out)
     check_mcs_gluing(command, environment, out)
     check_mcs_descent(command, environment, out)
+    check_mcs_origins(command, environment, out)
 
 
 if __name__ == "__main__":
