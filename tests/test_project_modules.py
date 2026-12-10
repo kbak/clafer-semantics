@@ -281,6 +281,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "Clafer.BendMCSGluing", "Clafer.BendMCSGluingExamples",
             "Clafer.BendMCSDescent", "Clafer.BendMCSDescentExamples",
             "Clafer.BendMCSOrigins", "Clafer.BendMCSOriginsExamples",
+            "Clafer.BendCompileLocal", "Clafer.BendCompileLocalExamples",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",
@@ -329,6 +330,7 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/bend_telematics_shape_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_telematics_models_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_integer_order_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_compile_local_comparison.lean"), tests)
         self.assertIn(Path("tests/resolved_import.lean"), tests)
 
     def test_project_artifact_cache_preserves_environment_control(self):
