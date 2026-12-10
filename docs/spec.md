@@ -2458,7 +2458,7 @@ realizability, general primitive-domain theorem or unrestricted compilation proo
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Canonical realization acceptance boundaries
 
