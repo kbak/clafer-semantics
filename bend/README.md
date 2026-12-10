@@ -67,6 +67,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Metamodel self-instance](../FormalCD/BendSelfInstance.lean) | [Closed model](FormalCD/self_instance/Construct.bend), [actual carriers](FormalCD/self_instance/Carriers.bend), [reconstruction](FormalCD/self_instance/Reconstruction.bend), [laws](FormalCD/self_instance/LAWS.bend) | The particular Figure 21c model with thirty formula identities and forty-six original argument links; exact local raw reconstruction |
 | [Canonical builtin declarations](../FormalCD/BendCanonicalBuiltins.lean) | [Function spans](FormalCD/canonical_builtins/Unary.bend), [literal inclusions](FormalCD/canonical_builtins/Inclusions.bend), [partitions](FormalCD/canonical_builtins/Partitions.bend), [satisfaction](FormalCD/canonical_builtins/Extended.bend), [laws](FormalCD/canonical_builtins/LAWS.bend) | All unconditional declarations on the actual full encoding, with original link identities and common-target disjointness |
 | [Resolved Clafer syntax](../Clafer/BendResolvedSyntax.lean) | [Fields](Clafer/syntax/Data.bend), [defaults](Clafer/syntax/Defaults.bend), [traversal](Clafer/syntax/Traversal.bend), [fold](Clafer/syntax/Fold.bend), [laws](Clafer/syntax/LAWS.bend) | Exact resolved fields, defaults, ordered occurrences and containment traversal with child-first folds |
+| [Resolved input validity](../Clafer/BendInputValidity.lean) | [Conditions](Clafer/validity/WellFormed.bend), [rank evidence](Clafer/validity/Facts.bend), [accessibility](Clafer/validity/Access.bend), [induction](Clafer/validity/Induction.bend), [laws](Clafer/validity/LAWS.bend) | Exact full input contract, actual parent/super accessibility and type-valued induction |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -306,6 +307,13 @@ a supply exists for every ordinary algebra and finite tree, and the resulting
 fold satisfies the original equations. This makes affine resource use explicit
 without adding a semantic input restriction. Name equality remains equality of
 Unicode text, independent of scalar-validity certificates.
+
+Input validity retains every existing resolved-input condition. Finite rank
+tables denote total natural-valued functions on declaration IDs, and concrete
+order facts cover every actual parent/super edge. Every ordinary rank witness
+supplies this representation. Accessibility follows the original decreasing
+measures; induction consumes finite supplies of callable steps available for
+every ordinary induction step, with arbitrary type-valued results.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
