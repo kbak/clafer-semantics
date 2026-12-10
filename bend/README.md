@@ -83,6 +83,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Structural Compile family and labels](../Clafer/BendCompileStructure.lean) | [Lookup](Clafer/compile_structure/Lookup.bend), [input](Clafer/compile_structure/Input.bend), [family](Clafer/compile_structure/Family.bend), [labels](Clafer/compile_structure/Labels.bend), [laws](Clafer/compile_structure/LAWS.bend) | Terminating preorder lookup without recursive reference traversal, occurrence-indexed positive-support attachments, pure-`Data` resolved family and canonical roles/labels, group preservation, direct-child head maps and complete Table 8 naming |
 | [Group compilation, gluing and semantics](../Clafer/BendCompileGroups.lean) | [Support](Clafer/compile_groups/Support.bend), [groups](Clafer/compile_groups/Groups.bend), [semantics](Clafer/compile_groups/Semantics.bend), [laws](Clafer/compile_groups/LAWS.bend) | Concrete-owner group arities and bindings, augmented Compile with forgetfulness, injective referent gluing with complete effective defaults, relational ambient-object union semantics and zero-arrow empty groups |
 | [Selected inherited realization](../Clafer/BendInheritedRealization.lean) | [Core](Clafer/inherited_realization/Core.bend), [views](Clafer/inherited_realization/Views.bend), [local bank](Clafer/inherited_realization/Local.bend), [compatibility](Clafer/inherited_realization/Compatibility.bend), [laws](Clafer/inherited_realization/LAWS.bend) | Authored abstractness provenance, selected-fragment realization, contextual field views and restricted spans, grounded reachability, local-bank model equivalence beyond leaf supers and guarded-fragment compatibility |
+| [Compiled inherited realization](../Clafer/BendCompileRealization.lean) | [Fan](Clafer/compile_realization/Fan.bend), [bank](Clafer/compile_realization/Bank.bend), [semantics](Clafer/compile_realization/Semantics.bend), [laws](Clafer/compile_realization/LAWS.bend) | Fan-in cover/disjointness formulas for explicit abstract families, realized-field group declarations, augmented bank with forgetfulness, injective referent gluing with complete effective defaults and whole-model correspondence |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -423,6 +424,21 @@ on guarded supported inputs. The Lean correspondence in
 representation against `Clafer.Semantics.Realization` using explicit affine
 rank/supply witnesses, without claiming cross-language equivalence or generated
 compiled/glued realization declarations.
+
+Compiled inherited realization extends the augmented group bank with built-in
+fan-in cover and disjointness declarations for explicit abstract families
+(including empty families) and group declarations for realized ordinary fields
+omitted by effective abstractness, while forgetting back to the augmented
+compile bank without claiming MCS total-args for the larger bank. Injective
+referent gluing preserves the exact translated declaration image, naming,
+metadata and complete effective defaults, and the constructed interpretation
+establishes whole-model equivalence with `Realization.Satisfies` plus
+parametric `AuthoredHolds` under explicit typedness, rootedness and
+declaration-disjointness conditions. The Lean correspondence in
+[BendCompileRealization](../Clafer/BendCompileRealization.lean) matches the
+representation against `Clafer.Compile.Realization` using explicit affine
+supply/certificate witnesses, keeping authored constraint body meaning
+parametric and without claiming cross-language equivalence.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
