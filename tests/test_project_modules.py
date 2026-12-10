@@ -275,6 +275,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "Clafer.BendShapeRoles", "Clafer.BendShapeRolesExamples",
             "Clafer.BendShapeDiagrams", "Clafer.BendShapeDiagramsExamples",
             "Clafer.BendMCSMetamodel", "Clafer.BendMCSMetamodelExamples",
+            "Clafer.BendMCSFamilies", "Clafer.BendMCSFamiliesExamples",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",
