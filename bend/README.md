@@ -68,6 +68,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Canonical builtin declarations](../FormalCD/BendCanonicalBuiltins.lean) | [Function spans](FormalCD/canonical_builtins/Unary.bend), [literal inclusions](FormalCD/canonical_builtins/Inclusions.bend), [partitions](FormalCD/canonical_builtins/Partitions.bend), [satisfaction](FormalCD/canonical_builtins/Extended.bend), [laws](FormalCD/canonical_builtins/LAWS.bend) | All unconditional declarations on the actual full encoding, with original link identities and common-target disjointness |
 | [Resolved Clafer syntax](../Clafer/BendResolvedSyntax.lean) | [Fields](Clafer/syntax/Data.bend), [defaults](Clafer/syntax/Defaults.bend), [traversal](Clafer/syntax/Traversal.bend), [fold](Clafer/syntax/Fold.bend), [laws](Clafer/syntax/LAWS.bend) | Exact resolved fields, defaults, ordered occurrences and containment traversal with child-first folds |
 | [Resolved input validity](../Clafer/BendInputValidity.lean) | [Conditions](Clafer/validity/WellFormed.bend), [rank evidence](Clafer/validity/Facts.bend), [accessibility](Clafer/validity/Access.bend), [induction](Clafer/validity/Induction.bend), [laws](Clafer/validity/LAWS.bend) | Exact full input contract, actual parent/super accessibility and type-valued induction |
+| [Individual role graphs](../Clafer/BendShapeRoles.lean) | [Roles](Clafer/shape/Roles.bend), [inventory](Clafer/shape/Indexing.bend), [realization](Clafer/shape/Realization.bend), [inclusions](Clafer/shape/Inclusions.bend), [laws](Clafer/shape/LAWS.bend) | Exact optional roles, incidence and mode-preserving realizations, with certified shared-role inclusions |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -314,6 +315,12 @@ order facts cover every actual parent/super edge. Every ordinary rank witness
 supplies this representation. Accessibility follows the original decreasing
 measures; induction consumes finite supplies of callable steps available for
 every ordinary induction step, with arbitrary type-valued results.
+
+Individual Shape role carriers use a unit value for a present slot and an empty
+type for an absent slot. Their exact correspondence with the original guarded
+roles preserves incidence without making admission certificates part of role
+identity. Realizations and shared-role inclusions retain full graph maps into
+arbitrary targets and use the target's existing metadata/default obligations.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing

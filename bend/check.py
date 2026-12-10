@@ -66,6 +66,7 @@ from local_reconstruction import check_local_reconstruction
 from self_instance import check_self_instance
 from resolved_syntax import check_resolved_syntax
 from input_validity import check_input_validity
+from shape_roles import check_shape_roles
 
 
 def candidates():
@@ -226,6 +227,7 @@ def check(out, cache):
     check_self_instance(command, environment, out)
     check_resolved_syntax(command, environment, out)
     check_input_validity(command, environment, out)
+    check_shape_roles(command, environment, out)
 
 
 if __name__ == "__main__":
