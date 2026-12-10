@@ -84,6 +84,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Group compilation, gluing and semantics](../Clafer/BendCompileGroups.lean) | [Support](Clafer/compile_groups/Support.bend), [groups](Clafer/compile_groups/Groups.bend), [semantics](Clafer/compile_groups/Semantics.bend), [laws](Clafer/compile_groups/LAWS.bend) | Concrete-owner group arities and bindings, augmented Compile with forgetfulness, injective referent gluing with complete effective defaults, relational ambient-object union semantics and zero-arrow empty groups |
 | [Selected inherited realization](../Clafer/BendInheritedRealization.lean) | [Core](Clafer/inherited_realization/Core.bend), [views](Clafer/inherited_realization/Views.bend), [local bank](Clafer/inherited_realization/Local.bend), [compatibility](Clafer/inherited_realization/Compatibility.bend), [laws](Clafer/inherited_realization/LAWS.bend) | Authored abstractness provenance, selected-fragment realization, contextual field views and restricted spans, grounded reachability, local-bank model equivalence beyond leaf supers and guarded-fragment compatibility |
 | [Compiled inherited realization](../Clafer/BendCompileRealization.lean) | [Fan](Clafer/compile_realization/Fan.bend), [bank](Clafer/compile_realization/Bank.bend), [semantics](Clafer/compile_realization/Semantics.bend), [laws](Clafer/compile_realization/LAWS.bend) | Fan-in cover/disjointness formulas for explicit abstract families, realized-field group declarations, augmented bank with forgetfulness, injective referent gluing with complete effective defaults and whole-model correspondence |
+| [Integer extraction and version navigation](../Clafer/BendConstraintInteger.lean) | [Binding](Clafer/constraint_integer/Binding.bend), [fragment](Clafer/constraint_integer/Fragment.bend), [navigation](Clafer/constraint_integer/Navigation.bend), [comparison](Clafer/constraint_integer/Compare.bend), [laws](Clafer/constraint_integer/LAWS.bend) | Support integer bindings with widening and singleton extraction, well-formed Appendix 6 navigation fragment with 1..1 defaults, derived operand/comparison definedness without Figure 21 VC guards and Q7 `display >= server` comparison |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -439,6 +440,23 @@ declaration-disjointness conditions. The Lean correspondence in
 representation against `Clafer.Compile.Realization` using explicit affine
 supply/certificate witnesses, keeping authored constraint body meaning
 parametric and without claiming cross-language equivalence.
+
+Constraint integer extraction and Appendix 6 version navigation combine an
+explicit `IntegerRealization` with an ambient support graph binding, proving
+inheritance widening preserves ambient membership and annotated primitive-integer
+singletons extract uniquely without bounding integers to a finite range or
+assuming Figure 21's VC extension. On the selected Appendix 6 fragment, both
+version operands and the accepted Q7 `display >= server` comparison
+(`not (less displayVersion serverVersion)`) are proved well-defined solely from
+defaulted `1..1` version/server head multiplicities, functional dereferences and
+actual inheritance inclusions, without inserting an absent-server guard or
+assuming numeric satisfaction; partial comparison stays relational (with proved
+result uniqueness) rather than asserting a decision procedure on arbitrary sets.
+The Lean correspondence in [BendConstraintInteger](../Clafer/BendConstraintInteger.lean)
+matches the representation against `Clafer.Constraints.Integer` and
+`Clafer.Constraints.VersionNavigation`, covering the selected navigation
+fragment rather than general constraint expression interpretation or
+cross-language equivalence.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
