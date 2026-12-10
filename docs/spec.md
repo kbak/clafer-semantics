@@ -2684,7 +2684,7 @@ referent equality without changing role-level cojoining or ownership.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 <a id="complete-appendix-e-structural-discipline"></a>
 
