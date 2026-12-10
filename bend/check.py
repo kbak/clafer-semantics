@@ -87,6 +87,7 @@ from compile_groups import check_compile_groups
 from inherited_realization import check_inherited_realization
 from compile_realization import check_compile_realization
 from constraint_integer import check_constraint_integer
+from constraint_denotation import check_constraint_denotation
 
 
 SLICES = (
@@ -163,6 +164,7 @@ SLICES = (
     check_inherited_realization,
     check_compile_realization,
     check_constraint_integer,
+    check_constraint_denotation,
 )
 
 

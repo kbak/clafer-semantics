@@ -85,6 +85,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Selected inherited realization](../Clafer/BendInheritedRealization.lean) | [Core](Clafer/inherited_realization/Core.bend), [views](Clafer/inherited_realization/Views.bend), [local bank](Clafer/inherited_realization/Local.bend), [compatibility](Clafer/inherited_realization/Compatibility.bend), [laws](Clafer/inherited_realization/LAWS.bend) | Authored abstractness provenance, selected-fragment realization, contextual field views and restricted spans, grounded reachability, local-bank model equivalence beyond leaf supers and guarded-fragment compatibility |
 | [Compiled inherited realization](../Clafer/BendCompileRealization.lean) | [Fan](Clafer/compile_realization/Fan.bend), [bank](Clafer/compile_realization/Bank.bend), [semantics](Clafer/compile_realization/Semantics.bend), [laws](Clafer/compile_realization/LAWS.bend) | Fan-in cover/disjointness formulas for explicit abstract families, realized-field group declarations, augmented bank with forgetfulness, injective referent gluing with complete effective defaults and whole-model correspondence |
 | [Integer extraction and version navigation](../Clafer/BendConstraintInteger.lean) | [Binding](Clafer/constraint_integer/Binding.bend), [fragment](Clafer/constraint_integer/Fragment.bend), [navigation](Clafer/constraint_integer/Navigation.bend), [comparison](Clafer/constraint_integer/Compare.bend), [laws](Clafer/constraint_integer/LAWS.bend) | Support integer bindings with widening and singleton extraction, well-formed Appendix 6 navigation fragment with 1..1 defaults, derived operand/comparison definedness without Figure 21 VC guards and Q7 `display >= server` comparison |
+| [Constraint environments and core denotation](../Clafer/BendConstraintDenotation.lean) | [Environment](Clafer/constraint_denotation/Environment.bend), [denotation](Clafer/constraint_denotation/Denotation.bend), [sugar](Clafer/constraint_denotation/Sugar.bend), [collections](Clafer/constraint_denotation/CollectionMeaning.bend), [empty](Clafer/constraint_denotation/Empty.bend), [definedness](Clafer/constraint_denotation/Defined.bend), [laws](Clafer/constraint_denotation/LAWS.bend) | Shared-object environments with lexical scope pushing, relational partial denotation over all Boolean, integer, unary-set and binary-relation constructors (with Q3 ordinary intersection, explicit span reduction and singleton extraction), derived sugar/collection/empty/definedness laws and Appendix 6 version denotation |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -457,6 +458,22 @@ matches the representation against `Clafer.Constraints.Integer` and
 `Clafer.Constraints.VersionNavigation`, covering the selected navigation
 fragment rather than general constraint expression interpretation or
 cross-language equivalence.
+
+Constraint environments and core denotation interpret the typed resolved core
+relationally over shared-object model environments with lexical scope pushing,
+explicit span reduction, Q3 ordinary intersection, finite-cardinality boundaries,
+empty-collection laws and Appendix 6 version denotation without assuming global
+finiteness or decidable membership. Truth values use constructive `Maybe Bool`
+so undefinedness remains distinct from falsehood without classical excluded
+middle, while finite-subset filtering and cardinality rely on explicit local
+`DecidableOn` witnesses rather than global carrier decidability. The Lean
+correspondence in [BendConstraintDenotation](../Clafer/BendConstraintDenotation.lean)
+matches the representation against `Clafer.Constraints.Denotation`,
+`Clafer.Constraints.DenotationLaws`, `Clafer.Constraints.CollectionMeaning`,
+`Clafer.Constraints.Empty` and `Clafer.Constraints.DenotationDefined`,
+eliminating Bend's explicit affine `Copies` supply witnesses in Lean; neither
+this mathematical correspondence nor the bounded Lean/Bend comparison and Q3
+intersection mutation claims cross-language compiler equivalence.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
