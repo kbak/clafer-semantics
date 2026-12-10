@@ -273,6 +273,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "Clafer.BendResolvedSyntax", "Clafer.BendResolvedSyntaxExamples",
             "Clafer.BendInputValidity", "Clafer.BendInputValidityExamples",
             "Clafer.BendShapeRoles", "Clafer.BendShapeRolesExamples",
+            "Clafer.BendShapeDiagrams", "Clafer.BendShapeDiagramsExamples",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",
