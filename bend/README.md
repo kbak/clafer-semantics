@@ -77,6 +77,7 @@ work through DPGraph, FormalCD and Clafer.
 | [MCS referent gluing](../Clafer/BendMCSGluing.lean) | [Used graph](Clafer/mcs_gluing/Code.bend), [identity](Clafer/mcs_gluing/Identity.bend), [declaration image](Clafer/mcs_gluing/Declarations.bend), [laws](Clafer/mcs_gluing/LAWS.bend) | Exact referent identification and complete declaration transport, including source-key-valid collisions |
 | [MCS metadata/default descent](../Clafer/BendMCSDescent.lean) | [Compatibility](Clafer/mcs_descent/Metadata.bend), [defaults](Clafer/mcs_descent/Defaults.bend), [construction](Clafer/mcs_descent/Raw.bend), [laws](Clafer/mcs_descent/LAWS.bend) | Exact metadata preservation and FormalCD validity from explicit naming and complete source defaults; bag boundary and missing-default mutation |
 | [MCS canonical origin annotations](../Clafer/BendMCSOrigins.lean) | [Registry](Clafer/mcs_origins/Registry.bend), [annotations](Clafer/mcs_origins/Annotations.bend), [naming](Clafer/mcs_origins/Naming.bend), [construction](Clafer/mcs_origins/Construct.bend), [laws](Clafer/mcs_origins/LAWS.bend) | Semantic Sing/primitive registry, cojoining owner inverse and derived gluing naming; compatibility and effective defaults stay explicit |
+| [Generated local declarations](../Clafer/BendCompileLocal.lean) | [Identities](Clafer/compile_local/Id.bend), [bank](Clafer/compile_local/Bank.bend), [literal key](Clafer/compile_local/Key.bend), [inventory](Clafer/compile_local/Inventory.bend), [laws](Clafer/compile_local/LAWS.bend) | Exact six-form local declaration bank on canonical roles, constructive guard uniqueness, bidirectional local/inclusion inventory, and premise-free positive support and permutation-invariant literal keys |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -350,6 +351,13 @@ and separate mapped-arrow preservation, exactly an occurrence bijection. This
 lets full formula equality supply bag equivalence without duplicating an affine
 proof callback. Formula observations and local-row observations are tied to
 their fixed descriptions; their ordinary availability is proved separately.
+
+Generated local declarations index the six applicable predicate forms over
+arbitrary owner carriers without decidable equality, finiteness or family
+validity premises. Constructive uniqueness of discrete Boolean and declaration-kind
+guard paths keeps applicability certificates from duplicating formula identities,
+and total projections from map-role occurrences recover the unique generating
+identity under arbitrary argument-bag permutations.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing

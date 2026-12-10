@@ -75,6 +75,7 @@ from mcs_formulas import check_mcs_formulas
 from mcs_gluing import check_mcs_gluing
 from mcs_descent import check_mcs_descent
 from mcs_origins import check_mcs_origins
+from compile_local import check_compile_local
 
 
 def candidates():
@@ -244,6 +245,7 @@ def check(out, cache):
     check_mcs_gluing(command, environment, out)
     check_mcs_descent(command, environment, out)
     check_mcs_origins(command, environment, out)
+    check_compile_local(command, environment, out)
 
 
 if __name__ == "__main__":
