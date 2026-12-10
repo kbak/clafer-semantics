@@ -66,12 +66,72 @@ fi
 # from an entrypoint (notably examples and future internal helpers).
 mapfile -t modules < "$validation_dir/modules.txt"
 run_step 'Library and module build' lake build DPGraph FormalCD Clafer "${modules[@]/#/+}"
+default_threads=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
+default_lean_threads=4
+if [[ -r /proc/meminfo ]]; then
+  mem_kb=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
+  if [[ "$mem_kb" =~ ^[0-9]+$ ]]; then
+    # Each leanchecker worker loads a full Mathlib environment (~2-3 GiB); scale
+    # default replay threads by physical RAM (~3.5 GiB/worker, min 4, max CPU count).
+    ram_threads=$((mem_kb / 3670016))
+    if (( ram_threads < 4 )); then ram_threads=4; fi
+    if (( ram_threads > default_threads )); then ram_threads=$default_threads; fi
+    default_lean_threads=$ram_threads
+  fi
+fi
+lean_threads="${LEAN_NUM_THREADS:-$default_lean_threads}"
+lean_test_jobs="${CLAFER_LEAN_TEST_JOBS:-$default_threads}"
+if ! [[ "$lean_test_jobs" =~ ^[1-9][0-9]*$ ]]; then
+  echo "CLAFER_LEAN_TEST_JOBS must be a positive integer: $lean_test_jobs" >&2
+  exit 2
+fi
+
 # Run the audit and regression gates before the more expensive kernel replay.
 # An invalid candidate should fail before rechecking all compiled project proofs.
 run_step 'Axiom audit' lake env lean -DwarningAsError=true "$validation_dir/axiom_audit.lean"
-while IFS= read -r source; do
-  run_step "Lean test $source" lake env lean -DwarningAsError=true "$source"
-done < "$validation_dir/tests.txt"
+mapfile -t lean_tests < "$validation_dir/tests.txt"
+if (( ${#lean_tests[@]} )); then
+  lean_test_logs=$(mktemp -d)
+  cleanup_lean_test_logs() { rm -rf "$lean_test_logs"; }
+  trap cleanup_lean_test_logs EXIT
+  lean_test_pids=()
+  active_lean_tests=0
+  for idx in "${!lean_tests[@]}"; do
+    source="${lean_tests[$idx]}"
+    (
+      test_started=$SECONDS
+      test_status=0
+      printf '\n[check] Lean test %s: starting\n' "$source"
+      lake env lean -DwarningAsError=true "$source" || test_status=$?
+      printf '[check] Lean test %s: exit %s, %ss\n' "$source" "$test_status" "$((SECONDS - test_started))"
+      printf '%s\n' "$test_status" >"$lean_test_logs/$idx.status"
+      exit "$test_status"
+    ) >"$lean_test_logs/$idx.log" 2>&1 &
+    lean_test_pids[$idx]=$!
+    active_lean_tests=$((active_lean_tests + 1))
+    if (( active_lean_tests >= lean_test_jobs )); then
+      wait -n || true
+      active_lean_tests=$((active_lean_tests - 1))
+    fi
+  done
+  first_lean_test_failure=0
+  for idx in "${!lean_tests[@]}"; do
+    wait "${lean_test_pids[$idx]}" 2>/dev/null || true
+    cat "$lean_test_logs/$idx.log"
+    job_status=1
+    if [[ -f "$lean_test_logs/$idx.status" ]]; then
+      job_status=$(<"$lean_test_logs/$idx.status")
+    fi
+    if (( first_lean_test_failure == 0 && job_status != 0 )); then
+      first_lean_test_failure=$job_status
+    fi
+  done
+  cleanup_lean_test_logs
+  trap - EXIT
+  if (( first_lean_test_failure != 0 )); then
+    exit "$first_lean_test_failure"
+  fi
+fi
 
 # [itest->req~lean-validation~1]
 run_step 'Bend proofs, Lean comparison and mutation' python3 bend/check.py
@@ -86,4 +146,4 @@ run_step 'Python tests (including Lean audit fixtures)' \
 # leanchecker recursively enumerates each public root, including unimported
 # helpers/examples. Avoid rescanning every dependency directory for each leaf.
 run_step 'Kernel checks (all discovered modules)' \
-  lake env lean -j "${LEAN_NUM_THREADS:-4}" --run tests/leanchecker.lean --verbose DPGraph FormalCD Clafer
+  lake env lean -j "$lean_threads" --run tests/leanchecker.lean --verbose DPGraph FormalCD Clafer
