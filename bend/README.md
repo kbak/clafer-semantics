@@ -79,6 +79,7 @@ work through DPGraph, FormalCD and Clafer.
 | [MCS canonical origin annotations](../Clafer/BendMCSOrigins.lean) | [Registry](Clafer/mcs_origins/Registry.bend), [annotations](Clafer/mcs_origins/Annotations.bend), [naming](Clafer/mcs_origins/Naming.bend), [construction](Clafer/mcs_origins/Construct.bend), [laws](Clafer/mcs_origins/LAWS.bend) | Semantic Sing/primitive registry, cojoining owner inverse and derived gluing naming; compatibility and effective defaults stay explicit |
 | [Generated local declarations](../Clafer/BendCompileLocal.lean) | [Identities](Clafer/compile_local/Id.bend), [bank](Clafer/compile_local/Bank.bend), [literal key](Clafer/compile_local/Key.bend), [inventory](Clafer/compile_local/Inventory.bend), [laws](Clafer/compile_local/LAWS.bend) | Exact six-form local declaration bank on canonical roles, constructive guard uniqueness, bidirectional local/inclusion inventory, and premise-free positive support and permutation-invariant literal keys |
 | [Resolved constraint support](../Clafer/BendConstraintSupport.lean) | [Support](Clafer/constraint_support/Support.bend), [resolution](Clafer/constraint_support/Resolution.bend), [widening](Clafer/constraint_support/Widen.bend), [boundary](Clafer/constraint_support/Boundary.bend), [laws](Clafer/constraint_support/LAWS.bend) | Copyable finite occurrence graphs, declaration-checked map roles and integer origins, explicit inheritance/equal-ID widening and boundary occurrence mappings |
+| [Typed resolved core constraints](../Clafer/BendConstraintTyping.lean) | [Scopes](Clafer/constraint_typing/Scope.bend), [expressions](Clafer/constraint_typing/Expr.bend), [paths](Clafer/constraint_typing/Path.bend), [constraints](Clafer/constraint_typing/Constraint.bend), [laws](Clafer/constraint_typing/LAWS.bend) | Copyable intrinsically typed expressions with empty collections, shadowed-name positional lexical bindings, map-path navigation, external domain chains and full-support DP-formula bindings |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -366,6 +367,12 @@ map references, isolated vertices and zero-arrow supports without deduplication.
 Declaration-checked map endpoints, primitive-integer origin witnesses and
 boundary occurrence mappings travel as copyable indexed tables, while explicit
 widening paths translate to reflexive-transitive AST inheritance closure.
+
+Typed resolved core constraints represent intrinsically typed expressions,
+positional lexical variables with shadowed display names and fresh binder IDs,
+multi-step map paths and external binder-domain chains directly as copyable
+`Data`. Full-graph syntax-only DP-formula bindings retain the constraint's
+entire support arity without silently dropping unused or duplicate occurrences.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
