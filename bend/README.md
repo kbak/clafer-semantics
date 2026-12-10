@@ -66,6 +66,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Local raw reconstruction](../FormalCD/BendLocalReconstruction.lean) | [Retained data](FormalCD/local_reconstruction/Representation.bend), [closed-context reconstruction](FormalCD/local_reconstruction/Closed.bend), [laws](FormalCD/local_reconstruction/LAWS.bend) | Exact decoder agreement and complete raw roundtrip from local fields, without selector or model premises |
 | [Metamodel self-instance](../FormalCD/BendSelfInstance.lean) | [Closed model](FormalCD/self_instance/Construct.bend), [actual carriers](FormalCD/self_instance/Carriers.bend), [reconstruction](FormalCD/self_instance/Reconstruction.bend), [laws](FormalCD/self_instance/LAWS.bend) | The particular Figure 21c model with thirty formula identities and forty-six original argument links; exact local raw reconstruction |
 | [Canonical builtin declarations](../FormalCD/BendCanonicalBuiltins.lean) | [Function spans](FormalCD/canonical_builtins/Unary.bend), [literal inclusions](FormalCD/canonical_builtins/Inclusions.bend), [partitions](FormalCD/canonical_builtins/Partitions.bend), [satisfaction](FormalCD/canonical_builtins/Extended.bend), [laws](FormalCD/canonical_builtins/LAWS.bend) | All unconditional declarations on the actual full encoding, with original link identities and common-target disjointness |
+| [Resolved Clafer syntax](../Clafer/BendResolvedSyntax.lean) | [Fields](Clafer/syntax/Data.bend), [defaults](Clafer/syntax/Defaults.bend), [traversal](Clafer/syntax/Traversal.bend), [fold](Clafer/syntax/Fold.bend), [laws](Clafer/syntax/LAWS.bend) | Exact resolved fields, defaults, ordered occurrences and containment traversal with child-first folds |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -296,6 +297,15 @@ observations refer to the same fixed source descriptions; their mathematical
 availability imposes no support, separation or descriptor-selection condition.
 Literal inclusions retain ambient identity even when a target relabeling would
 preserve all function-span properties.
+
+Resolved syntax preserves ordered occurrences independently of identifier or name
+equality. Its finite forest representation is equivalent to the original mutual
+tree syntax; references and supers remain metadata. A child-first fold receives
+one callable realization of its fixed algebra per actual containment node. Such
+a supply exists for every ordinary algebra and finite tree, and the resulting
+fold satisfies the original equations. This makes affine resource use explicit
+without adding a semantic input restriction. Name equality remains equality of
+Unicode text, independent of scalar-validity certificates.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing

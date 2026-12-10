@@ -2572,7 +2572,7 @@ correctness theorem is promised.
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Selected Clafer input well-formedness
 
@@ -2594,7 +2594,7 @@ cases, plus rejected malformed or uninhabitable witnesses for important boundari
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Constraint and binder input boundary
 
@@ -2615,7 +2615,7 @@ temporal negation or lifetime semantics. Check repeated-occurrence and dangling-
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## Individual Clafer Shapes
 
@@ -2663,7 +2663,7 @@ does not assert compiler correctness or a full MCS theorem. Preserve independent
 Covers:
 - `intent~formalization-foundation~1`
 
-Needs: impl, proof
+Needs: impl, proof, itest
 
 ## MCS metamodel and ownership
 
