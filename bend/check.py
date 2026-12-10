@@ -80,6 +80,7 @@ from mcs_origins import check_mcs_origins
 from compile_local import check_compile_local
 from constraint_support import check_constraint_support
 from constraint_typing import check_constraint_typing
+from compile_structure import check_compile_structure
 
 
 SLICES = (
@@ -149,6 +150,7 @@ SLICES = (
     check_compile_local,
     check_constraint_support,
     check_constraint_typing,
+    check_compile_structure,
 )
 
 
