@@ -82,6 +82,7 @@ from constraint_support import check_constraint_support
 from constraint_typing import check_constraint_typing
 from compile_structure import check_compile_structure
 from compile_basic import check_compile_basic
+from structural_semantics import check_structural_semantics
 
 
 SLICES = (
@@ -153,6 +154,7 @@ SLICES = (
     check_constraint_typing,
     check_compile_structure,
     check_compile_basic,
+    check_structural_semantics,
 )
 
 

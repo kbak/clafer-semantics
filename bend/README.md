@@ -388,6 +388,17 @@ occurrences; disjoint vocabulary extension over attached `ConstraintId`
 occurrences combines embedded local shape/inclusion declarations and constraint
 formulas into one certified `MCS.Model`.
 
+Structural effective-core erasure strips declaration names, group metadata and
+attached constraints into pure `Data` rows whose bounded step-count ancestry is
+equivalent to reflexive-transitive AST inheritance closure. Whole-model
+structural configurations embed set-valued extents, `contains` and `deref`
+links into `semanticGraph U`, proving bidirectional equivalence between
+relational satisfaction and typed global conditions paired with local MCS model
+satisfaction (including constraint-free `Compile.compile` erasure
+correspondence, aggregate abstract multiplicity bounds, root reachability,
+ambient object renaming and `SpanModel` normalization from aligned span tables
+with explicit `Copy` budgets for affine model and inverse-map premises).
+
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
 [toolchain assurance notes](../docs/bend-multiplicity.md#toolchain-and-assurance)
