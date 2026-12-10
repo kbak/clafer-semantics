@@ -288,6 +288,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "Clafer.BendCompile", "Clafer.BendCompileExamples",
             "Clafer.BendStructuralSemantics", "Clafer.BendStructuralSemanticsExamples",
             "Clafer.BendCompileGroups", "Clafer.BendCompileGroupsExamples",
+            "Clafer.BendInheritedRealization", "Clafer.BendInheritedRealizationExamples",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",
@@ -343,6 +344,7 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/bend_compile_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_structural_semantics_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_compile_groups_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_inherited_realization_comparison.lean"), tests)
         self.assertIn(Path("tests/resolved_import.lean"), tests)
 
     def test_project_artifact_cache_preserves_environment_control(self):
