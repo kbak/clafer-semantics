@@ -86,6 +86,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Compiled inherited realization](../Clafer/BendCompileRealization.lean) | [Fan](Clafer/compile_realization/Fan.bend), [bank](Clafer/compile_realization/Bank.bend), [semantics](Clafer/compile_realization/Semantics.bend), [laws](Clafer/compile_realization/LAWS.bend) | Fan-in cover/disjointness formulas for explicit abstract families, realized-field group declarations, augmented bank with forgetfulness, injective referent gluing with complete effective defaults and whole-model correspondence |
 | [Integer extraction and version navigation](../Clafer/BendConstraintInteger.lean) | [Binding](Clafer/constraint_integer/Binding.bend), [fragment](Clafer/constraint_integer/Fragment.bend), [navigation](Clafer/constraint_integer/Navigation.bend), [comparison](Clafer/constraint_integer/Compare.bend), [laws](Clafer/constraint_integer/LAWS.bend) | Support integer bindings with widening and singleton extraction, well-formed Appendix 6 navigation fragment with 1..1 defaults, derived operand/comparison definedness without Figure 21 VC guards and Q7 `display >= server` comparison |
 | [Constraint environments and core denotation](../Clafer/BendConstraintDenotation.lean) | [Environment](Clafer/constraint_denotation/Environment.bend), [denotation](Clafer/constraint_denotation/Denotation.bend), [sugar](Clafer/constraint_denotation/Sugar.bend), [collections](Clafer/constraint_denotation/CollectionMeaning.bend), [empty](Clafer/constraint_denotation/Empty.bend), [definedness](Clafer/constraint_denotation/Defined.bend), [laws](Clafer/constraint_denotation/LAWS.bend) | Shared-object environments with lexical scope pushing, relational partial denotation over all Boolean, integer, unary-set and binary-relation constructors (with Q3 ordinary intersection, explicit span reduction and singleton extraction), derived sugar/collection/empty/definedness laws and Appendix 6 version denotation |
+| [Constraint invariance and predicate meanings](../Clafer/BendConstraintPredicates.lean) | [Invariance](Clafer/constraint_predicates/Invariance.bend), [renaming](Clafer/constraint_predicates/Renaming.bend), [support](Clafer/constraint_predicates/Support.bend), [predicate](Clafer/constraint_predicates/Predicate.bend), [repeated](Clafer/constraint_predicates/Repeated.bend), [laws](Clafer/constraint_predicates/LAWS.bend) | Link-equivalence reduction, coherent repeated-map invariance, observable denotation/environment/support congruence, widening-path irrelevance, lexical alpha-renaming, explicit external-domain predicate closure and interpretation, and repeated-occurrence idempotence |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -474,6 +475,24 @@ matches the representation against `Clafer.Constraints.Denotation`,
 eliminating Bend's explicit affine `Copies` supply witnesses in Lean; neither
 this mathematical correspondence nor the bounded Lean/Bend comparison and Q3
 intersection mutation claims cross-language compiler equivalence.
+
+Constraint invariance and predicate meanings establish link-equivalence
+reduction, coherent repeated-map denotation, observable model/environment/support
+congruence, widening-path irrelevance, display-name alpha-renaming, repeated
+map-occurrence idempotence and derived source-constraint predicate interpretations
+with explicit external-domain closure. Because Bend's native equality does not
+provide Lean's function extensionality or proof irrelevance, congruence and
+renaming state observable object/relation agreement explicitly and package
+predicate admissibility with fixed primitive realizations and explicit affine
+supplies, while keeping arbitrary carriers and undefinedness distinct from
+falsehood. The Lean correspondence in
+[BendConstraintPredicates](../Clafer/BendConstraintPredicates.lean) matches the
+representation against `Clafer.Constraints.DenotationInvariance`,
+`Clafer.Constraints.DenotationRenaming`, `Clafer.Constraints.DenotationSupport`,
+`Clafer.Constraints.RepeatedDenotation` and `Clafer.Constraints.Predicate`;
+neither this mathematical correspondence nor the bounded Lean/Bend comparison
+and external-domain mutation claims cross-language compiler equivalence or
+whole-compilation constraint-meaning preservation.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
