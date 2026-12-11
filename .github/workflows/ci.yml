@@ -262,7 +262,6 @@ jobs:
           # Full checks retain all gates even when compiled artifacts are cached.
           LAKE_ARTIFACT_CACHE: 'true'
           LAKE_RESTORE_ARTIFACTS: 'true'
-          CLAFER_TEST_JOBS: '2'
           CLAFER_TEST_EVIDENCE: ${{ runner.temp }}/python-tests
         run: |
           set +e

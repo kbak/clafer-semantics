@@ -5,8 +5,9 @@ import re
 import shutil
 import stat
 
+from parallel import run_tasks
 from runtime import ROOT, digest
-from support import run, verdict
+from support import check_only, run, verdict, verdict_bundle
 from semantic_equality import observations
 
 LAWS = (
@@ -125,27 +126,23 @@ def check_resolved_syntax(command, environment, out):
                           (directory / 'LAWS.bend').read_text(), re.MULTILINE)
     if len(declared) != len(LAWS) or set(declared) != set(LAWS):
         raise RuntimeError('Resolved syntax laws differ from the checked inventory')
-    verdict(command, proof, environment, evidence / 'proof.log')
-    verdict(command, directory / 'Comparison.bend', environment, evidence / 'comparison-proof.log')
-    book = evidence / 'proof.bendtt'
-    run([*command, str(proof), '-o', str(book)], directory, environment, evidence / 'elaboration.log')
-    exported = book.read_text()
-    for name in LAWS:
-        if not re.search(r'^LAWS_3a_' + name.replace('_', '__') + r' :', exported, re.MULTILINE):
-            raise RuntimeError(f'Resolved syntax law absent from kernel input: {name}')
-    direct = run([environment['BENDTT'], str(book)], evidence, environment, evidence / 'direct.log')
-    if direct.strip() != 'ALL PROOFS CHECK':
-        raise RuntimeError('Missing direct resolved syntax kernel verdict')
-
-    bend = observations(command, environment, directory, evidence / 'bend.log', 'Comparison.bend')
-    lean = json.loads(run(['lake', 'env', 'lean', '--run', 'tests/bend_resolved_syntax_comparison.lean'],
-                          ROOT, environment, evidence / 'lean.log'))
-    if bend != lean or bend != EXPECTED:
-        raise RuntimeError('Bend, Lean and specified resolved syntax observations disagree')
-
     baseline = source_snapshot(original)
-    results = []
-    for label, relative, before, after, law, expected in MUTATIONS:
+
+    def check_direct():
+        book = evidence / 'proof.bendtt'
+        run([*command, str(proof), '-o', str(book)], directory, environment, evidence / 'elaboration.log')
+        exported = book.read_text()
+        for name in LAWS:
+            if not re.search(r'^LAWS_3a_' + name.replace('_', '__') + r' :', exported, re.MULTILINE):
+                raise RuntimeError(f'Resolved syntax law absent from kernel input: {name}')
+        if not re.search(r'^Comparison_3a_main :', exported, re.MULTILINE):
+            raise RuntimeError('Comparison main absent from kernel input')
+        direct = run([environment['BENDTT'], str(book)], evidence, environment, evidence / 'direct.log')
+        if direct.strip() != 'ALL PROOFS CHECK':
+            raise RuntimeError('Missing direct resolved syntax kernel verdict')
+
+    def run_mutation(entry):
+        label, relative, before, after, law, expected = entry
         case = evidence / label
         case.mkdir()
         mutant = case / 'mutant'
@@ -156,10 +153,10 @@ def check_resolved_syntax(command, environment, out):
             raise RuntimeError(f'Missing unique {label} mutation site')
         candidate.write_text(source.replace(before, after))
         assert_single_mutation(baseline, source_snapshot(mutant), relative)
-        for filename in ('CandidateTraversal.bend', 'CandidateDefault.bend', 'Fixture.bend',
-                         'DefaultFixture.bend', 'BoundaryFixture.bend', 'Comparison.bend'):
-            verdict(command, candidate.parent / filename, environment,
-                    case / ('typed-' + filename.removesuffix('.bend').lower() + '.log'))
+        mutant_files = ('CandidateTraversal.bend', 'CandidateDefault.bend', 'Fixture.bend',
+                        'DefaultFixture.bend', 'BoundaryFixture.bend', 'Comparison.bend')
+        verdict_bundle(command, [candidate.parent / name for name in mutant_files],
+                       environment, case, case / 'typed-bundle.log')
         observed = observations(command, environment, candidate.parent,
                                 case / 'observations.log', 'Comparison.bend')
         if observed != expected:
@@ -172,9 +169,23 @@ def check_resolved_syntax(command, environment, out):
         assert_single_mutation(baseline, source_snapshot(mutant), relative)
         if source_snapshot(original) != baseline:
             raise RuntimeError(f'{label} mutation altered the original source tree')
-        results.append({'mutation': label, 'file': relative, 'law': law,
-                        'observations': observed, 'typed_mutant': True,
-                        'whole_source_mutation_guard': True})
+        return {'mutation': label, 'file': relative, 'law': law,
+                'observations': observed, 'typed_mutant': True,
+                'whole_source_mutation_guard': True}
+
+    task_results = run_tasks([
+        lambda: verdict(command, proof, environment, evidence / 'proof.log'),
+        lambda: check_only(command, directory / 'Comparison.bend', environment, evidence / 'comparison-proof.log'),
+        check_direct,
+        lambda: observations(command, environment, directory, evidence / 'bend.log', 'Comparison.bend'),
+        lambda: json.loads(run(['lake', 'env', 'lean', '--run', 'tests/bend_resolved_syntax_comparison.lean'],
+                               ROOT, environment, evidence / 'lean.log')),
+        *[(lambda m=entry: run_mutation(m)) for entry in MUTATIONS],
+    ])
+    bend, lean = task_results[3], task_results[4]
+    results = task_results[5:]
+    if bend != lean or bend != EXPECTED:
+        raise RuntimeError('Bend, Lean and specified resolved syntax observations disagree')
     verdict(command, proof, environment, evidence / 'restored-proof.log')
     (evidence / 'result.json').write_text(json.dumps({
         'sources': {p.relative_to(original).as_posix(): digest(p)

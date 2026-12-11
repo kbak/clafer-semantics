@@ -5,7 +5,7 @@ import re
 import shutil
 
 from runtime import ROOT, digest
-from support import run, verdict
+from support import run, verdict, verdict_bundle
 from semantic_equality import observations
 
 
@@ -91,8 +91,10 @@ def check_pushout_data(command, environment, out):
         relative = path.relative_to(original)
         if relative.as_posix() != 'pushout/Candidate.bend' and digest(mutant / relative) != digest(path):
             raise RuntimeError(f'Right-image mutation changed {relative}')
-    verdict(command, fixture, environment, evidence / 'mutant-code.log')
-    verdict(command, fixture.parent / 'Fixture.bend', environment, evidence / 'mutant-fixture.log')
+    verdict_bundle(
+        command,
+        (fixture, fixture.parent / 'Fixture.bend'),
+        environment, evidence, evidence / 'mutant-bundle.log')
     if observations(command, environment, fixture.parent, evidence / 'mutant-observations.log') != [1, 0, 0, 1, 5]:
         raise RuntimeError('Mutation did not reject the right-only declaration')
     failure = run([*command, str(fixture.parent / 'PROOF.bend'), '--verdict'], fixture.parent, environment,

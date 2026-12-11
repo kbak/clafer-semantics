@@ -81,10 +81,15 @@ def worker(plan_path):
     return 0 if success else 1
 
 
+def max_jobs():
+    return max(4, os.cpu_count() or 4)
+
+
 # [impl->req~lean-validation~1]
 def run(directory, jobs, evidence):
-    if not 1 <= jobs <= 4:
-        raise RuntimeError("Test workers must be between 1 and 4")
+    limit = max_jobs()
+    if not 1 <= jobs <= limit:
+        raise RuntimeError(f"Test workers must be between 1 and {limit}")
     directory = directory.resolve()
     inventory = sorted(discover(directory))
     evidence = evidence.resolve()

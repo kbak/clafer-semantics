@@ -83,7 +83,8 @@ class Example(unittest.TestCase):
             self.write(body)
             self.assertNotEqual(self.invoke().returncode, 0)
         self.write("class Example(unittest.TestCase):\n    def test_ok(self): pass\n")
-        for jobs in (0, 5):
+        max_jobs = max(4, os.cpu_count() or 4)
+        for jobs in (0, max_jobs + 1):
             self.assertNotEqual(self.invoke(jobs).returncode, 0)
         self.evidence = RUNNER.parent / "test-evidence"
         self.assertNotEqual(self.invoke().returncode, 0)
