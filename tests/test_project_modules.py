@@ -238,6 +238,7 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/bend_initializer_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_common_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_dpgraph_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_formalcd_comparison.lean"), tests)
         self.assertIn(Path("tests/resolved_import.lean"), tests)
 
     def test_project_artifact_cache_preserves_environment_control(self):
