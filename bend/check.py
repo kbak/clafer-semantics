@@ -394,6 +394,71 @@ def check_behavioral_traces(command, environment, out):
     run_slice(BEHAVIORAL_TRACES_SPEC, command, environment, out)
 
 
+BEHAVIORAL_FORMULAS_SPEC = SliceSpec(
+    name='behavioral_formulas',
+    label='Clafer/Behavioral/FormulasIntegers environments, formulas, normalization/lowering and integers',
+    directory='Clafer/Behavioral/FormulasIntegers',
+    modules=(
+        'Environment.bend',
+        'Formula.bend',
+        'NormLower.bend',
+        'Integers.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'lookup_push_zero',
+        'lookup_push_succ',
+        'double_negation',
+        'persistent_eventually_consistent',
+        'normalize_agrees',
+        'lower_agrees',
+        'lower_not_agrees',
+        'coerce_empty_zero',
+        'coerce_singleton',
+        'extract_empty_none',
+        'divide_zero_none',
+        'rem_zero_none',
+        'add_unbounded_defined',
+        'mul_unbounded_defined',
+        'fold_empty_sum_zero',
+        'fold_empty_prod_one',
+        'extreme_empty_none',
+        'signed_tdiv_tmod_identity',
+        'source_eval_normalizes_first',
+        'observations',
+    ),
+    expected=[1, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1],
+    mutated=[0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1],
+    mutation_file='Clafer/Behavioral/FormulasIntegers/Candidate.bend',
+    mutation_before='def normalize_before_lower() -> Bool:\n  True{}',
+    mutation_after='def normalize_before_lower() -> Bool:\n  False{}',
+    mutation_location='source_eval_normalizes_first',
+    lean_oracle='tests/bend_behavioral_formulas_comparison.lean',
+    mutant_files=(
+        'Environment.bend',
+        'Formula.bend',
+        'NormLower.bend',
+        'Integers.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{Environment,Formula,Denotation,Normalization,Lowering,IntegerObservation,Arithmetic,Aggregate}',
+)
+
+
+# [itest->req~behavioral-integer-coercion~1]
+# [itest->req~behavioral-integer-arithmetic~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_formulas(command, environment, out):
+    run_slice(BEHAVIORAL_FORMULAS_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
@@ -402,6 +467,7 @@ SLICES = (
     check_clafer_core,
     check_clafer_verification,
     check_behavioral_traces,
+    check_behavioral_formulas,
 )
 
 
