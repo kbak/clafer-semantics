@@ -203,11 +203,75 @@ def check_formalcd(command, environment, out):
     run_slice(FORMALCD_SPEC, command, environment, out)
 
 
+CLAFER_CORE_SPEC = SliceSpec(
+    name='clafer_core',
+    label='Clafer/Core resolved syntax, MCS, effective groups and constraints',
+    directory='Clafer/Core',
+    modules=(
+        'Syntax.bend',
+        'MCS.bend',
+        'Groups.bend',
+        'Constraints.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'role_endpoints_present',
+        'root_shape_no_maps',
+        'opt_child_default_differs',
+        'can_extend_basic_only_basic',
+        'erase_preserves_shape',
+        'ancestor_refl',
+        'empty_group_holds_iff',
+        'direct_group_agrees',
+        'group_holds_sound',
+        'group_holds_complete',
+        'widen_denote_invariant',
+        'empty_universal_true',
+        'nonempty_undefined_universal_none',
+        'extract_encoded_singleton',
+        'extract_empty_none',
+        'extract_wrong_domain_none',
+        'compare_versions_not_less',
+        'group_overlap_counts_once',
+        'observations',
+    ),
+    expected=[1, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0],
+    mutated=[1, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0],
+    mutation_file='Clafer/Core/Candidate.bend',
+    mutation_before='def union_group_children() -> Bool:\n  True{}',
+    mutation_after='def union_group_children() -> Bool:\n  False{}',
+    mutation_location='group_overlap_counts_once',
+    lean_oracle='tests/bend_clafer_core_comparison.lean',
+    mutant_files=(
+        'Syntax.bend',
+        'MCS.bend',
+        'Groups.bend',
+        'Constraints.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Core (Syntax, MCS, Groups, Constraints)',
+)
+
+
+# [itest->req~clafer-compile-groups~1]
+# [itest->req~clafer-integer-extraction~1]
+# [itest->req~clafer-finite-checker~1]
+def check_clafer_core(command, environment, out):
+    run_slice(CLAFER_CORE_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
     check_dpgraph,
     check_formalcd,
+    check_clafer_core,
 )
 
 
