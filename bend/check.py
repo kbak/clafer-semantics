@@ -330,6 +330,70 @@ def check_clafer_verification(command, environment, out):
     run_slice(CLAFER_VERIFICATION_SPEC, command, environment, out)
 
 
+BEHAVIORAL_TRACES_SPEC = SliceSpec(
+    name='behavioral_traces',
+    label='Clafer/Behavioral/TracesLifetime identities, snapshots, lifetimes and past logic',
+    directory='Clafer/Behavioral/TracesLifetime',
+    modules=(
+        'Trace.bend',
+        'Snapshot.bend',
+        'Lifetime.bend',
+        'Past.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'parent_stable',
+        'end_then_start',
+        'root_starts_iff_zero',
+        'root_never_ends',
+        'constant_starts_iff_zero',
+        'constant_never_ends',
+        'constant_valid_of_check',
+        'next_lower',
+        'eventually_lower',
+        'always_lower',
+        'until_lower',
+        'eventually_cancel',
+        'always_before_end',
+        'previous_dual',
+        'historically_dual',
+        'triggered_dual',
+        'once_lower',
+        'once_reset',
+        'lifetime_always_stops_at_gap',
+        'observations',
+    ),
+    expected=[1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1],
+    mutated=[1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 1, 1],
+    mutation_file='Clafer/Behavioral/TracesLifetime/Candidate.bend',
+    mutation_before='def stop_at_parent_gap() -> Bool:\n  True{}',
+    mutation_after='def stop_at_parent_gap() -> Bool:\n  False{}',
+    mutation_location='lifetime_always_stops_at_gap',
+    lean_oracle='tests/bend_behavioral_traces_comparison.lean',
+    mutant_files=(
+        'Trace.bend',
+        'Snapshot.bend',
+        'Lifetime.bend',
+        'Past.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{Trace,Snapshot,Lifetime,Past}',
+)
+
+
+# [itest->req~behavioral-structural-compatibility~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_traces(command, environment, out):
+    run_slice(BEHAVIORAL_TRACES_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
@@ -337,6 +401,7 @@ SLICES = (
     check_formalcd,
     check_clafer_core,
     check_clafer_verification,
+    check_behavioral_traces,
 )
 
 
