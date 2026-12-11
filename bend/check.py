@@ -266,12 +266,77 @@ def check_clafer_core(command, environment, out):
     run_slice(CLAFER_CORE_SPEC, command, environment, out)
 
 
+CLAFER_VERIFICATION_SPEC = SliceSpec(
+    name='clafer_verification',
+    label='Clafer/Verification structural semantics, finite checker, protocol and import',
+    directory='Clafer/Verification',
+    modules=(
+        'Semantics.bend',
+        'Finite.bend',
+        'Protocol.bend',
+        'Import.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'structural_valid_sound',
+        'structural_valid_complete',
+        'check_sound',
+        'check_complete',
+        'failed_predicates_empty_iff',
+        'rename_preserves_check',
+        'duplicate_objects_rejected',
+        'missing_root_rejected',
+        'ill_typed_rejected',
+        'success_tables_valid',
+        'verify_correct_sound',
+        'verify_correct_complete',
+        'unused_propagates',
+        'admitted_well_formed',
+        'admitted_supported',
+        'run_correct_sound',
+        'run_correct_complete',
+        'range_data_injective',
+        'candidate_counts_reference_heads',
+        'observations',
+    ),
+    expected=[1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 2, 5, 8, 1, 0, 0],
+    mutated=[1, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 2, 5, 8, 1, 0, 0],
+    mutation_file='Clafer/Verification/Candidate.bend',
+    mutation_before='def count_reference_heads() -> Bool:\n  True{}',
+    mutation_after='def count_reference_heads() -> Bool:\n  False{}',
+    mutation_location='candidate_counts_reference_heads',
+    lean_oracle='tests/bend_clafer_verification_comparison.lean',
+    mutant_files=(
+        'Semantics.bend',
+        'Finite.bend',
+        'Protocol.bend',
+        'Import.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Verification (Semantics, Finite, Protocol, Import)',
+)
+
+
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+# [itest->req~clafer-effective-core~1]
+def check_clafer_verification(command, environment, out):
+    run_slice(CLAFER_VERIFICATION_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
     check_dpgraph,
     check_formalcd,
     check_clafer_core,
+    check_clafer_verification,
 )
 
 
