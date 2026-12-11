@@ -91,6 +91,7 @@ from constraint_denotation import check_constraint_denotation
 from constraint_predicates import check_constraint_predicates
 from compile_constraint_meaning import check_compile_constraint_meaning
 from verification_finite import check_verification_finite
+from verification_protocol import check_verification_protocol
 
 
 SLICES = (
@@ -171,6 +172,7 @@ SLICES = (
     check_constraint_predicates,
     check_compile_constraint_meaning,
     check_verification_finite,
+    check_verification_protocol,
 )
 
 

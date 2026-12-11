@@ -295,6 +295,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "Clafer.BendConstraintPredicates", "Clafer.BendConstraintPredicatesExamples",
             "Clafer.BendCompileConstraintMeaning", "Clafer.BendCompileConstraintMeaningExamples",
             "Clafer.BendVerificationFinite", "Clafer.BendVerificationFiniteExamples",
+            "Clafer.BendVerificationProtocol", "Clafer.BendVerificationProtocolExamples",
             "Clafer.Verification.Finite", "Clafer.Verification.Protocol",
             "Clafer.Verification.ProtocolProofs", "Clafer.Verification.Admission",
             "Clafer.Verification.Representation", "Clafer.Verification.Examples",
@@ -357,6 +358,7 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/bend_constraint_predicates_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_compile_constraint_meaning_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_verification_finite_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_verification_protocol_comparison.lean"), tests)
         self.assertIn(Path("tests/resolved_import.lean"), tests)
 
     def test_project_artifact_cache_preserves_environment_control(self):

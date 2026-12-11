@@ -89,6 +89,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Constraint invariance and predicate meanings](../Clafer/BendConstraintPredicates.lean) | [Invariance](Clafer/constraint_predicates/Invariance.bend), [renaming](Clafer/constraint_predicates/Renaming.bend), [support](Clafer/constraint_predicates/Support.bend), [predicate](Clafer/constraint_predicates/Predicate.bend), [repeated](Clafer/constraint_predicates/Repeated.bend), [laws](Clafer/constraint_predicates/LAWS.bend) | Link-equivalence reduction, coherent repeated-map invariance, observable denotation/environment/support congruence, widening-path irrelevance, lexical alpha-renaming, explicit external-domain predicate closure and interpretation, and repeated-occurrence idempotence |
 | [Compiled constraint meaning](../Clafer/BendCompileConstraintMeaning.lean) | [Admissible](Clafer/compile_constraint_meaning/Admissible.bend), [bridge](Clafer/compile_constraint_meaning/Bridge.bend), [source](Clafer/compile_constraint_meaning/Source.bend), [laws](Clafer/compile_constraint_meaning/LAWS.bend) | Actual support-binding admissibility and coherence, local-bank inclusion discharge with explicit primitive realization, formula and glued declaration-image satisfaction, compiled-bank equivalence and selected whole-model correspondence |
 | [Finite structural checker and representation](../Clafer/BendVerificationFinite.lean) | [Candidate](Clafer/verification_finite/Candidate.bend), [count](Clafer/verification_finite/Count.bend), [checker](Clafer/verification_finite/Checker.bend), [correctness](Clafer/verification_finite/Correctness.bend), [representation](Clafer/verification_finite/Representation.bend), [laws](Clafer/verification_finite/LAWS.bend) | Finite shared-object candidates, exact fiber-counting bridge to cardinal bounds, terminating structural checker soundness/completeness, malformed-input rejection, failed-predicate diagnostics, guarded inherited-realization compatibility and finite-model representability |
+| [Raw-table verification protocol and core admission](../Clafer/BendVerificationProtocol.lean) | [Protocol](Clafer/verification_protocol/Protocol.bend), [admission](Clafer/verification_protocol/Admission.bend), [laws](Clafer/verification_protocol/LAWS.bend), [proofs](Clafer/verification_protocol/PROOF.bend) | Raw finite-table protocol with deterministic error priority, lossless decoding and tuple-identity preservation, checked rank/unused core admission with certificate existence, public `verify`/`run` soundness and completeness, and overlap/malformed/core-rejection witnesses |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -534,6 +535,25 @@ representation against `Clafer.Verification.Finite`,
 correspondence nor the bounded Lean/Bend comparison and duplicate-collapse
 checker mutation claims cross-language compiler equivalence, candidate
 generation, raw-protocol JSON import or per-instance proof certificates from
+ordinary native runs.
+
+Raw-table verification protocol and checked core admission connect arbitrary
+finite object-label and declaration-ID tables with rank and unused-abstract
+core certificates to the finite structural checker and
+[structural checker contract](../docs/structural-checker.md). Deterministic error
+priority rejects duplicate objects, missing roots, duplicate memberships or
+links, unknown classes, dangling objects and ill-typed endpoints before issuing
+`satisfies` or `violates`, while lossless decoding preserves accepted object
+bijections, membership rows and tuple identities and checked certificates
+establish well-formedness, supported-fragment admission and certificate
+existence without reconstructing source syntax or issuing verdicts on
+unsupported cores. The Lean correspondence in
+[BendVerificationProtocol](../Clafer/BendVerificationProtocol.lean) matches the
+representation against `Clafer.Verification.Protocol`,
+`Clafer.Verification.ProtocolProofs` and `Clafer.Verification.Admission`;
+neither this mathematical correspondence nor the bounded Lean/Bend comparison
+and duplicate-link acceptance mutation claims cross-language compiler
+equivalence, raw JSON/compiler import or per-instance proof certificates from
 ordinary native runs.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
