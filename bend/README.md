@@ -88,6 +88,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Constraint environments and core denotation](../Clafer/BendConstraintDenotation.lean) | [Environment](Clafer/constraint_denotation/Environment.bend), [denotation](Clafer/constraint_denotation/Denotation.bend), [sugar](Clafer/constraint_denotation/Sugar.bend), [collections](Clafer/constraint_denotation/CollectionMeaning.bend), [empty](Clafer/constraint_denotation/Empty.bend), [definedness](Clafer/constraint_denotation/Defined.bend), [laws](Clafer/constraint_denotation/LAWS.bend) | Shared-object environments with lexical scope pushing, relational partial denotation over all Boolean, integer, unary-set and binary-relation constructors (with Q3 ordinary intersection, explicit span reduction and singleton extraction), derived sugar/collection/empty/definedness laws and Appendix 6 version denotation |
 | [Constraint invariance and predicate meanings](../Clafer/BendConstraintPredicates.lean) | [Invariance](Clafer/constraint_predicates/Invariance.bend), [renaming](Clafer/constraint_predicates/Renaming.bend), [support](Clafer/constraint_predicates/Support.bend), [predicate](Clafer/constraint_predicates/Predicate.bend), [repeated](Clafer/constraint_predicates/Repeated.bend), [laws](Clafer/constraint_predicates/LAWS.bend) | Link-equivalence reduction, coherent repeated-map invariance, observable denotation/environment/support congruence, widening-path irrelevance, lexical alpha-renaming, explicit external-domain predicate closure and interpretation, and repeated-occurrence idempotence |
 | [Compiled constraint meaning](../Clafer/BendCompileConstraintMeaning.lean) | [Admissible](Clafer/compile_constraint_meaning/Admissible.bend), [bridge](Clafer/compile_constraint_meaning/Bridge.bend), [source](Clafer/compile_constraint_meaning/Source.bend), [laws](Clafer/compile_constraint_meaning/LAWS.bend) | Actual support-binding admissibility and coherence, local-bank inclusion discharge with explicit primitive realization, formula and glued declaration-image satisfaction, compiled-bank equivalence and selected whole-model correspondence |
+| [Finite structural checker and representation](../Clafer/BendVerificationFinite.lean) | [Candidate](Clafer/verification_finite/Candidate.bend), [count](Clafer/verification_finite/Count.bend), [checker](Clafer/verification_finite/Checker.bend), [correctness](Clafer/verification_finite/Correctness.bend), [representation](Clafer/verification_finite/Representation.bend), [laws](Clafer/verification_finite/LAWS.bend) | Finite shared-object candidates, exact fiber-counting bridge to cardinal bounds, terminating structural checker soundness/completeness, malformed-input rejection, failed-predicate diagnostics, guarded inherited-realization compatibility and finite-model representability |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -514,6 +515,26 @@ matches the representation against `Clafer.Compile.ConstraintMeaning`; neither
 this mathematical correspondence nor the bounded Lean/Bend comparison and
 missing-item constraint mutation claims cross-language compiler equivalence or
 reflection along arbitrary DP morphisms.
+
+Finite structural verification keeps finite shared-object carriers local to the
+checker boundary while connecting them to the general structural semantics and
+[structural checker contract](../docs/structural-checker.md). Candidates retain
+`Fin size` objects with Boolean membership, containment and dereference tables
+preserving occurrence identity (never collapsing duplicate reference heads or
+targets) alongside empty classes and failing configurations. Finite fiber counts
+bridge bidirectionally to the embedding-based cardinal bounds (`InRange`),
+yielding soundness and completeness of the terminating checker, malformed-input
+rejection, exact failed-predicate diagnostics, guarded inherited-realization
+compatibility and finite-model representability up to object bijection with
+explicit affine supplies. The Lean correspondence in
+[BendVerificationFinite](../Clafer/BendVerificationFinite.lean) matches the
+representation against `Clafer.Verification.Finite`,
+`Clafer.Verification.Representation` and
+`Clafer.Semantics.RealizationCompatibility`; neither this mathematical
+correspondence nor the bounded Lean/Bend comparison and duplicate-collapse
+checker mutation claims cross-language compiler equivalence, candidate
+generation, raw-protocol JSON import or per-instance proof certificates from
+ordinary native runs.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
