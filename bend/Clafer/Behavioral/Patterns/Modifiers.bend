@@ -210,221 +210,477 @@ def stable_adjacent_sig(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
 # 4. Trace-level modifier semantics (inherited references + set-image targets)
 # ---------------------------------------------------------------------------
 
-def slot_live_at(+nc: Nat, +nu: Nat, +last: Nat,
-    +tr: Trace.LassoTrace<nc, nu, last>, +s: FinLib.At(1n+last), +x: FinLib.At(nu)) -> Bool:
-  FinLib.get(Bool, nu,
-    FinLib.get(FinLib.Vec(Bool, nu), 1n+last, Trace.trace_live(nc, nu, last, tr), s), x)
+def slot_live_at_vec(+nu: Nat, +last: Nat,
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +s: FinLib.At(1n+last), +x: FinLib.At(nu)) -> Bool:
+  FinLib.get(Bool, nu, FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s), x)
 
-def edge_both_live(+nc: Nat, +nu: Nat, +last: Nat,
-    +tr: Trace.LassoTrace<nc, nu, last>, +s: FinLib.At(1n+last), +x: FinLib.At(nu)) -> Bool:
-  Bool.and(slot_live_at(nc, nu, last, tr, s, x),
-    slot_live_at(nc, nu, last, tr, Lifetime.slot_step(last, Trace.trace_loop(nc, nu, last, tr), s), x))
+def edge_both_live_vec(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +s: FinLib.At(1n+last), +x: FinLib.At(nu)) -> Bool:
+  Bool.and(slot_live_at_vec(nu, last, live, s, x),
+    slot_live_at_vec(nu, last, live, Lifetime.slot_step(last, loop, s), x))
 
-def inh_deref_mask_from(+nc: Nat, +nu: Nat, +cfg: Refs.ObsConfig<nc, nu>,
-    +d: FinLib.At(nc), +h: FinLib.At(nu), +ow_res: Refs.OwnerResult<nc>) -> FinLib.Vec(Bool, nu):
-  match ow_res:
-    case Refs.NoOwner{}: Groups.vec_false(nu)
-    case Refs.FoundOwner{ow, _, _}:
-      Groups.select_row(nu,
-        Bool.and(FinLib.get(Bool, nu, Refs.obs_live(nc, nu, cfg), h),
-          Groups.in_head(nc, nu, Refs.obs_rel(nc, nu, cfg), d, h)),
-        Semantics.vec_and(nu,
-          Groups.deref_row(nc, nu, Refs.obs_rel(nc, nu, cfg), ow, h),
-          Refs.obs_live(nc, nu, cfg)))
+def extract_deref_decl(+nc: Nat, +nu: Nat, +m: Nat,
+    +dr_slots: FinLib.Vec(FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), nc), m),
+    +ow: FinLib.At(nc)) -> FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), m):
+  match m:
+    case 0n: FinLib.VNil{}
+    case 1n+k:
+      match dr_slots:
+        case FinLib.Cell{dr_s, tl}:
+          FinLib.Cell{FinLib.get(FinLib.Vec(FinLib.Vec(Bool, nu), nu), nc, dr_s, ow),
+            extract_deref_decl(nc, nu, k, tl, ow)}
 
-# [impl->req~behavioral-modifiers~1]
-def inh_deref_mask(+nc: Nat, +nu: Nat, +fam: MCS.Family<nc>,
-    +cfg: Refs.ObsConfig<nc, nu>, +d: FinLib.At(nc), +h: FinLib.At(nu)) -> FinLib.Vec(Bool, nu):
-  inh_deref_mask_from(nc, nu, cfg, d, h, Refs.lookup_owner(nc, fam, d))
+def slot_obs_heads_zip(+nu: Nat, +p: FinLib.At(nu), +m: Nat,
+    +hd: FinLib.Vec(Bool, m), +lv: FinLib.Vec(Bool, m),
+    +pv: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, m)) -> FinLib.Vec(Bool, m):
+  match m:
+    case 0n: FinLib.VNil{}
+    case 1n+k:
+      match hd lv pv:
+        case FinLib.Cell{bh, th} FinLib.Cell{bl, tl} FinLib.Cell{mp, tp}:
+          FinLib.Cell{
+            Bool.and(bh, Bool.and(bl, MCS.maybe_fin_eq(nu, mp, Some{p}))),
+            slot_obs_heads_zip(nu, p, k, th, tl, tp)}
 
-def inh_targets_over(+nc: Nat, +nu: Nat, +fam: MCS.Family<nc>,
-    +cfg: Refs.ObsConfig<nc, nu>, +d: FinLib.At(nc),
+def slot_obs_heads_live(+nu: Nat, +lv: FinLib.Vec(Bool, nu),
+    +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +hd_d: FinLib.Vec(Bool, nu), +p: FinLib.At(nu), +p_live: Bool) -> FinLib.Vec(Bool, nu):
+  match p_live:
+    case False{}: Groups.vec_false(nu)
+    case True{}: slot_obs_heads_zip(nu, p, nu, hd_d, lv, par_vec)
+
+def slot_inh_deref_head(+nu: Nat, +lv: FinLib.Vec(Bool, nu),
+    +dr_s: FinLib.Vec(FinLib.Vec(Bool, nu), nu), +h: FinLib.At(nu),
+    +ok: Bool) -> FinLib.Vec(Bool, nu):
+  match ok:
+    case False{}: Groups.vec_false(nu)
+    case True{}:
+      Semantics.vec_and(nu, FinLib.get(FinLib.Vec(Bool, nu), nu, dr_s, h), lv)
+
+def slot_inh_deref(+nu: Nat, +hd_d: FinLib.Vec(Bool, nu),
+    +lv: FinLib.Vec(Bool, nu), +dr_s: FinLib.Vec(FinLib.Vec(Bool, nu), nu),
+    +h: FinLib.At(nu)) -> FinLib.Vec(Bool, nu):
+  slot_inh_deref_head(nu, lv, dr_s, h,
+    Bool.and(FinLib.get(Bool, nu, lv, h), FinLib.get(Bool, nu, hd_d, h)))
+
+def slot_inh_targets_step(+nu: Nat, +hd_d: FinLib.Vec(Bool, nu),
+    +lv: FinLib.Vec(Bool, nu), +dr_s: FinLib.Vec(FinLib.Vec(Bool, nu), nu),
+    +h: FinLib.At(nu), +flag: Bool, +rest: FinLib.Vec(Bool, nu)) -> FinLib.Vec(Bool, nu):
+  match flag:
+    case False{}: rest
+    case True{}:
+      Groups.vec_or(nu, slot_inh_deref(nu, hd_d, lv, dr_s, h), rest)
+
+def slot_inh_targets_over(+nu: Nat, +hd_d: FinLib.Vec(Bool, nu),
+    +lv: FinLib.Vec(Bool, nu), +dr_s: FinLib.Vec(FinLib.Vec(Bool, nu), nu),
     +hmask: FinLib.Vec(Bool, nu), +m: Nat, +hs: FinLib.Vec(FinLib.At(nu), m)) -> FinLib.Vec(Bool, nu):
   match m:
     case 0n: Groups.vec_false(nu)
     case 1n+k:
       match hs:
         case FinLib.Cell{h, tl}:
-          Groups.vec_or(nu,
-            Groups.select_row(nu, FinLib.get(Bool, nu, hmask, h),
-              inh_deref_mask(nc, nu, fam, cfg, d, h)),
-            inh_targets_over(nc, nu, fam, cfg, d, hmask, k, tl))
+          slot_inh_targets_step(nu, hd_d, lv, dr_s, h, FinLib.get(Bool, nu, hmask, h),
+            slot_inh_targets_over(nu, hd_d, lv, dr_s, hmask, k, tl))
+
+def slot_inh_targets_nonempty(+nu: Nat, +last: Nat,
+    +hd_d: FinLib.Vec(Bool, nu), +lv: FinLib.Vec(Bool, nu),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +s: FinLib.At(1n+last), +hm: FinLib.Vec(Bool, nu), +any_hd: Bool) -> FinLib.Vec(Bool, nu):
+  match any_hd:
+    case False{}: Groups.vec_false(nu)
+    case True{}:
+      slot_inh_targets_over(nu, hd_d, lv,
+        FinLib.get(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last, dr_ow, s),
+        hm, nu, FinLib.indices(nu))
+
+def slot_inh_targets(+nu: Nat, +last: Nat,
+    +hd_d: FinLib.Vec(Bool, nu), +lv: FinLib.Vec(Bool, nu),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +s: FinLib.At(1n+last), +hm: FinLib.Vec(Bool, nu)) -> FinLib.Vec(Bool, nu):
+  slot_inh_targets_nonempty(nu, last, hd_d, lv, dr_ow, s, hm, FinLib.vec_any_true(nu, hm))
+
+def inh_deref_mask_head(+nc: Nat, +nu: Nat, +cfg: Refs.ObsConfig<nc, nu>,
+    +ow: FinLib.At(nc), +h: FinLib.At(nu), +in_hd: Bool) -> FinLib.Vec(Bool, nu):
+  match in_hd:
+    case False{}: Groups.vec_false(nu)
+    case True{}:
+      Semantics.vec_and(nu,
+        Groups.deref_row(nc, nu, Refs.obs_rel(nc, nu, cfg), ow, h),
+        Refs.obs_live(nc, nu, cfg))
+
+def inh_deref_mask_live(+nc: Nat, +nu: Nat, +cfg: Refs.ObsConfig<nc, nu>,
+    +d: FinLib.At(nc), +ow: FinLib.At(nc), +h: FinLib.At(nu), +is_live: Bool) -> FinLib.Vec(Bool, nu):
+  match is_live:
+    case False{}: Groups.vec_false(nu)
+    case True{}:
+      inh_deref_mask_head(nc, nu, cfg, ow, h,
+        Groups.in_head(nc, nu, Refs.obs_rel(nc, nu, cfg), d, h))
+
+def inh_deref_mask_from(+nc: Nat, +nu: Nat, +cfg: Refs.ObsConfig<nc, nu>,
+    +d: FinLib.At(nc), +h: FinLib.At(nu), +ow_res: Refs.OwnerResult<nc>) -> FinLib.Vec(Bool, nu):
+  match ow_res:
+    case Refs.NoOwner{}: Groups.vec_false(nu)
+    case Refs.FoundOwner{ow, _, _}:
+      inh_deref_mask_live(nc, nu, cfg, d, ow, h,
+        FinLib.get(Bool, nu, Refs.obs_live(nc, nu, cfg), h))
+
+# [impl->req~behavioral-modifiers~1]
+def inh_deref_mask(+nc: Nat, +nu: Nat, +fam: MCS.Family<nc>,
+    +cfg: Refs.ObsConfig<nc, nu>, +d: FinLib.At(nc), +h: FinLib.At(nu)) -> FinLib.Vec(Bool, nu):
+  inh_deref_mask_from(nc, nu, cfg, d, h, Refs.lookup_owner(nc, fam, d))
+
+def inh_targets_step(+nc: Nat, +nu: Nat, +cfg: Refs.ObsConfig<nc, nu>,
+    +d: FinLib.At(nc), +ow_res: Refs.OwnerResult<nc>,
+    +h: FinLib.At(nu), +flag: Bool, +rest: FinLib.Vec(Bool, nu)) -> FinLib.Vec(Bool, nu):
+  match flag:
+    case False{}: rest
+    case True{}:
+      Groups.vec_or(nu, inh_deref_mask_from(nc, nu, cfg, d, h, ow_res), rest)
+
+def inh_targets_over(+nc: Nat, +nu: Nat, +cfg: Refs.ObsConfig<nc, nu>,
+    +d: FinLib.At(nc), +ow_res: Refs.OwnerResult<nc>,
+    +hmask: FinLib.Vec(Bool, nu), +m: Nat, +hs: FinLib.Vec(FinLib.At(nu), m)) -> FinLib.Vec(Bool, nu):
+  match m:
+    case 0n: Groups.vec_false(nu)
+    case 1n+k:
+      match hs:
+        case FinLib.Cell{h, tl}:
+          inh_targets_step(nc, nu, cfg, d, ow_res, h, FinLib.get(Bool, nu, hmask, h),
+            inh_targets_over(nc, nu, cfg, d, ow_res, hmask, k, tl))
+
+def inh_targets_mask_from(+nc: Nat, +nu: Nat, +cfg: Refs.ObsConfig<nc, nu>,
+    +d: FinLib.At(nc), +ow_res: Refs.OwnerResult<nc>, +p: FinLib.At(nu)) -> FinLib.Vec(Bool, nu):
+  match ow_res:
+    case Refs.NoOwner{}: Groups.vec_false(nu)
+    case Refs.FoundOwner{_, _, _}:
+      inh_targets_over(nc, nu, cfg, d, ow_res, Refs.obs_heads(nc, nu, cfg, d, p), nu, FinLib.indices(nu))
 
 # [impl->req~behavioral-modifiers~1]
 def inh_targets_mask(+nc: Nat, +nu: Nat, +fam: MCS.Family<nc>,
     +cfg: Refs.ObsConfig<nc, nu>, +d: FinLib.At(nc), +p: FinLib.At(nu)) -> FinLib.Vec(Bool, nu):
-  inh_targets_over(nc, nu, fam, cfg, d, Refs.obs_heads(nc, nu, cfg, d, p), nu, FinLib.indices(nu))
+  inh_targets_mask_from(nc, nu, cfg, d, Refs.lookup_owner(nc, fam, d), p)
 
-def is_parent_decl_head_opt(+nc: Nat, +nu: Nat, +last: Nat,
-    +tr: Trace.LassoTrace<nc, nu, last>,
-    +mp: Maybe<&2, FinLib.At(nc)>, +p: FinLib.At(nu)) -> Bool:
-  match mp:
-    case None{}: False{}
-    case Some{c}:
-      FinLib.get(Bool, nu,
-        FinLib.get(FinLib.Vec(Bool, nu), nc,
-          Trace.ids_head(nc, nu, Trace.trace_ids(nc, nu, last, tr)), c), p)
+def holds_initial_started(+nc: Nat, +nu: Nat, +last: Nat,
+    +tr: Trace.LassoTrace<nc, nu, last>, +hd_d: FinLib.Vec(Bool, nu),
+    +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +s: FinLib.At(1n+last), +p: FinLib.At(nu), +started: Bool) -> Bool:
+  match started:
+    case False{}: True{}
+    case True{}:
+      +lv: FinLib.Vec(Bool, nu) =
+        FinLib.get(FinLib.Vec(Bool, nu), 1n+last, Trace.trace_live(nc, nu, last, tr), s)
+      FinLib.vec_any_true(nu,
+        slot_obs_heads_live(nu, lv, par_vec, hd_d, p, FinLib.get(Bool, nu, lv, p)))
+
+def holds_initial_parent(+nc: Nat, +nu: Nat, +last: Nat,
+    +tr: Trace.LassoTrace<nc, nu, last>, +hd_d: FinLib.Vec(Bool, nu),
+    +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +t: Nat, +s: FinLib.At(1n+last), +p: FinLib.At(nu), +is_par: Bool) -> Bool:
+  match is_par:
+    case False{}: True{}
+    case True{}:
+      holds_initial_started(nc, nu, last, tr, hd_d, par_vec, s, p,
+        Trace.starts_at(nc, nu, last, tr, t, p))
 
 def holds_initial_at_time(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
-    +d: FinLib.At(nc), +t: Nat, +m: Nat, +ps: FinLib.Vec(FinLib.At(nu), m)) -> Bool:
+    +tr: Trace.LassoTrace<nc, nu, last>, +hd_d: FinLib.Vec(Bool, nu),
+    +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +par_hd: FinLib.Vec(Bool, nu),
+    +t: Nat, +s: FinLib.At(1n+last), +m: Nat, +ps: FinLib.Vec(FinLib.At(nu), m)) -> Bool:
   match m:
     case 0n: True{}
     case 1n+k:
       match ps:
         case FinLib.Cell{p, tl}:
-          +s: FinLib.At(1n+last) = Trace.slot_at(last, Trace.trace_loop(nc, nu, last, tr), t)
           Bool.and(
-            Logic.imp_bool(
-              Bool.and(
-                is_parent_decl_head_opt(nc, nu, last, tr, MCS.parent_of(nc, MCS.core_family(nc, core), d), p),
-                Trace.starts_at(nc, nu, last, tr, t, p)),
-              FinLib.vec_any_true(nu, Refs.obs_heads(nc, nu, Refs.obs_of_slot(nc, nu, last, core, tr, s), d, p))),
-            holds_initial_at_time(nc, nu, last, core, tr, d, t, k, tl))
+            holds_initial_parent(nc, nu, last, tr, hd_d, par_vec, t, s, p,
+              FinLib.get(Bool, nu, par_hd, p)),
+            holds_initial_at_time(nc, nu, last, tr, hd_d, par_vec, par_hd, t, s, k, tl))
 
 def holds_initial_from(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
-    +d: FinLib.At(nc), +steps: Nat, +t: Nat) -> Bool:
+    +tr: Trace.LassoTrace<nc, nu, last>, +hd_d: FinLib.Vec(Bool, nu),
+    +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +par_hd: FinLib.Vec(Bool, nu),
+    +steps: Nat, +t: Nat) -> Bool:
   match steps:
     case 0n: True{}
     case 1n+k:
+      +s: FinLib.At(1n+last) = Trace.slot_at(last, Trace.trace_loop(nc, nu, last, tr), t)
       Bool.and(
-        holds_initial_at_time(nc, nu, last, core, tr, d, t, nu, FinLib.indices(nu)),
-        holds_initial_from(nc, nu, last, core, tr, d, k, 1n+t))
+        holds_initial_at_time(nc, nu, last, tr, hd_d, par_vec, par_hd, t, s, nu, FinLib.indices(nu)),
+        holds_initial_from(nc, nu, last, tr, hd_d, par_vec, par_hd, k, 1n+t))
+
+def holds_initial_opt(+nc: Nat, +nu: Nat, +last: Nat,
+    +tr: Trace.LassoTrace<nc, nu, last>,
+    +d: FinLib.At(nc), +mp: Maybe<&2, FinLib.At(nc)>) -> Bool:
+  match mp:
+    case None{}: True{}
+    case Some{c}:
+      +ids: Trace.Identities<nc, nu> = Trace.trace_ids(nc, nu, last, tr)
+      +hd_d: FinLib.Vec(Bool, nu) = FinLib.get(FinLib.Vec(Bool, nu), nc, Trace.ids_head(nc, nu, ids), d)
+      +par_hd: FinLib.Vec(Bool, nu) = FinLib.get(FinLib.Vec(Bool, nu), nc, Trace.ids_head(nc, nu, ids), c)
+      holds_initial_from(nc, nu, last, tr, hd_d, Trace.ids_parent(nc, nu, ids), par_hd, 2n+last, 0n)
 
 # [impl->req~behavioral-modifiers~1]
 def holds_initial(+nc: Nat, +nu: Nat, +last: Nat,
     +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>, +d: FinLib.At(nc)) -> Bool:
-  holds_initial_from(nc, nu, last, core, tr, d, 2n+last, 0n)
+  holds_initial_opt(nc, nu, last, tr, d, MCS.parent_of(nc, MCS.core_family(nc, core), d))
 
-def heads_edge_ok(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
-    +d: FinLib.At(nc), +p: FinLib.At(nu), +s: FinLib.At(1n+last)) -> Bool:
-  +s2: FinLib.At(1n+last) = Lifetime.slot_step(last, Trace.trace_loop(nc, nu, last, tr), s)
-  Logic.imp_bool(edge_both_live(nc, nu, last, tr, s, p),
-    Formula.vec_bool_eq(nu,
-      Refs.obs_heads(nc, nu, Refs.obs_of_slot(nc, nu, last, core, tr, s), d, p),
-      Refs.obs_heads(nc, nu, Refs.obs_of_slot(nc, nu, last, core, tr, s2), d, p)))
+def heads_edge_ok_branch(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last), +hd_d: FinLib.Vec(Bool, nu),
+    +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +p: FinLib.At(nu), +s: FinLib.At(1n+last), +both_live: Bool) -> Bool:
+  match both_live:
+    case False{}: True{}
+    case True{}:
+      +s2: FinLib.At(1n+last) = Lifetime.slot_step(last, loop, s)
+      +lv1: FinLib.Vec(Bool, nu) = FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s)
+      +lv2: FinLib.Vec(Bool, nu) = FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s2)
+      Formula.vec_bool_eq(nu,
+        slot_obs_heads_zip(nu, p, nu, hd_d, lv1, par_vec),
+        slot_obs_heads_zip(nu, p, nu, hd_d, lv2, par_vec))
 
-def heads_edges_ok(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
-    +d: FinLib.At(nc), +p: FinLib.At(nu), +m: Nat, +ss: FinLib.Vec(FinLib.At(1n+last), m)) -> Bool:
+def heads_edge_ok(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last), +hd_d: FinLib.Vec(Bool, nu),
+    +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +p: FinLib.At(nu), +s: FinLib.At(1n+last)) -> Bool:
+  heads_edge_ok_branch(nu, last, loop, live, hd_d, par_vec, p, s,
+    edge_both_live_vec(nu, last, loop, live, s, p))
+
+def heads_edges_ok(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last), +hd_d: FinLib.Vec(Bool, nu),
+    +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +p: FinLib.At(nu), +m: Nat, +ss: FinLib.Vec(FinLib.At(1n+last), m)) -> Bool:
   match m:
     case 0n: True{}
     case 1n+k:
       match ss:
         case FinLib.Cell{s, tl}:
-          Bool.and(heads_edge_ok(nc, nu, last, core, tr, d, p, s),
-            heads_edges_ok(nc, nu, last, core, tr, d, p, k, tl))
+          Bool.and(heads_edge_ok(nu, last, loop, live, hd_d, par_vec, p, s),
+            heads_edges_ok(nu, last, loop, live, hd_d, par_vec, p, k, tl))
 
-def holds_final_heads_over(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
-    +d: FinLib.At(nc), +m: Nat, +ps: FinLib.Vec(FinLib.At(nu), m)) -> Bool:
+def holds_final_heads_over(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last), +hd_d: FinLib.Vec(Bool, nu),
+    +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +m: Nat, +ps: FinLib.Vec(FinLib.At(nu), m)) -> Bool:
   match m:
     case 0n: True{}
     case 1n+k:
       match ps:
         case FinLib.Cell{p, tl}:
-          Bool.and(heads_edges_ok(nc, nu, last, core, tr, d, p, 1n+last, FinLib.indices(1n+last)),
-            holds_final_heads_over(nc, nu, last, core, tr, d, k, tl))
+          Bool.and(heads_edges_ok(nu, last, loop, live, hd_d, par_vec, p, 1n+last, FinLib.indices(1n+last)),
+            holds_final_heads_over(nu, last, loop, live, hd_d, par_vec, k, tl))
+
+def holds_final_heads_par(+nc: Nat, +nu: Nat, +last: Nat,
+    +tr: Trace.LassoTrace<nc, nu, last>, +d: FinLib.At(nc),
+    +mp: Maybe<&2, FinLib.At(nc)>) -> Bool:
+  match mp:
+    case None{}: True{}
+    case Some{_}:
+      +ids: Trace.Identities<nc, nu> = Trace.trace_ids(nc, nu, last, tr)
+      +hd_d: FinLib.Vec(Bool, nu) = FinLib.get(FinLib.Vec(Bool, nu), nc, Trace.ids_head(nc, nu, ids), d)
+      holds_final_heads_over(nu, last, Trace.trace_loop(nc, nu, last, tr),
+        Trace.trace_live(nc, nu, last, tr), hd_d, Trace.ids_parent(nc, nu, ids),
+        nu, FinLib.indices(nu))
 
 # [impl->req~behavioral-modifiers~1]
 def holds_final_heads(+nc: Nat, +nu: Nat, +last: Nat,
     +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>, +d: FinLib.At(nc)) -> Bool:
-  holds_final_heads_over(nc, nu, last, core, tr, d, nu, FinLib.indices(nu))
+  holds_final_heads_par(nc, nu, last, tr, d, MCS.parent_of(nc, MCS.core_family(nc, core), d))
 
-def ref_edge_ok(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
-    +d: FinLib.At(nc), +h: FinLib.At(nu), +s: FinLib.At(1n+last)) -> Bool:
-  +s2: FinLib.At(1n+last) = Lifetime.slot_step(last, Trace.trace_loop(nc, nu, last, tr), s)
-  +fam: MCS.Family<nc> = MCS.core_family(nc, core)
-  Logic.imp_bool(edge_both_live(nc, nu, last, tr, s, h),
-    Formula.vec_bool_eq(nu,
-      inh_deref_mask(nc, nu, fam, Refs.obs_of_slot(nc, nu, last, core, tr, s), d, h),
-      inh_deref_mask(nc, nu, fam, Refs.obs_of_slot(nc, nu, last, core, tr, s2), d, h)))
+def ref_edge_ok_branch(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +hd_d: FinLib.Vec(Bool, nu), +h: FinLib.At(nu), +s: FinLib.At(1n+last), +both_live: Bool) -> Bool:
+  match both_live:
+    case False{}: True{}
+    case True{}:
+      +s2: FinLib.At(1n+last) = Lifetime.slot_step(last, loop, s)
+      Formula.vec_bool_eq(nu,
+        slot_inh_deref(nu, hd_d,
+          FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s),
+          FinLib.get(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last, dr_ow, s), h),
+        slot_inh_deref(nu, hd_d,
+          FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s2),
+          FinLib.get(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last, dr_ow, s2), h))
 
-def ref_edges_ok(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
-    +d: FinLib.At(nc), +h: FinLib.At(nu), +m: Nat, +ss: FinLib.Vec(FinLib.At(1n+last), m)) -> Bool:
+def ref_edge_ok(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +hd_d: FinLib.Vec(Bool, nu), +h: FinLib.At(nu), +s: FinLib.At(1n+last)) -> Bool:
+  ref_edge_ok_branch(nu, last, loop, live, dr_ow, hd_d, h, s,
+    edge_both_live_vec(nu, last, loop, live, s, h))
+
+def ref_edges_ok(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +hd_d: FinLib.Vec(Bool, nu), +h: FinLib.At(nu),
+    +m: Nat, +ss: FinLib.Vec(FinLib.At(1n+last), m)) -> Bool:
   match m:
     case 0n: True{}
     case 1n+k:
       match ss:
         case FinLib.Cell{s, tl}:
-          Bool.and(ref_edge_ok(nc, nu, last, core, tr, d, h, s),
-            ref_edges_ok(nc, nu, last, core, tr, d, h, k, tl))
+          Bool.and(ref_edge_ok(nu, last, loop, live, dr_ow, hd_d, h, s),
+            ref_edges_ok(nu, last, loop, live, dr_ow, hd_d, h, k, tl))
 
-def holds_final_ref_over(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
-    +d: FinLib.At(nc), +m: Nat, +hs: FinLib.Vec(FinLib.At(nu), m)) -> Bool:
+def ref_head_ok_branch(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +hd_d: FinLib.Vec(Bool, nu), +h: FinLib.At(nu), +is_hd: Bool) -> Bool:
+  match is_hd:
+    case False{}: True{}
+    case True{}:
+      ref_edges_ok(nu, last, loop, live, dr_ow, hd_d, h, 1n+last, FinLib.indices(1n+last))
+
+def holds_final_ref_over(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +hd_d: FinLib.Vec(Bool, nu), +m: Nat, +hs: FinLib.Vec(FinLib.At(nu), m)) -> Bool:
   match m:
     case 0n: True{}
     case 1n+k:
       match hs:
         case FinLib.Cell{h, tl}:
-          +is_hd: Bool = FinLib.get(Bool, nu,
-            FinLib.get(FinLib.Vec(Bool, nu), nc,
-              Trace.ids_head(nc, nu, Trace.trace_ids(nc, nu, last, tr)), d), h)
           Bool.and(
-            Logic.imp_bool(is_hd,
-              ref_edges_ok(nc, nu, last, core, tr, d, h, 1n+last, FinLib.indices(1n+last))),
-            holds_final_ref_over(nc, nu, last, core, tr, d, k, tl))
+            ref_head_ok_branch(nu, last, loop, live, dr_ow, hd_d, h, FinLib.get(Bool, nu, hd_d, h)),
+            holds_final_ref_over(nu, last, loop, live, dr_ow, hd_d, k, tl))
+
+def holds_final_ref_ow(+nc: Nat, +nu: Nat, +last: Nat,
+    +tr: Trace.LassoTrace<nc, nu, last>, +d: FinLib.At(nc),
+    +ow_res: Refs.OwnerResult<nc>) -> Bool:
+  match ow_res:
+    case Refs.NoOwner{}: True{}
+    case Refs.FoundOwner{ow, _, _}:
+      +hd_d: FinLib.Vec(Bool, nu) =
+        FinLib.get(FinLib.Vec(Bool, nu), nc,
+          Trace.ids_head(nc, nu, Trace.trace_ids(nc, nu, last, tr)), d)
+      +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last) =
+        extract_deref_decl(nc, nu, 1n+last, Trace.trace_deref(nc, nu, last, tr), ow)
+      holds_final_ref_over(nu, last, Trace.trace_loop(nc, nu, last, tr),
+        Trace.trace_live(nc, nu, last, tr), dr_ow, hd_d, nu, FinLib.indices(nu))
 
 # [impl->req~behavioral-modifiers~1]
 def holds_final_ref(+nc: Nat, +nu: Nat, +last: Nat,
     +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>, +d: FinLib.At(nc)) -> Bool:
-  holds_final_ref_over(nc, nu, last, core, tr, d, nu, FinLib.indices(nu))
+  holds_final_ref_ow(nc, nu, last, tr, d, Refs.lookup_owner(nc, MCS.core_family(nc, core), d))
 
-def target_edge_ok(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
-    +d: FinLib.At(nc), +p: FinLib.At(nu), +s: FinLib.At(1n+last)) -> Bool:
-  +s2: FinLib.At(1n+last) = Lifetime.slot_step(last, Trace.trace_loop(nc, nu, last, tr), s)
-  +fam: MCS.Family<nc> = MCS.core_family(nc, core)
-  Logic.imp_bool(edge_both_live(nc, nu, last, tr, s, p),
-    Formula.vec_bool_eq(nu,
-      inh_targets_mask(nc, nu, fam, Refs.obs_of_slot(nc, nu, last, core, tr, s), d, p),
-      inh_targets_mask(nc, nu, fam, Refs.obs_of_slot(nc, nu, last, core, tr, s2), d, p)))
+def target_edge_ok_branch(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +hd_d: FinLib.Vec(Bool, nu), +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +p: FinLib.At(nu), +s: FinLib.At(1n+last), +both_live: Bool) -> Bool:
+  match both_live:
+    case False{}: True{}
+    case True{}:
+      +s2: FinLib.At(1n+last) = Lifetime.slot_step(last, loop, s)
+      +lv1: FinLib.Vec(Bool, nu) = FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s)
+      +lv2: FinLib.Vec(Bool, nu) = FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s2)
+      Formula.vec_bool_eq(nu,
+        slot_inh_targets(nu, last, hd_d, lv1, dr_ow, s,
+          slot_obs_heads_zip(nu, p, nu, hd_d, lv1, par_vec)),
+        slot_inh_targets(nu, last, hd_d, lv2, dr_ow, s2,
+          slot_obs_heads_zip(nu, p, nu, hd_d, lv2, par_vec)))
 
-def target_edges_ok(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
-    +d: FinLib.At(nc), +p: FinLib.At(nu), +m: Nat, +ss: FinLib.Vec(FinLib.At(1n+last), m)) -> Bool:
+def target_edge_ok(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +hd_d: FinLib.Vec(Bool, nu), +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +p: FinLib.At(nu), +s: FinLib.At(1n+last)) -> Bool:
+  target_edge_ok_branch(nu, last, loop, live, dr_ow, hd_d, par_vec, p, s,
+    edge_both_live_vec(nu, last, loop, live, s, p))
+
+def target_edges_ok(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +hd_d: FinLib.Vec(Bool, nu), +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +p: FinLib.At(nu), +m: Nat, +ss: FinLib.Vec(FinLib.At(1n+last), m)) -> Bool:
   match m:
     case 0n: True{}
     case 1n+k:
       match ss:
         case FinLib.Cell{s, tl}:
-          Bool.and(target_edge_ok(nc, nu, last, core, tr, d, p, s),
-            target_edges_ok(nc, nu, last, core, tr, d, p, k, tl))
+          Bool.and(target_edge_ok(nu, last, loop, live, dr_ow, hd_d, par_vec, p, s),
+            target_edges_ok(nu, last, loop, live, dr_ow, hd_d, par_vec, p, k, tl))
 
-def holds_final_target_over(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
-    +d: FinLib.At(nc), +m: Nat, +ps: FinLib.Vec(FinLib.At(nu), m)) -> Bool:
+def holds_final_target_over(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +hd_d: FinLib.Vec(Bool, nu), +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +m: Nat, +ps: FinLib.Vec(FinLib.At(nu), m)) -> Bool:
   match m:
     case 0n: True{}
     case 1n+k:
       match ps:
         case FinLib.Cell{p, tl}:
-          Bool.and(target_edges_ok(nc, nu, last, core, tr, d, p, 1n+last, FinLib.indices(1n+last)),
-            holds_final_target_over(nc, nu, last, core, tr, d, k, tl))
+          Bool.and(target_edges_ok(nu, last, loop, live, dr_ow, hd_d, par_vec, p, 1n+last, FinLib.indices(1n+last)),
+            holds_final_target_over(nu, last, loop, live, dr_ow, hd_d, par_vec, k, tl))
+
+def holds_final_target_par_ow(+nc: Nat, +nu: Nat, +last: Nat,
+    +tr: Trace.LassoTrace<nc, nu, last>, +d: FinLib.At(nc),
+    +mp: Maybe<&2, FinLib.At(nc)>, +ow_res: Refs.OwnerResult<nc>) -> Bool:
+  match mp ow_res:
+    case None{} _: True{}
+    case Some{_} Refs.NoOwner{}: True{}
+    case Some{_} Refs.FoundOwner{ow, _, _}:
+      +ids: Trace.Identities<nc, nu> = Trace.trace_ids(nc, nu, last, tr)
+      +hd_d: FinLib.Vec(Bool, nu) = FinLib.get(FinLib.Vec(Bool, nu), nc, Trace.ids_head(nc, nu, ids), d)
+      +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last) =
+        extract_deref_decl(nc, nu, 1n+last, Trace.trace_deref(nc, nu, last, tr), ow)
+      holds_final_target_over(nu, last, Trace.trace_loop(nc, nu, last, tr),
+        Trace.trace_live(nc, nu, last, tr), dr_ow, hd_d, Trace.ids_parent(nc, nu, ids),
+        nu, FinLib.indices(nu))
 
 # [impl->req~behavioral-modifiers~1]
 def holds_final_target(+nc: Nat, +nu: Nat, +last: Nat,
     +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>, +d: FinLib.At(nc)) -> Bool:
-  holds_final_target_over(nc, nu, last, core, tr, d, nu, FinLib.indices(nu))
+  +fam: MCS.Family<nc> = MCS.core_family(nc, core)
+  holds_final_target_par_ow(nc, nu, last, tr, d,
+    MCS.parent_of(nc, fam, d), Refs.lookup_owner(nc, fam, d))
 
 # [impl->req~behavioral-modifiers~1]
 def holds_final(+nc: Nat, +nu: Nat, +last: Nat,
     +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>, +d: FinLib.At(nc)) -> Bool:
   Bool.and(holds_final_heads(nc, nu, last, core, tr, d), holds_final_ref(nc, nu, last, core, tr, d))
 
+def mod_holds_if_initial(+nc: Nat, +nu: Nat, +last: Nat,
+    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
+    +d: FinLib.At(nc), +flag: Bool) -> Bool:
+  match flag:
+    case False{}: True{}
+    case True{}: holds_initial(nc, nu, last, core, tr, d)
+
+def mod_holds_if_final(+nc: Nat, +nu: Nat, +last: Nat,
+    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
+    +d: FinLib.At(nc), +flag: Bool) -> Bool:
+  match flag:
+    case False{}: True{}
+    case True{}: holds_final(nc, nu, last, core, tr, d)
+
+def mod_holds_if_final_ref(+nc: Nat, +nu: Nat, +last: Nat,
+    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
+    +d: FinLib.At(nc), +flag: Bool) -> Bool:
+  match flag:
+    case False{}: True{}
+    case True{}: holds_final_ref(nc, nu, last, core, tr, d)
+
+def mod_holds_if_final_target(+nc: Nat, +nu: Nat, +last: Nat,
+    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
+    +d: FinLib.At(nc), +flag: Bool) -> Bool:
+  match flag:
+    case False{}: True{}
+    case True{}: holds_final_target(nc, nu, last, core, tr, d)
+
 # [impl->req~behavioral-modifiers~1]
 def modifiers_hold_set(+nc: Nat, +nu: Nat, +last: Nat,
     +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
     +d: FinLib.At(nc), +ms: ModSet) -> Bool:
-  Bool.and(Logic.imp_bool(mod_initial(ms), holds_initial(nc, nu, last, core, tr, d)),
-    Bool.and(Logic.imp_bool(mod_final(ms), holds_final(nc, nu, last, core, tr, d)),
-      Bool.and(Logic.imp_bool(mod_final_ref(ms), holds_final_ref(nc, nu, last, core, tr, d)),
-        Logic.imp_bool(mod_final_target(ms), holds_final_target(nc, nu, last, core, tr, d)))))
+  Bool.and(mod_holds_if_initial(nc, nu, last, core, tr, d, mod_initial(ms)),
+    Bool.and(mod_holds_if_final(nc, nu, last, core, tr, d, mod_final(ms)),
+      Bool.and(mod_holds_if_final_ref(nc, nu, last, core, tr, d, mod_final_ref(ms)),
+        mod_holds_if_final_target(nc, nu, last, core, tr, d, mod_final_target(ms)))))
 
 def modifiers_hold_over(+nc: Nat, +nu: Nat, +last: Nat,
     +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
@@ -543,40 +799,6 @@ def vec_bool_eq_complete(+m: Nat, +a: FinLib.Vec(Bool, m), +b: FinLib.Vec(Bool, 
     h: {a == b : FinLib.Vec(Bool, m)}) -> {Formula.vec_bool_eq(m, a, b) == True{} : Bool}:
   %h : {Formula.vec_bool_eq(m, a, _) == True{} : Bool}
   vec_bool_eq_refl(m, a)
-
-def get_vec_false(+n: Nat, +i: FinLib.At(n)) ->
-    {FinLib.get(Bool, n, Groups.vec_false(n), i) == False{} : Bool}:
-  match n:
-    case 0n: Empty.absurd({FinLib.get(Bool, 0n, Groups.vec_false(0n), i) == False{} : Bool}, i)
-    case 1n+p:
-      match i:
-        case FinLib.ZeroIndex{}: {==}
-        case FinLib.NextIndex{j}: get_vec_false(p, j)
-
-def get_sem_vec_and(+n: Nat, +a: FinLib.Vec(Bool, n), +b: FinLib.Vec(Bool, n), +i: FinLib.At(n)) ->
-    {FinLib.get(Bool, n, Semantics.vec_and(n, a, b), i) ==
-     Bool.and(FinLib.get(Bool, n, a, i), FinLib.get(Bool, n, b, i)) : Bool}:
-  match n:
-    case 0n:
-      Empty.absurd({FinLib.get(Bool, 0n, Semantics.vec_and(0n, a, b), i) ==
-        Bool.and(FinLib.get(Bool, 0n, a, i), FinLib.get(Bool, 0n, b, i)) : Bool}, i)
-    case 1n+p:
-      match a b:
-        case FinLib.Cell{_, ta} FinLib.Cell{_, tb}:
-          match i:
-            case FinLib.ZeroIndex{}: {==}
-            case FinLib.NextIndex{j}: get_sem_vec_and(p, ta, tb, j)
-
-def get_select_row_true(+n: Nat, +c: Bool, +row: FinLib.Vec(Bool, n), +i: FinLib.At(n),
-    +h: {FinLib.get(Bool, n, Groups.select_row(n, c, row), i) == True{} : Bool}) ->
-    {FinLib.get(Bool, n, row, i) == True{} : Bool}:
-  match c:
-    case True{}: h
-    case False{}:
-      Logic.false_eq_true_absurd(
-        Equal.trans(Bool, False{}, FinLib.get(Bool, n, Groups.vec_false(n), i), True{},
-          Equal.sym(Bool, FinLib.get(Bool, n, Groups.vec_false(n), i), False{}, get_vec_false(n, i)), h),
-        {FinLib.get(Bool, n, row, i) == True{} : Bool})
 
 # ---------------------------------------------------------------------------
 # 7. Law 1: stable_iff_adjacent
@@ -793,317 +1015,433 @@ def effective_modifier_monotone(+nc: Nat, +fam: MCS.Family<nc>,
 # 9. Law 3: final_implies_final_target
 # ---------------------------------------------------------------------------
 
-def heads_edges_at(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
-    +d: FinLib.At(nc), +p: FinLib.At(nu), +m: Nat, +ss: FinLib.Vec(FinLib.At(1n+last), m),
-    +h: {heads_edges_ok(nc, nu, last, core, tr, d, p, m, ss) == True{} : Bool},
-    +s: FinLib.At(1n+last), +hm: {Span.vec_mem_fin(1n+last, m, s, ss) == True{} : Bool}) ->
-    {heads_edge_ok(nc, nu, last, core, tr, d, p, s) == True{} : Bool}:
+def get_slot_obs_heads_zip(+nu: Nat, +p: FinLib.At(nu), +m: Nat,
+    +hd: FinLib.Vec(Bool, m), +lv: FinLib.Vec(Bool, m),
+    +pv: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, m), +x: FinLib.At(m)) ->
+    {FinLib.get(Bool, m, slot_obs_heads_zip(nu, p, m, hd, lv, pv), x) ==
+     Bool.and(FinLib.get(Bool, m, hd, x),
+       Bool.and(FinLib.get(Bool, m, lv, x),
+         MCS.maybe_fin_eq(nu, FinLib.get(Maybe<&2, FinLib.At(nu)>, m, pv, x), Some{p}))) : Bool}:
   match m:
-    case 0n: Logic.false_eq_true_absurd(hm, {heads_edge_ok(nc, nu, last, core, tr, d, p, s) == True{} : Bool})
+    case 0n:
+      Empty.absurd({FinLib.get(Bool, 0n, slot_obs_heads_zip(nu, p, 0n, hd, lv, pv), x) ==
+                    Bool.and(FinLib.get(Bool, 0n, hd, x),
+                      Bool.and(FinLib.get(Bool, 0n, lv, x),
+                        MCS.maybe_fin_eq(nu, FinLib.get(Maybe<&2, FinLib.At(nu)>, 0n, pv, x), Some{p}))) :
+                    Bool}, x)
+    case 1n+k:
+      match hd lv pv:
+        case FinLib.Cell{_, th} FinLib.Cell{_, tl} FinLib.Cell{_, tp}:
+          match x:
+            case FinLib.ZeroIndex{}: {==}
+            case FinLib.NextIndex{j}: get_slot_obs_heads_zip(nu, p, k, th, tl, tp, j)
+
+def slot_obs_heads_zip_props(+nu: Nat, +p: FinLib.At(nu),
+    +hd_d: FinLib.Vec(Bool, nu), +lv: FinLib.Vec(Bool, nu),
+    +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu), +x: FinLib.At(nu),
+    +hmem: {FinLib.get(Bool, nu, slot_obs_heads_zip(nu, p, nu, hd_d, lv, par_vec), x) == True{} : Bool}) ->
+    Logic.And(
+      {FinLib.get(Bool, nu, hd_d, x) == True{} : Bool},
+      {FinLib.get(Bool, nu, lv, x) == True{} : Bool}):
+  +h1: {Bool.and(FinLib.get(Bool, nu, hd_d, x),
+          Bool.and(FinLib.get(Bool, nu, lv, x),
+            MCS.maybe_fin_eq(nu, FinLib.get(Maybe<&2, FinLib.At(nu)>, nu, par_vec, x), Some{p}))) ==
+        True{} : Bool} =
+    %get_slot_obs_heads_zip(nu, p, nu, hd_d, lv, par_vec, x) : {_ == True{} : Bool}
+    hmem
+  +hr: {Bool.and(FinLib.get(Bool, nu, lv, x),
+          MCS.maybe_fin_eq(nu, FinLib.get(Maybe<&2, FinLib.At(nu)>, nu, par_vec, x), Some{p})) ==
+        True{} : Bool} =
+    Logic.and_right(FinLib.get(Bool, nu, hd_d, x),
+      Bool.and(FinLib.get(Bool, nu, lv, x),
+        MCS.maybe_fin_eq(nu, FinLib.get(Maybe<&2, FinLib.At(nu)>, nu, par_vec, x), Some{p})), h1)
+  (Logic.and_left(FinLib.get(Bool, nu, hd_d, x),
+     Bool.and(FinLib.get(Bool, nu, lv, x),
+       MCS.maybe_fin_eq(nu, FinLib.get(Maybe<&2, FinLib.At(nu)>, nu, par_vec, x), Some{p})), h1),
+   Logic.and_left(FinLib.get(Bool, nu, lv, x),
+     MCS.maybe_fin_eq(nu, FinLib.get(Maybe<&2, FinLib.At(nu)>, nu, par_vec, x), Some{p}), hr))
+
+def heads_edge_ok_sound(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last), +hd_d: FinLib.Vec(Bool, nu),
+    +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +p: FinLib.At(nu), +s: FinLib.At(1n+last),
+    +h: {heads_edge_ok(nu, last, loop, live, hd_d, par_vec, p, s) == True{} : Bool},
+    +hlv: {edge_both_live_vec(nu, last, loop, live, s, p) == True{} : Bool}) ->
+    {Formula.vec_bool_eq(nu,
+       slot_obs_heads_zip(nu, p, nu, hd_d, FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s), par_vec),
+       slot_obs_heads_zip(nu, p, nu, hd_d,
+         FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, Lifetime.slot_step(last, loop, s)), par_vec)) ==
+     True{} : Bool}:
+  %hlv : {heads_edge_ok_branch(nu, last, loop, live, hd_d, par_vec, p, s, _) == True{} : Bool}
+  h
+
+def ref_edge_ok_sound(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +hd_d: FinLib.Vec(Bool, nu), +x: FinLib.At(nu), +s: FinLib.At(1n+last),
+    +h: {ref_edge_ok(nu, last, loop, live, dr_ow, hd_d, x, s) == True{} : Bool},
+    +hlv: {edge_both_live_vec(nu, last, loop, live, s, x) == True{} : Bool}) ->
+    {Formula.vec_bool_eq(nu,
+       slot_inh_deref(nu, hd_d,
+         FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s),
+         FinLib.get(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last, dr_ow, s), x),
+       slot_inh_deref(nu, hd_d,
+         FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, Lifetime.slot_step(last, loop, s)),
+         FinLib.get(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last, dr_ow, Lifetime.slot_step(last, loop, s)), x)) ==
+     True{} : Bool}:
+  %hlv : {ref_edge_ok_branch(nu, last, loop, live, dr_ow, hd_d, x, s, _) == True{} : Bool}
+  h
+
+def ref_head_ok_sound(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +hd_d: FinLib.Vec(Bool, nu), +x: FinLib.At(nu),
+    +h: {ref_head_ok_branch(nu, last, loop, live, dr_ow, hd_d, x, FinLib.get(Bool, nu, hd_d, x)) == True{} : Bool},
+    +hids: {FinLib.get(Bool, nu, hd_d, x) == True{} : Bool}) ->
+    {ref_edges_ok(nu, last, loop, live, dr_ow, hd_d, x, 1n+last, FinLib.indices(1n+last)) == True{} : Bool}:
+  %hids : {ref_head_ok_branch(nu, last, loop, live, dr_ow, hd_d, x, _) == True{} : Bool}
+  h
+
+def target_edge_ok_branch_intro(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +hd_d: FinLib.Vec(Bool, nu), +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +p: FinLib.At(nu), +s: FinLib.At(1n+last), +b: Bool,
+    f: {b == True{} : Bool} ->
+       {Formula.vec_bool_eq(nu,
+          slot_inh_targets(nu, last, hd_d,
+            FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s), dr_ow, s,
+            slot_obs_heads_zip(nu, p, nu, hd_d,
+              FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s), par_vec)),
+          slot_inh_targets(nu, last, hd_d,
+            FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, Lifetime.slot_step(last, loop, s)),
+            dr_ow, Lifetime.slot_step(last, loop, s),
+            slot_obs_heads_zip(nu, p, nu, hd_d,
+              FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, Lifetime.slot_step(last, loop, s)),
+              par_vec))) == True{} : Bool}) ->
+    {target_edge_ok_branch(nu, last, loop, live, dr_ow, hd_d, par_vec, p, s, b) == True{} : Bool}:
+  match b:
+    case False{}: {==}
+    case True{}: f({==})
+
+def heads_edges_at(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last), +hd_d: FinLib.Vec(Bool, nu),
+    +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +p: FinLib.At(nu), +m: Nat, +ss: FinLib.Vec(FinLib.At(1n+last), m),
+    +h: {heads_edges_ok(nu, last, loop, live, hd_d, par_vec, p, m, ss) == True{} : Bool},
+    +s: FinLib.At(1n+last), +hm: {Span.vec_mem_fin(1n+last, m, s, ss) == True{} : Bool}) ->
+    {heads_edge_ok(nu, last, loop, live, hd_d, par_vec, p, s) == True{} : Bool}:
+  match m:
+    case 0n: Logic.false_eq_true_absurd(hm, {heads_edge_ok(nu, last, loop, live, hd_d, par_vec, p, s) == True{} : Bool})
     case 1n+k:
       match ss:
         case FinLib.Cell{hd, tl}:
           Span.or_split_use(FinLib.fin_eq(1n+last, s, hd), Span.vec_mem_fin(1n+last, k, s, tl),
-            {heads_edge_ok(nc, nu, last, core, tr, d, p, s) == True{} : Bool}, hm,
+            {heads_edge_ok(nu, last, loop, live, hd_d, par_vec, p, s) == True{} : Bool}, hm,
             heq =>
               %Equal.sym(FinLib.At(1n+last), s, hd, FinLib.fin_eq_sound(1n+last, s, hd, heq)) :
-                {heads_edge_ok(nc, nu, last, core, tr, d, p, _) == True{} : Bool}
-              Logic.and_left(heads_edge_ok(nc, nu, last, core, tr, d, p, hd),
-                heads_edges_ok(nc, nu, last, core, tr, d, p, k, tl), h),
+                {heads_edge_ok(nu, last, loop, live, hd_d, par_vec, p, _) == True{} : Bool}
+              Logic.and_left(heads_edge_ok(nu, last, loop, live, hd_d, par_vec, p, hd),
+                heads_edges_ok(nu, last, loop, live, hd_d, par_vec, p, k, tl), h),
             hr =>
-              heads_edges_at(nc, nu, last, core, tr, d, p, k, tl,
-                Logic.and_right(heads_edge_ok(nc, nu, last, core, tr, d, p, hd),
-                  heads_edges_ok(nc, nu, last, core, tr, d, p, k, tl), h), s, hr))
+              heads_edges_at(nu, last, loop, live, hd_d, par_vec, p, k, tl,
+                Logic.and_right(heads_edge_ok(nu, last, loop, live, hd_d, par_vec, p, hd),
+                  heads_edges_ok(nu, last, loop, live, hd_d, par_vec, p, k, tl), h), s, hr))
 
-def holds_final_heads_at(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
-    +d: FinLib.At(nc), +m: Nat, +ps: FinLib.Vec(FinLib.At(nu), m),
-    +h: {holds_final_heads_over(nc, nu, last, core, tr, d, m, ps) == True{} : Bool},
+def holds_final_heads_at(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last), +hd_d: FinLib.Vec(Bool, nu),
+    +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +m: Nat, +ps: FinLib.Vec(FinLib.At(nu), m),
+    +h: {holds_final_heads_over(nu, last, loop, live, hd_d, par_vec, m, ps) == True{} : Bool},
     +p: FinLib.At(nu), +hm: {Span.vec_mem_fin(nu, m, p, ps) == True{} : Bool}) ->
-    {heads_edges_ok(nc, nu, last, core, tr, d, p, 1n+last, FinLib.indices(1n+last)) == True{} : Bool}:
+    {heads_edges_ok(nu, last, loop, live, hd_d, par_vec, p, 1n+last, FinLib.indices(1n+last)) == True{} : Bool}:
   match m:
     case 0n:
       Logic.false_eq_true_absurd(hm,
-        {heads_edges_ok(nc, nu, last, core, tr, d, p, 1n+last, FinLib.indices(1n+last)) == True{} : Bool})
+        {heads_edges_ok(nu, last, loop, live, hd_d, par_vec, p, 1n+last, FinLib.indices(1n+last)) == True{} : Bool})
     case 1n+k:
       match ps:
         case FinLib.Cell{hd, tl}:
           Span.or_split_use(FinLib.fin_eq(nu, p, hd), Span.vec_mem_fin(nu, k, p, tl),
-            {heads_edges_ok(nc, nu, last, core, tr, d, p, 1n+last, FinLib.indices(1n+last)) == True{} : Bool}, hm,
+            {heads_edges_ok(nu, last, loop, live, hd_d, par_vec, p, 1n+last, FinLib.indices(1n+last)) == True{} : Bool}, hm,
             heq =>
               %Equal.sym(FinLib.At(nu), p, hd, FinLib.fin_eq_sound(nu, p, hd, heq)) :
-                {heads_edges_ok(nc, nu, last, core, tr, d, _, 1n+last, FinLib.indices(1n+last)) == True{} : Bool}
-              Logic.and_left(heads_edges_ok(nc, nu, last, core, tr, d, hd, 1n+last, FinLib.indices(1n+last)),
-                holds_final_heads_over(nc, nu, last, core, tr, d, k, tl), h),
+                {heads_edges_ok(nu, last, loop, live, hd_d, par_vec, _, 1n+last, FinLib.indices(1n+last)) == True{} : Bool}
+              Logic.and_left(heads_edges_ok(nu, last, loop, live, hd_d, par_vec, hd, 1n+last, FinLib.indices(1n+last)),
+                holds_final_heads_over(nu, last, loop, live, hd_d, par_vec, k, tl), h),
             hr =>
-              holds_final_heads_at(nc, nu, last, core, tr, d, k, tl,
-                Logic.and_right(heads_edges_ok(nc, nu, last, core, tr, d, hd, 1n+last, FinLib.indices(1n+last)),
-                  holds_final_heads_over(nc, nu, last, core, tr, d, k, tl), h), p, hr))
+              holds_final_heads_at(nu, last, loop, live, hd_d, par_vec, k, tl,
+                Logic.and_right(heads_edges_ok(nu, last, loop, live, hd_d, par_vec, hd, 1n+last, FinLib.indices(1n+last)),
+                  holds_final_heads_over(nu, last, loop, live, hd_d, par_vec, k, tl), h), p, hr))
 
-def ref_edges_at(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
-    +d: FinLib.At(nc), +x: FinLib.At(nu), +m: Nat, +ss: FinLib.Vec(FinLib.At(1n+last), m),
-    +h: {ref_edges_ok(nc, nu, last, core, tr, d, x, m, ss) == True{} : Bool},
+def ref_edges_at(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +hd_d: FinLib.Vec(Bool, nu), +x: FinLib.At(nu), +m: Nat, +ss: FinLib.Vec(FinLib.At(1n+last), m),
+    +h: {ref_edges_ok(nu, last, loop, live, dr_ow, hd_d, x, m, ss) == True{} : Bool},
     +s: FinLib.At(1n+last), +hm: {Span.vec_mem_fin(1n+last, m, s, ss) == True{} : Bool}) ->
-    {ref_edge_ok(nc, nu, last, core, tr, d, x, s) == True{} : Bool}:
+    {ref_edge_ok(nu, last, loop, live, dr_ow, hd_d, x, s) == True{} : Bool}:
   match m:
-    case 0n: Logic.false_eq_true_absurd(hm, {ref_edge_ok(nc, nu, last, core, tr, d, x, s) == True{} : Bool})
+    case 0n: Logic.false_eq_true_absurd(hm, {ref_edge_ok(nu, last, loop, live, dr_ow, hd_d, x, s) == True{} : Bool})
     case 1n+k:
       match ss:
         case FinLib.Cell{hd, tl}:
           Span.or_split_use(FinLib.fin_eq(1n+last, s, hd), Span.vec_mem_fin(1n+last, k, s, tl),
-            {ref_edge_ok(nc, nu, last, core, tr, d, x, s) == True{} : Bool}, hm,
+            {ref_edge_ok(nu, last, loop, live, dr_ow, hd_d, x, s) == True{} : Bool}, hm,
             heq =>
               %Equal.sym(FinLib.At(1n+last), s, hd, FinLib.fin_eq_sound(1n+last, s, hd, heq)) :
-                {ref_edge_ok(nc, nu, last, core, tr, d, x, _) == True{} : Bool}
-              Logic.and_left(ref_edge_ok(nc, nu, last, core, tr, d, x, hd),
-                ref_edges_ok(nc, nu, last, core, tr, d, x, k, tl), h),
+                {ref_edge_ok(nu, last, loop, live, dr_ow, hd_d, x, _) == True{} : Bool}
+              Logic.and_left(ref_edge_ok(nu, last, loop, live, dr_ow, hd_d, x, hd),
+                ref_edges_ok(nu, last, loop, live, dr_ow, hd_d, x, k, tl), h),
             hr =>
-              ref_edges_at(nc, nu, last, core, tr, d, x, k, tl,
-                Logic.and_right(ref_edge_ok(nc, nu, last, core, tr, d, x, hd),
-                  ref_edges_ok(nc, nu, last, core, tr, d, x, k, tl), h), s, hr))
+              ref_edges_at(nu, last, loop, live, dr_ow, hd_d, x, k, tl,
+                Logic.and_right(ref_edge_ok(nu, last, loop, live, dr_ow, hd_d, x, hd),
+                  ref_edges_ok(nu, last, loop, live, dr_ow, hd_d, x, k, tl), h), s, hr))
 
-def holds_final_ref_at(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
-    +d: FinLib.At(nc), +m: Nat, +hs: FinLib.Vec(FinLib.At(nu), m),
-    +h: {holds_final_ref_over(nc, nu, last, core, tr, d, m, hs) == True{} : Bool},
+def holds_final_ref_at(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +hd_d: FinLib.Vec(Bool, nu), +m: Nat, +hs: FinLib.Vec(FinLib.At(nu), m),
+    +h: {holds_final_ref_over(nu, last, loop, live, dr_ow, hd_d, m, hs) == True{} : Bool},
     +x: FinLib.At(nu), +hm: {Span.vec_mem_fin(nu, m, x, hs) == True{} : Bool}) ->
-    {Logic.imp_bool(
-       FinLib.get(Bool, nu, FinLib.get(FinLib.Vec(Bool, nu), nc,
-         Trace.ids_head(nc, nu, Trace.trace_ids(nc, nu, last, tr)), d), x),
-       ref_edges_ok(nc, nu, last, core, tr, d, x, 1n+last, FinLib.indices(1n+last))) == True{} : Bool}:
+    {ref_head_ok_branch(nu, last, loop, live, dr_ow, hd_d, x, FinLib.get(Bool, nu, hd_d, x)) == True{} : Bool}:
   match m:
     case 0n:
       Logic.false_eq_true_absurd(hm,
-        {Logic.imp_bool(
-           FinLib.get(Bool, nu, FinLib.get(FinLib.Vec(Bool, nu), nc,
-             Trace.ids_head(nc, nu, Trace.trace_ids(nc, nu, last, tr)), d), x),
-           ref_edges_ok(nc, nu, last, core, tr, d, x, 1n+last, FinLib.indices(1n+last))) == True{} : Bool})
+        {ref_head_ok_branch(nu, last, loop, live, dr_ow, hd_d, x, FinLib.get(Bool, nu, hd_d, x)) == True{} : Bool})
     case 1n+k:
       match hs:
         case FinLib.Cell{hd, tl}:
-          +ids: Trace.Identities<nc, nu> = Trace.trace_ids(nc, nu, last, tr)
-          +b_hd: Bool = Logic.imp_bool(
-            FinLib.get(Bool, nu, FinLib.get(FinLib.Vec(Bool, nu), nc, Trace.ids_head(nc, nu, ids), d), hd),
-            ref_edges_ok(nc, nu, last, core, tr, d, hd, 1n+last, FinLib.indices(1n+last)))
+          +b_hd: Bool = ref_head_ok_branch(nu, last, loop, live, dr_ow, hd_d, hd, FinLib.get(Bool, nu, hd_d, hd))
           Span.or_split_use(FinLib.fin_eq(nu, x, hd), Span.vec_mem_fin(nu, k, x, tl),
-            {Logic.imp_bool(
-               FinLib.get(Bool, nu, FinLib.get(FinLib.Vec(Bool, nu), nc, Trace.ids_head(nc, nu, ids), d), x),
-               ref_edges_ok(nc, nu, last, core, tr, d, x, 1n+last, FinLib.indices(1n+last))) == True{} : Bool}, hm,
+            {ref_head_ok_branch(nu, last, loop, live, dr_ow, hd_d, x, FinLib.get(Bool, nu, hd_d, x)) == True{} : Bool}, hm,
             heq =>
               %Equal.sym(FinLib.At(nu), x, hd, FinLib.fin_eq_sound(nu, x, hd, heq)) :
-                {Logic.imp_bool(
-                   FinLib.get(Bool, nu, FinLib.get(FinLib.Vec(Bool, nu), nc, Trace.ids_head(nc, nu, ids), d), _),
-                   ref_edges_ok(nc, nu, last, core, tr, d, _, 1n+last, FinLib.indices(1n+last))) == True{} : Bool}
-              Logic.and_left(b_hd, holds_final_ref_over(nc, nu, last, core, tr, d, k, tl), h),
+                {ref_head_ok_branch(nu, last, loop, live, dr_ow, hd_d, _, FinLib.get(Bool, nu, hd_d, _)) == True{} : Bool}
+              Logic.and_left(b_hd, holds_final_ref_over(nu, last, loop, live, dr_ow, hd_d, k, tl), h),
             hr =>
-              holds_final_ref_at(nc, nu, last, core, tr, d, k, tl,
-                Logic.and_right(b_hd, holds_final_ref_over(nc, nu, last, core, tr, d, k, tl), h), x, hr))
-
-def obs_head_props(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
-    +s: FinLib.At(1n+last), +d: FinLib.At(nc), +p: FinLib.At(nu), +x: FinLib.At(nu),
-    +hmem: {FinLib.get(Bool, nu, Refs.obs_heads(nc, nu, Refs.obs_of_slot(nc, nu, last, core, tr, s), d, p), x) ==
-            True{} : Bool}) ->
-    Logic.And(
-      {FinLib.get(Bool, nu, FinLib.get(FinLib.Vec(Bool, nu), nc,
-         Trace.ids_head(nc, nu, Trace.trace_ids(nc, nu, last, tr)), d), x) == True{} : Bool},
-      {slot_live_at(nc, nu, last, tr, s, x) == True{} : Bool}):
-  +cfg: Refs.ObsConfig<nc, nu> = Refs.obs_of_slot(nc, nu, last, core, tr, s)
-  +rel: Groups.RelConfig<nc, nu> = Refs.obs_rel(nc, nu, cfg)
-  +lv: FinLib.Vec(Bool, nu) = Refs.obs_live(nc, nu, cfg)
-  +ids: Trace.Identities<nc, nu> = Trace.trace_ids(nc, nu, last, tr)
-  +h1: {FinLib.get(Bool, nu, Semantics.vec_and(nu, Groups.contains_row(nc, nu, rel, d, p),
-          Semantics.vec_and(nu, Groups.head_mask(nc, nu, rel, d), lv)), x) == True{} : Bool} =
-    get_select_row_true(nu, FinLib.get(Bool, nu, lv, p),
-      Semantics.vec_and(nu, Groups.contains_row(nc, nu, rel, d, p),
-        Semantics.vec_and(nu, Groups.head_mask(nc, nu, rel, d), lv)), x, hmem)
-  +h2: {Bool.and(FinLib.get(Bool, nu, Groups.contains_row(nc, nu, rel, d, p), x),
-          FinLib.get(Bool, nu, Semantics.vec_and(nu, Groups.head_mask(nc, nu, rel, d), lv), x)) == True{} : Bool} =
-    %get_sem_vec_and(nu, Groups.contains_row(nc, nu, rel, d, p),
-       Semantics.vec_and(nu, Groups.head_mask(nc, nu, rel, d), lv), x) : {_ == True{} : Bool}
-    h1
-  +h3: {Bool.and(FinLib.get(Bool, nu, Groups.head_mask(nc, nu, rel, d), x), FinLib.get(Bool, nu, lv, x)) == True{} : Bool} =
-    %get_sem_vec_and(nu, Groups.head_mask(nc, nu, rel, d), lv, x) : {_ == True{} : Bool}
-    Logic.and_right(FinLib.get(Bool, nu, Groups.contains_row(nc, nu, rel, d, p), x),
-      FinLib.get(Bool, nu, Semantics.vec_and(nu, Groups.head_mask(nc, nu, rel, d), lv), x), h2)
-  +hhd: {FinLib.get(Bool, nu, Groups.head_mask(nc, nu, rel, d), x) == True{} : Bool} =
-    Logic.and_left(FinLib.get(Bool, nu, Groups.head_mask(nc, nu, rel, d), x), FinLib.get(Bool, nu, lv, x), h3)
-  +hlv: {FinLib.get(Bool, nu, lv, x) == True{} : Bool} =
-    Logic.and_right(FinLib.get(Bool, nu, Groups.head_mask(nc, nu, rel, d), x), FinLib.get(Bool, nu, lv, x), h3)
-  +hih: {Bool.and(FinLib.get(Bool, nu, FinLib.get(FinLib.Vec(Bool, nu), nc, Trace.ids_head(nc, nu, ids), d), x),
-           FinLib.get(Bool, nu, lv, x)) == True{} : Bool} =
-    %get_sem_vec_and(nu, FinLib.get(FinLib.Vec(Bool, nu), nc, Trace.ids_head(nc, nu, ids), d), lv, x) : {_ == True{} : Bool}
-    %Trace.get_intersect_heads(nc, nu, Trace.ids_head(nc, nu, ids), lv, d) : {FinLib.get(Bool, nu, _, x) == True{} : Bool}
-    hhd
-  (Logic.and_left(FinLib.get(Bool, nu, FinLib.get(FinLib.Vec(Bool, nu), nc, Trace.ids_head(nc, nu, ids), d), x),
-     FinLib.get(Bool, nu, lv, x), hih), hlv)
+              holds_final_ref_at(nu, last, loop, live, dr_ow, hd_d, k, tl,
+                Logic.and_right(b_hd, holds_final_ref_over(nu, last, loop, live, dr_ow, hd_d, k, tl), h), x, hr))
 
 def and_fst(-A: Data, -B: Data, p: Logic.And(A, B)) -> A:
   match p:
     case (a, _): a
 
-def select_deref_eq_step(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
-    +d: FinLib.At(nc), +p: FinLib.At(nu), +s: FinLib.At(1n+last), +x: FinLib.At(nu),
-    +href: {holds_final_ref(nc, nu, last, core, tr, d) == True{} : Bool},
-    +eh: {Refs.obs_heads(nc, nu, Refs.obs_of_slot(nc, nu, last, core, tr, s), d, p) ==
-          Refs.obs_heads(nc, nu, Refs.obs_of_slot(nc, nu, last, core, tr,
-            Lifetime.slot_step(last, Trace.trace_loop(nc, nu, last, tr), s)), d, p) : FinLib.Vec(Bool, nu)},
+def targets_step_eq(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +hd_d: FinLib.Vec(Bool, nu), +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +p: FinLib.At(nu), +s: FinLib.At(1n+last), +x: FinLib.At(nu),
+    +href: {holds_final_ref_over(nu, last, loop, live, dr_ow, hd_d, nu, FinLib.indices(nu)) == True{} : Bool},
+    +eh: {slot_obs_heads_zip(nu, p, nu, hd_d, FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s), par_vec) ==
+          slot_obs_heads_zip(nu, p, nu, hd_d,
+            FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, Lifetime.slot_step(last, loop, s)), par_vec) :
+          FinLib.Vec(Bool, nu)},
     +b: Bool,
-    +hb: {FinLib.get(Bool, nu, Refs.obs_heads(nc, nu, Refs.obs_of_slot(nc, nu, last, core, tr, s), d, p), x) == b : Bool}) ->
-    {Groups.select_row(nu, b,
-       inh_deref_mask(nc, nu, MCS.core_family(nc, core), Refs.obs_of_slot(nc, nu, last, core, tr, s), d, x)) ==
-     Groups.select_row(nu, b,
-       inh_deref_mask(nc, nu, MCS.core_family(nc, core), Refs.obs_of_slot(nc, nu, last, core, tr,
-         Lifetime.slot_step(last, Trace.trace_loop(nc, nu, last, tr), s)), d, x)) : FinLib.Vec(Bool, nu)}:
+    +hb: {FinLib.get(Bool, nu, slot_obs_heads_zip(nu, p, nu, hd_d,
+            FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s), par_vec), x) == b : Bool},
+    +r1: FinLib.Vec(Bool, nu), +r2: FinLib.Vec(Bool, nu),
+    +er: {r1 == r2 : FinLib.Vec(Bool, nu)}) ->
+    {slot_inh_targets_step(nu, hd_d,
+       FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s),
+       FinLib.get(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last, dr_ow, s), x, b, r1) ==
+     slot_inh_targets_step(nu, hd_d,
+       FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, Lifetime.slot_step(last, loop, s)),
+       FinLib.get(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last, dr_ow, Lifetime.slot_step(last, loop, s)),
+       x, b, r2) : FinLib.Vec(Bool, nu)}:
   match b:
-    case False{}: {==}
+    case False{}: er
     case True{}:
-      +s2: FinLib.At(1n+last) = Lifetime.slot_step(last, Trace.trace_loop(nc, nu, last, tr), s)
+      +s2: FinLib.At(1n+last) = Lifetime.slot_step(last, loop, s)
+      +lv1: FinLib.Vec(Bool, nu) = FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s)
+      +lv2: FinLib.Vec(Bool, nu) = FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s2)
+      +dr1: FinLib.Vec(FinLib.Vec(Bool, nu), nu) = FinLib.get(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last, dr_ow, s)
+      +dr2: FinLib.Vec(FinLib.Vec(Bool, nu), nu) = FinLib.get(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last, dr_ow, s2)
       +pr1: Logic.And(
-              {FinLib.get(Bool, nu, FinLib.get(FinLib.Vec(Bool, nu), nc,
-                 Trace.ids_head(nc, nu, Trace.trace_ids(nc, nu, last, tr)), d), x) == True{} : Bool},
-              {slot_live_at(nc, nu, last, tr, s, x) == True{} : Bool}) =
-        obs_head_props(nc, nu, last, core, tr, s, d, p, x, hb)
-      +hb2: {FinLib.get(Bool, nu, Refs.obs_heads(nc, nu, Refs.obs_of_slot(nc, nu, last, core, tr, s2), d, p), x) == True{} : Bool} =
+              {FinLib.get(Bool, nu, hd_d, x) == True{} : Bool},
+              {FinLib.get(Bool, nu, lv1, x) == True{} : Bool}) =
+        slot_obs_heads_zip_props(nu, p, hd_d, lv1, par_vec, x, hb)
+      +hb2: {FinLib.get(Bool, nu, slot_obs_heads_zip(nu, p, nu, hd_d, lv2, par_vec), x) == True{} : Bool} =
         %eh : {FinLib.get(Bool, nu, _, x) == True{} : Bool}
         hb
       +pr2: Logic.And(
-              {FinLib.get(Bool, nu, FinLib.get(FinLib.Vec(Bool, nu), nc,
-                 Trace.ids_head(nc, nu, Trace.trace_ids(nc, nu, last, tr)), d), x) == True{} : Bool},
-              {slot_live_at(nc, nu, last, tr, s2, x) == True{} : Bool}) =
-        obs_head_props(nc, nu, last, core, tr, s2, d, p, x, hb2)
-      +hids: {FinLib.get(Bool, nu, FinLib.get(FinLib.Vec(Bool, nu), nc,
-                Trace.ids_head(nc, nu, Trace.trace_ids(nc, nu, last, tr)), d), x) == True{} : Bool} =
-        and_fst({FinLib.get(Bool, nu, FinLib.get(FinLib.Vec(Bool, nu), nc,
-                   Trace.ids_head(nc, nu, Trace.trace_ids(nc, nu, last, tr)), d), x) == True{} : Bool},
-          {slot_live_at(nc, nu, last, tr, s, x) == True{} : Bool}, pr1)
-      +hlv1: {slot_live_at(nc, nu, last, tr, s, x) == True{} : Bool} =
-        Partial.and_snd({FinLib.get(Bool, nu, FinLib.get(FinLib.Vec(Bool, nu), nc,
-                   Trace.ids_head(nc, nu, Trace.trace_ids(nc, nu, last, tr)), d), x) == True{} : Bool},
-          {slot_live_at(nc, nu, last, tr, s, x) == True{} : Bool}, pr1)
-      +hlv2: {slot_live_at(nc, nu, last, tr, s2, x) == True{} : Bool} =
-        Partial.and_snd({FinLib.get(Bool, nu, FinLib.get(FinLib.Vec(Bool, nu), nc,
-                   Trace.ids_head(nc, nu, Trace.trace_ids(nc, nu, last, tr)), d), x) == True{} : Bool},
-          {slot_live_at(nc, nu, last, tr, s2, x) == True{} : Bool}, pr2)
-      +href_x: {ref_edges_ok(nc, nu, last, core, tr, d, x, 1n+last, FinLib.indices(1n+last)) == True{} : Bool} =
-        Logic.imp_sound(
-          FinLib.get(Bool, nu, FinLib.get(FinLib.Vec(Bool, nu), nc,
-            Trace.ids_head(nc, nu, Trace.trace_ids(nc, nu, last, tr)), d), x),
-          ref_edges_ok(nc, nu, last, core, tr, d, x, 1n+last, FinLib.indices(1n+last)),
-          holds_final_ref_at(nc, nu, last, core, tr, d, nu, FinLib.indices(nu), href, x, Span.vec_mem_indices(nu, x)),
+              {FinLib.get(Bool, nu, hd_d, x) == True{} : Bool},
+              {FinLib.get(Bool, nu, lv2, x) == True{} : Bool}) =
+        slot_obs_heads_zip_props(nu, p, hd_d, lv2, par_vec, x, hb2)
+      +hids: {FinLib.get(Bool, nu, hd_d, x) == True{} : Bool} =
+        and_fst({FinLib.get(Bool, nu, hd_d, x) == True{} : Bool},
+          {FinLib.get(Bool, nu, lv1, x) == True{} : Bool}, pr1)
+      +hlv1: {slot_live_at_vec(nu, last, live, s, x) == True{} : Bool} =
+        Partial.and_snd({FinLib.get(Bool, nu, hd_d, x) == True{} : Bool},
+          {FinLib.get(Bool, nu, lv1, x) == True{} : Bool}, pr1)
+      +hlv2: {slot_live_at_vec(nu, last, live, s2, x) == True{} : Bool} =
+        Partial.and_snd({FinLib.get(Bool, nu, hd_d, x) == True{} : Bool},
+          {FinLib.get(Bool, nu, lv2, x) == True{} : Bool}, pr2)
+      +href_x: {ref_edges_ok(nu, last, loop, live, dr_ow, hd_d, x, 1n+last, FinLib.indices(1n+last)) == True{} : Bool} =
+        ref_head_ok_sound(nu, last, loop, live, dr_ow, hd_d, x,
+          holds_final_ref_at(nu, last, loop, live, dr_ow, hd_d, nu, FinLib.indices(nu),
+            href, x, Span.vec_mem_indices(nu, x)),
           hids)
-      vec_bool_eq_sound(nu,
-        inh_deref_mask(nc, nu, MCS.core_family(nc, core), Refs.obs_of_slot(nc, nu, last, core, tr, s), d, x),
-        inh_deref_mask(nc, nu, MCS.core_family(nc, core), Refs.obs_of_slot(nc, nu, last, core, tr, s2), d, x),
-        Logic.imp_sound(edge_both_live(nc, nu, last, tr, s, x),
-          Formula.vec_bool_eq(nu,
-            inh_deref_mask(nc, nu, MCS.core_family(nc, core), Refs.obs_of_slot(nc, nu, last, core, tr, s), d, x),
-            inh_deref_mask(nc, nu, MCS.core_family(nc, core), Refs.obs_of_slot(nc, nu, last, core, tr, s2), d, x)),
-          ref_edges_at(nc, nu, last, core, tr, d, x, 1n+last, FinLib.indices(1n+last),
-            href_x, s, Span.vec_mem_indices(1n+last, s)),
-          Logic.and_join(slot_live_at(nc, nu, last, tr, s, x), slot_live_at(nc, nu, last, tr, s2, x), hlv1, hlv2)))
+      +ed: {slot_inh_deref(nu, hd_d, lv1, dr1, x) ==
+            slot_inh_deref(nu, hd_d, lv2, dr2, x) : FinLib.Vec(Bool, nu)} =
+        vec_bool_eq_sound(nu,
+          slot_inh_deref(nu, hd_d, lv1, dr1, x),
+          slot_inh_deref(nu, hd_d, lv2, dr2, x),
+          ref_edge_ok_sound(nu, last, loop, live, dr_ow, hd_d, x, s,
+            ref_edges_at(nu, last, loop, live, dr_ow, hd_d, x, 1n+last, FinLib.indices(1n+last),
+              href_x, s, Span.vec_mem_indices(1n+last, s)),
+            Logic.and_join(slot_live_at_vec(nu, last, live, s, x), slot_live_at_vec(nu, last, live, s2, x), hlv1, hlv2)))
+      Groups.vec_or_congr(nu,
+        slot_inh_deref(nu, hd_d, lv1, dr1, x),
+        slot_inh_deref(nu, hd_d, lv2, dr2, x),
+        r1, r2, ed, er)
 
-def targets_over_eq(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
-    +d: FinLib.At(nc), +p: FinLib.At(nu), +s: FinLib.At(1n+last),
-    +href: {holds_final_ref(nc, nu, last, core, tr, d) == True{} : Bool},
-    +eh: {Refs.obs_heads(nc, nu, Refs.obs_of_slot(nc, nu, last, core, tr, s), d, p) ==
-          Refs.obs_heads(nc, nu, Refs.obs_of_slot(nc, nu, last, core, tr,
-            Lifetime.slot_step(last, Trace.trace_loop(nc, nu, last, tr), s)), d, p) : FinLib.Vec(Bool, nu)},
+def targets_over_eq(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +hd_d: FinLib.Vec(Bool, nu), +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +p: FinLib.At(nu), +s: FinLib.At(1n+last),
+    +href: {holds_final_ref_over(nu, last, loop, live, dr_ow, hd_d, nu, FinLib.indices(nu)) == True{} : Bool},
+    +eh: {slot_obs_heads_zip(nu, p, nu, hd_d, FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s), par_vec) ==
+          slot_obs_heads_zip(nu, p, nu, hd_d,
+            FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, Lifetime.slot_step(last, loop, s)), par_vec) :
+          FinLib.Vec(Bool, nu)},
     +m: Nat, +hs: FinLib.Vec(FinLib.At(nu), m)) ->
-    {inh_targets_over(nc, nu, MCS.core_family(nc, core), Refs.obs_of_slot(nc, nu, last, core, tr, s), d,
-       Refs.obs_heads(nc, nu, Refs.obs_of_slot(nc, nu, last, core, tr, s), d, p), m, hs) ==
-     inh_targets_over(nc, nu, MCS.core_family(nc, core),
-       Refs.obs_of_slot(nc, nu, last, core, tr, Lifetime.slot_step(last, Trace.trace_loop(nc, nu, last, tr), s)), d,
-       Refs.obs_heads(nc, nu, Refs.obs_of_slot(nc, nu, last, core, tr, s), d, p), m, hs) : FinLib.Vec(Bool, nu)}:
+    {slot_inh_targets_over(nu, hd_d,
+       FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s),
+       FinLib.get(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last, dr_ow, s),
+       slot_obs_heads_zip(nu, p, nu, hd_d, FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s), par_vec), m, hs) ==
+     slot_inh_targets_over(nu, hd_d,
+       FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, Lifetime.slot_step(last, loop, s)),
+       FinLib.get(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last, dr_ow, Lifetime.slot_step(last, loop, s)),
+       slot_obs_heads_zip(nu, p, nu, hd_d, FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s), par_vec), m, hs) :
+     FinLib.Vec(Bool, nu)}:
   match m:
     case 0n: {==}
     case 1n+k:
       match hs:
         case FinLib.Cell{x, tl}:
-          +fam: MCS.Family<nc> = MCS.core_family(nc, core)
-          +s2: FinLib.At(1n+last) = Lifetime.slot_step(last, Trace.trace_loop(nc, nu, last, tr), s)
-          +hm: FinLib.Vec(Bool, nu) = Refs.obs_heads(nc, nu, Refs.obs_of_slot(nc, nu, last, core, tr, s), d, p)
-          Groups.vec_or_congr(nu,
-            Groups.select_row(nu, FinLib.get(Bool, nu, hm, x),
-              inh_deref_mask(nc, nu, fam, Refs.obs_of_slot(nc, nu, last, core, tr, s), d, x)),
-            Groups.select_row(nu, FinLib.get(Bool, nu, hm, x),
-              inh_deref_mask(nc, nu, fam, Refs.obs_of_slot(nc, nu, last, core, tr, s2), d, x)),
-            inh_targets_over(nc, nu, fam, Refs.obs_of_slot(nc, nu, last, core, tr, s), d, hm, k, tl),
-            inh_targets_over(nc, nu, fam, Refs.obs_of_slot(nc, nu, last, core, tr, s2), d, hm, k, tl),
-            select_deref_eq_step(nc, nu, last, core, tr, d, p, s, x, href, eh, FinLib.get(Bool, nu, hm, x), {==}),
-            targets_over_eq(nc, nu, last, core, tr, d, p, s, href, eh, k, tl))
+          +s2: FinLib.At(1n+last) = Lifetime.slot_step(last, loop, s)
+          +lv1: FinLib.Vec(Bool, nu) = FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s)
+          +lv2: FinLib.Vec(Bool, nu) = FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s2)
+          +dr1: FinLib.Vec(FinLib.Vec(Bool, nu), nu) = FinLib.get(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last, dr_ow, s)
+          +dr2: FinLib.Vec(FinLib.Vec(Bool, nu), nu) = FinLib.get(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last, dr_ow, s2)
+          +hm: FinLib.Vec(Bool, nu) = slot_obs_heads_zip(nu, p, nu, hd_d, lv1, par_vec)
+          targets_step_eq(nu, last, loop, live, dr_ow, hd_d, par_vec, p, s, x, href, eh,
+            FinLib.get(Bool, nu, hm, x), {==},
+            slot_inh_targets_over(nu, hd_d, lv1, dr1, hm, k, tl),
+            slot_inh_targets_over(nu, hd_d, lv2, dr2, hm, k, tl),
+            targets_over_eq(nu, last, loop, live, dr_ow, hd_d, par_vec, p, s, href, eh, k, tl))
 
-def target_edge_of_final(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
-    +d: FinLib.At(nc), +p: FinLib.At(nu), +s: FinLib.At(1n+last),
-    +hheads: {holds_final_heads(nc, nu, last, core, tr, d) == True{} : Bool},
-    +href: {holds_final_ref(nc, nu, last, core, tr, d) == True{} : Bool}) ->
-    {target_edge_ok(nc, nu, last, core, tr, d, p, s) == True{} : Bool}:
-  +s2: FinLib.At(1n+last) = Lifetime.slot_step(last, Trace.trace_loop(nc, nu, last, tr), s)
-  +fam: MCS.Family<nc> = MCS.core_family(nc, core)
-  Logic.imp_complete(edge_both_live(nc, nu, last, tr, s, p),
-    Formula.vec_bool_eq(nu,
-      inh_targets_mask(nc, nu, fam, Refs.obs_of_slot(nc, nu, last, core, tr, s), d, p),
-      inh_targets_mask(nc, nu, fam, Refs.obs_of_slot(nc, nu, last, core, tr, s2), d, p)),
+def targets_nonempty_eq(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +hd_d: FinLib.Vec(Bool, nu), +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +p: FinLib.At(nu), +s: FinLib.At(1n+last),
+    +href: {holds_final_ref_over(nu, last, loop, live, dr_ow, hd_d, nu, FinLib.indices(nu)) == True{} : Bool},
+    +eh: {slot_obs_heads_zip(nu, p, nu, hd_d, FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s), par_vec) ==
+          slot_obs_heads_zip(nu, p, nu, hd_d,
+            FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, Lifetime.slot_step(last, loop, s)), par_vec) :
+          FinLib.Vec(Bool, nu)},
+    +any_hd: Bool) ->
+    {slot_inh_targets_nonempty(nu, last, hd_d,
+       FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s), dr_ow, s,
+       slot_obs_heads_zip(nu, p, nu, hd_d, FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s), par_vec), any_hd) ==
+     slot_inh_targets_nonempty(nu, last, hd_d,
+       FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, Lifetime.slot_step(last, loop, s)),
+       dr_ow, Lifetime.slot_step(last, loop, s),
+       slot_obs_heads_zip(nu, p, nu, hd_d, FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s), par_vec), any_hd) :
+     FinLib.Vec(Bool, nu)}:
+  match any_hd:
+    case False{}: {==}
+    case True{}:
+      targets_over_eq(nu, last, loop, live, dr_ow, hd_d, par_vec, p, s, href, eh, nu, FinLib.indices(nu))
+
+def target_edge_of_final(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +hd_d: FinLib.Vec(Bool, nu), +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +p: FinLib.At(nu), +s: FinLib.At(1n+last),
+    +hheads: {holds_final_heads_over(nu, last, loop, live, hd_d, par_vec, nu, FinLib.indices(nu)) == True{} : Bool},
+    +href: {holds_final_ref_over(nu, last, loop, live, dr_ow, hd_d, nu, FinLib.indices(nu)) == True{} : Bool}) ->
+    {target_edge_ok(nu, last, loop, live, dr_ow, hd_d, par_vec, p, s) == True{} : Bool}:
+  +s2: FinLib.At(1n+last) = Lifetime.slot_step(last, loop, s)
+  +lv1: FinLib.Vec(Bool, nu) = FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s)
+  +lv2: FinLib.Vec(Bool, nu) = FinLib.get(FinLib.Vec(Bool, nu), 1n+last, live, s2)
+  +hm1: FinLib.Vec(Bool, nu) = slot_obs_heads_zip(nu, p, nu, hd_d, lv1, par_vec)
+  +hm2: FinLib.Vec(Bool, nu) = slot_obs_heads_zip(nu, p, nu, hd_d, lv2, par_vec)
+  target_edge_ok_branch_intro(nu, last, loop, live, dr_ow, hd_d, par_vec, p, s,
+    edge_both_live_vec(nu, last, loop, live, s, p),
     hlv =>
-      +hh_e: {heads_edge_ok(nc, nu, last, core, tr, d, p, s) == True{} : Bool} =
-        heads_edges_at(nc, nu, last, core, tr, d, p, 1n+last, FinLib.indices(1n+last),
-          holds_final_heads_at(nc, nu, last, core, tr, d, nu, FinLib.indices(nu),
+      +hh_e: {heads_edge_ok(nu, last, loop, live, hd_d, par_vec, p, s) == True{} : Bool} =
+        heads_edges_at(nu, last, loop, live, hd_d, par_vec, p, 1n+last, FinLib.indices(1n+last),
+          holds_final_heads_at(nu, last, loop, live, hd_d, par_vec, nu, FinLib.indices(nu),
             hheads, p, Span.vec_mem_indices(nu, p)), s, Span.vec_mem_indices(1n+last, s))
-      +eh: {Refs.obs_heads(nc, nu, Refs.obs_of_slot(nc, nu, last, core, tr, s), d, p) ==
-            Refs.obs_heads(nc, nu, Refs.obs_of_slot(nc, nu, last, core, tr, s2), d, p) : FinLib.Vec(Bool, nu)} =
-        vec_bool_eq_sound(nu,
-          Refs.obs_heads(nc, nu, Refs.obs_of_slot(nc, nu, last, core, tr, s), d, p),
-          Refs.obs_heads(nc, nu, Refs.obs_of_slot(nc, nu, last, core, tr, s2), d, p),
-          Logic.imp_sound(edge_both_live(nc, nu, last, tr, s, p),
-            Formula.vec_bool_eq(nu,
-              Refs.obs_heads(nc, nu, Refs.obs_of_slot(nc, nu, last, core, tr, s), d, p),
-              Refs.obs_heads(nc, nu, Refs.obs_of_slot(nc, nu, last, core, tr, s2), d, p)), hh_e, hlv))
+      +eh: {hm1 == hm2 : FinLib.Vec(Bool, nu)} =
+        vec_bool_eq_sound(nu, hm1, hm2,
+          heads_edge_ok_sound(nu, last, loop, live, hd_d, par_vec, p, s, hh_e, hlv))
       vec_bool_eq_complete(nu,
-        inh_targets_mask(nc, nu, fam, Refs.obs_of_slot(nc, nu, last, core, tr, s), d, p),
-        inh_targets_mask(nc, nu, fam, Refs.obs_of_slot(nc, nu, last, core, tr, s2), d, p),
-        %eh : {inh_targets_over(nc, nu, fam, Refs.obs_of_slot(nc, nu, last, core, tr, s), d,
-                 Refs.obs_heads(nc, nu, Refs.obs_of_slot(nc, nu, last, core, tr, s), d, p), nu, FinLib.indices(nu)) ==
-               inh_targets_over(nc, nu, fam, Refs.obs_of_slot(nc, nu, last, core, tr, s2), d, _, nu, FinLib.indices(nu)) :
-               FinLib.Vec(Bool, nu)}
-        targets_over_eq(nc, nu, last, core, tr, d, p, s, href, eh, nu, FinLib.indices(nu))))
+        slot_inh_targets(nu, last, hd_d, lv1, dr_ow, s, hm1),
+        slot_inh_targets(nu, last, hd_d, lv2, dr_ow, s2, hm2),
+        %eh : {slot_inh_targets(nu, last, hd_d, lv1, dr_ow, s, hm1) ==
+               slot_inh_targets(nu, last, hd_d, lv2, dr_ow, s2, _) : FinLib.Vec(Bool, nu)}
+        targets_nonempty_eq(nu, last, loop, live, dr_ow, hd_d, par_vec, p, s, href, eh,
+          FinLib.vec_any_true(nu, hm1))))
 
-def target_edges_of_final(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
-    +d: FinLib.At(nc), +p: FinLib.At(nu),
-    +hh: {holds_final_heads(nc, nu, last, core, tr, d) == True{} : Bool},
-    +hr: {holds_final_ref(nc, nu, last, core, tr, d) == True{} : Bool},
+def target_edges_of_final(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +hd_d: FinLib.Vec(Bool, nu), +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +p: FinLib.At(nu),
+    +hh: {holds_final_heads_over(nu, last, loop, live, hd_d, par_vec, nu, FinLib.indices(nu)) == True{} : Bool},
+    +hr: {holds_final_ref_over(nu, last, loop, live, dr_ow, hd_d, nu, FinLib.indices(nu)) == True{} : Bool},
     +m: Nat, +ss: FinLib.Vec(FinLib.At(1n+last), m)) ->
-    {target_edges_ok(nc, nu, last, core, tr, d, p, m, ss) == True{} : Bool}:
+    {target_edges_ok(nu, last, loop, live, dr_ow, hd_d, par_vec, p, m, ss) == True{} : Bool}:
   match m:
     case 0n: {==}
     case 1n+k:
       match ss:
         case FinLib.Cell{s, tl}:
-          Logic.and_join(target_edge_ok(nc, nu, last, core, tr, d, p, s),
-            target_edges_ok(nc, nu, last, core, tr, d, p, k, tl),
-            target_edge_of_final(nc, nu, last, core, tr, d, p, s, hh, hr),
-            target_edges_of_final(nc, nu, last, core, tr, d, p, hh, hr, k, tl))
+          Logic.and_join(target_edge_ok(nu, last, loop, live, dr_ow, hd_d, par_vec, p, s),
+            target_edges_ok(nu, last, loop, live, dr_ow, hd_d, par_vec, p, k, tl),
+            target_edge_of_final(nu, last, loop, live, dr_ow, hd_d, par_vec, p, s, hh, hr),
+            target_edges_of_final(nu, last, loop, live, dr_ow, hd_d, par_vec, p, hh, hr, k, tl))
 
-def target_over_of_final(+nc: Nat, +nu: Nat, +last: Nat,
-    +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>, +d: FinLib.At(nc),
-    +hh: {holds_final_heads(nc, nu, last, core, tr, d) == True{} : Bool},
-    +hr: {holds_final_ref(nc, nu, last, core, tr, d) == True{} : Bool},
+def target_over_of_final(+nu: Nat, +last: Nat, +loop: FinLib.At(1n+last),
+    +live: FinLib.Vec(FinLib.Vec(Bool, nu), 1n+last),
+    +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last),
+    +hd_d: FinLib.Vec(Bool, nu), +par_vec: FinLib.Vec(Maybe<&2, FinLib.At(nu)>, nu),
+    +hh: {holds_final_heads_over(nu, last, loop, live, hd_d, par_vec, nu, FinLib.indices(nu)) == True{} : Bool},
+    +hr: {holds_final_ref_over(nu, last, loop, live, dr_ow, hd_d, nu, FinLib.indices(nu)) == True{} : Bool},
     +m: Nat, +ps: FinLib.Vec(FinLib.At(nu), m)) ->
-    {holds_final_target_over(nc, nu, last, core, tr, d, m, ps) == True{} : Bool}:
+    {holds_final_target_over(nu, last, loop, live, dr_ow, hd_d, par_vec, m, ps) == True{} : Bool}:
   match m:
     case 0n: {==}
     case 1n+k:
       match ps:
         case FinLib.Cell{p, tl}:
-          Logic.and_join(target_edges_ok(nc, nu, last, core, tr, d, p, 1n+last, FinLib.indices(1n+last)),
-            holds_final_target_over(nc, nu, last, core, tr, d, k, tl),
-            target_edges_of_final(nc, nu, last, core, tr, d, p, hh, hr, 1n+last, FinLib.indices(1n+last)),
-            target_over_of_final(nc, nu, last, core, tr, d, hh, hr, k, tl))
+          Logic.and_join(target_edges_ok(nu, last, loop, live, dr_ow, hd_d, par_vec, p, 1n+last, FinLib.indices(1n+last)),
+            holds_final_target_over(nu, last, loop, live, dr_ow, hd_d, par_vec, k, tl),
+            target_edges_of_final(nu, last, loop, live, dr_ow, hd_d, par_vec, p, hh, hr, 1n+last, FinLib.indices(1n+last)),
+            target_over_of_final(nu, last, loop, live, dr_ow, hd_d, par_vec, hh, hr, k, tl))
+
+def final_implies_target_par_ow(+nc: Nat, +nu: Nat, +last: Nat,
+    +tr: Trace.LassoTrace<nc, nu, last>, +d: FinLib.At(nc),
+    +mp: Maybe<&2, FinLib.At(nc)>, +ow_res: Refs.OwnerResult<nc>,
+    +hh: {holds_final_heads_par(nc, nu, last, tr, d, mp) == True{} : Bool},
+    +hr: {holds_final_ref_ow(nc, nu, last, tr, d, ow_res) == True{} : Bool}) ->
+    {holds_final_target_par_ow(nc, nu, last, tr, d, mp, ow_res) == True{} : Bool}:
+  match mp ow_res:
+    case None{} _: {==}
+    case Some{_} Refs.NoOwner{}: {==}
+    case Some{_} Refs.FoundOwner{ow, _, _}:
+      +ids: Trace.Identities<nc, nu> = Trace.trace_ids(nc, nu, last, tr)
+      +hd_d: FinLib.Vec(Bool, nu) = FinLib.get(FinLib.Vec(Bool, nu), nc, Trace.ids_head(nc, nu, ids), d)
+      +dr_ow: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), 1n+last) =
+        extract_deref_decl(nc, nu, 1n+last, Trace.trace_deref(nc, nu, last, tr), ow)
+      target_over_of_final(nu, last, Trace.trace_loop(nc, nu, last, tr),
+        Trace.trace_live(nc, nu, last, tr), dr_ow, hd_d, Trace.ids_parent(nc, nu, ids),
+        hh, hr, nu, FinLib.indices(nu))
 
 # Law 3: head-and-reference finality implies set-image target stability.
 # [proof->req~behavioral-modifiers~1]
@@ -1111,10 +1449,11 @@ def final_implies_final_target(+nc: Nat, +nu: Nat, +last: Nat,
     +core: MCS.EffectiveCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>, +d: FinLib.At(nc),
     +hf: {holds_final(nc, nu, last, core, tr, d) == True{} : Bool}) ->
     {holds_final_target(nc, nu, last, core, tr, d) == True{} : Bool}:
-  target_over_of_final(nc, nu, last, core, tr, d,
+  +fam: MCS.Family<nc> = MCS.core_family(nc, core)
+  final_implies_target_par_ow(nc, nu, last, tr, d,
+    MCS.parent_of(nc, fam, d), Refs.lookup_owner(nc, fam, d),
     Logic.and_left(holds_final_heads(nc, nu, last, core, tr, d), holds_final_ref(nc, nu, last, core, tr, d), hf),
-    Logic.and_right(holds_final_heads(nc, nu, last, core, tr, d), holds_final_ref(nc, nu, last, core, tr, d), hf),
-    nu, FinLib.indices(nu))
+    Logic.and_right(holds_final_heads(nc, nu, last, core, tr, d), holds_final_ref(nc, nu, last, core, tr, d), hf))
 
 # ---------------------------------------------------------------------------
 # 10. Law 4: modifier_expand_agrees (source expansion & NormLower.lower agree)

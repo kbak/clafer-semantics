@@ -129,79 +129,111 @@ def source_abs_core(+nc: Nat, +ac: AbsCore<nc>) -> AbsCore<nc>:
 # 2. Global parentless and per-parent nested abstract multiplicity checks
 # ---------------------------------------------------------------------------
 
-def global_mult_opt(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
-    +cand: Semantics.FinCandidate<nc, nu>, +d: FinLib.At(nc),
+def global_mult_opt_h(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
+    +heads: FinLib.Vec(FinLib.Vec(Bool, nu), nc), +d: FinLib.At(nc),
     +mp: Maybe<&2, FinLib.At(nc)>) -> Bool:
   match mp:
     case None{}:
       NatLib.in_range_bool(eff_range(nc, ac, d),
-        FinLib.count_true(nu, Groups.head_mask(nc, nu, Semantics.cand_rel(nc, nu, cand), d)))
+        FinLib.count_true(nu, FinLib.get(FinLib.Vec(Bool, nu), nc, heads, d)))
     case Some{_}: True{}
+
+def global_mult_holds_branch_h(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
+    +heads: FinLib.Vec(FinLib.Vec(Bool, nu), nc), +d: FinLib.At(nc), +is_abs: Bool) -> Bool:
+  match is_abs:
+    case False{}: True{}
+    case True{}:
+      global_mult_opt_h(nc, nu, ac, heads, d, MCS.parent_of(nc, abs_family(nc, ac), d))
 
 # Parentless authored abstract counts its full inherited head extent
 # (Clafer.Semantics.AbstractMultiplicity.Global).
 # [impl->req~abstract-multiplicity~1]
 def global_mult_holds_bool(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
     +cand: Semantics.FinCandidate<nc, nu>, +d: FinLib.At(nc)) -> Bool:
-  Logic.imp_bool(Structural.authored_abstract_of(nc, abs_sc(nc, ac), d),
-    global_mult_opt(nc, nu, ac, cand, d, MCS.parent_of(nc, abs_family(nc, ac), d)))
+  global_mult_holds_branch_h(nc, nu, ac,
+    Groups.cfg_head(nc, nu, Semantics.cand_rel(nc, nu, cand)), d,
+    Structural.authored_abstract_of(nc, abs_sc(nc, ac), d))
 
-def nested_abs_mult_opt(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
-    +cand: Semantics.FinCandidate<nc, nu>, +d: FinLib.At(nc),
-    +mp: Maybe<&2, FinLib.At(nc)>) -> Bool:
+def nested_abs_mult_opt_hc(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
+    +heads: FinLib.Vec(FinLib.Vec(Bool, nu), nc),
+    +contains: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), nc),
+    +d: FinLib.At(nc), +mp: Maybe<&2, FinLib.At(nc)>) -> Bool:
   match mp:
     case None{}: True{}
     case Some{p}:
       Semantics.rows_in_range_bool(nu, nu, eff_range(nc, ac, d),
-        Groups.head_mask(nc, nu, Semantics.cand_rel(nc, nu, cand), p),
-        Semantics.contains_mat(nc, nu, Semantics.cand_rel(nc, nu, cand), d))
+        FinLib.get(FinLib.Vec(Bool, nu), nc, heads, p),
+        FinLib.get(FinLib.Vec(FinLib.Vec(Bool, nu), nu), nc, contains, d))
+
+def nested_abs_mult_holds_branch_hc(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
+    +heads: FinLib.Vec(FinLib.Vec(Bool, nu), nc),
+    +contains: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), nc),
+    +d: FinLib.At(nc), +is_abs: Bool) -> Bool:
+  match is_abs:
+    case False{}: True{}
+    case True{}:
+      nested_abs_mult_opt_hc(nc, nu, ac, heads, contains, d, MCS.parent_of(nc, abs_family(nc, ac), d))
 
 # Parented authored abstract checks per-parent containment fiber counts
 # (Clafer.Semantics.AbstractMultiplicity.PerParent).
 # [impl->req~abstract-multiplicity~1]
 def nested_abs_mult_holds_bool(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
     +cand: Semantics.FinCandidate<nc, nu>, +d: FinLib.At(nc)) -> Bool:
-  Logic.imp_bool(Structural.authored_abstract_of(nc, abs_sc(nc, ac), d),
-    nested_abs_mult_opt(nc, nu, ac, cand, d, MCS.parent_of(nc, abs_family(nc, ac), d)))
+  +rel: Groups.RelConfig<nc, nu> = Semantics.cand_rel(nc, nu, cand)
+  nested_abs_mult_holds_branch_hc(nc, nu, ac,
+    Groups.cfg_head(nc, nu, rel), Groups.cfg_contains(nc, nu, rel), d,
+    Structural.authored_abstract_of(nc, abs_sc(nc, ac), d))
 
 def all_global_mult_over(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
-    +cand: Semantics.FinCandidate<nc, nu>, +m: Nat, +ds: FinLib.Vec(FinLib.At(nc), m)) -> Bool:
+    +heads: FinLib.Vec(FinLib.Vec(Bool, nu), nc),
+    +m: Nat, +ds: FinLib.Vec(FinLib.At(nc), m)) -> Bool:
   match m:
     case 0n: True{}
     case 1n+k:
       match ds:
         case FinLib.Cell{d, tl}:
-          Bool.and(global_mult_holds_bool(nc, nu, ac, cand, d),
-            all_global_mult_over(nc, nu, ac, cand, k, tl))
+          Bool.and(
+            global_mult_holds_branch_h(nc, nu, ac, heads, d,
+              Structural.authored_abstract_of(nc, abs_sc(nc, ac), d)),
+            all_global_mult_over(nc, nu, ac, heads, k, tl))
 
 # [impl->req~abstract-multiplicity~1]
 def all_global_mult_holds(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
     +cand: Semantics.FinCandidate<nc, nu>) -> Bool:
-  all_global_mult_over(nc, nu, ac, cand, nc, FinLib.indices(nc))
+  all_global_mult_over(nc, nu, ac,
+    Groups.cfg_head(nc, nu, Semantics.cand_rel(nc, nu, cand)), nc, FinLib.indices(nc))
 
 def all_nested_abs_mult_over(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
-    +cand: Semantics.FinCandidate<nc, nu>, +m: Nat, +ds: FinLib.Vec(FinLib.At(nc), m)) -> Bool:
+    +heads: FinLib.Vec(FinLib.Vec(Bool, nu), nc),
+    +contains: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), nc),
+    +m: Nat, +ds: FinLib.Vec(FinLib.At(nc), m)) -> Bool:
   match m:
     case 0n: True{}
     case 1n+k:
       match ds:
         case FinLib.Cell{d, tl}:
-          Bool.and(nested_abs_mult_holds_bool(nc, nu, ac, cand, d),
-            all_nested_abs_mult_over(nc, nu, ac, cand, k, tl))
+          Bool.and(
+            nested_abs_mult_holds_branch_hc(nc, nu, ac, heads, contains, d,
+              Structural.authored_abstract_of(nc, abs_sc(nc, ac), d)),
+            all_nested_abs_mult_over(nc, nu, ac, heads, contains, k, tl))
 
 # [impl->req~abstract-multiplicity~1]
 def all_nested_abs_mult_holds(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
     +cand: Semantics.FinCandidate<nc, nu>) -> Bool:
-  all_nested_abs_mult_over(nc, nu, ac, cand, nc, FinLib.indices(nc))
+  +rel: Groups.RelConfig<nc, nu> = Semantics.cand_rel(nc, nu, cand)
+  all_nested_abs_mult_over(nc, nu, ac,
+    Groups.cfg_head(nc, nu, rel), Groups.cfg_contains(nc, nu, rel), nc, FinLib.indices(nc))
 
 # Combined single-state structural + aggregate abstract multiplicity validity.
+# Checks cheap aggregate abstract counts before full structural validity via
+# short-circuiting Bool.and.
 # [impl->req~abstract-multiplicity~1]
 # [impl->req~behavioral-structural-compatibility~1]
 def abs_mult_valid_bool(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
     +cand: Semantics.FinCandidate<nc, nu>) -> Bool:
-  Bool.and(Structural.struct_state_valid_bool(nc, nu, abs_sc(nc, ac), cand),
-    Bool.and(all_global_mult_holds(nc, nu, ac, cand),
-      all_nested_abs_mult_holds(nc, nu, ac, cand)))
+  Bool.and(all_global_mult_holds(nc, nu, ac, cand),
+    Bool.and(all_nested_abs_mult_holds(nc, nu, ac, cand),
+      Structural.struct_state_valid_bool(nc, nu, abs_sc(nc, ac), cand)))
 
 def abs_trace_slots_valid(+nc: Nat, +nu: Nat, +last: Nat,
     +ac: AbsCore<nc>, +tr: Trace.LassoTrace<nc, nu, last>,
@@ -298,18 +330,18 @@ def eff_range_abstract_some(+nc: Nat, +ac: AbsCore<nc>, +d: FinLib.At(nc), +r: N
       authored_mult_of(nc, ac, d), Some{r}, hm))
 
 def global_mult_opt_unrestricted(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
-    +cand: Semantics.FinCandidate<nc, nu>, +d: FinLib.At(nc), +mp: Maybe<&2, FinLib.At(nc)>,
+    +heads: FinLib.Vec(FinLib.Vec(Bool, nu), nc), +d: FinLib.At(nc), +mp: Maybe<&2, FinLib.At(nc)>,
     +heff: {eff_range(nc, ac, d) == NatLib.unrestricted() : NatLib.Range}) ->
-    {global_mult_opt(nc, nu, ac, cand, d, mp) == True{} : Bool}:
+    {global_mult_opt_h(nc, nu, ac, heads, d, mp) == True{} : Bool}:
   match mp:
     case Some{_}: {==}
     case None{}:
       %Equal.sym(NatLib.Range, eff_range(nc, ac, d), NatLib.unrestricted(), heff) :
         {NatLib.in_range_bool(_,
-           FinLib.count_true(nu, Groups.head_mask(nc, nu, Semantics.cand_rel(nc, nu, cand), d))) ==
+           FinLib.count_true(nu, FinLib.get(FinLib.Vec(Bool, nu), nc, heads, d))) ==
          True{} : Bool}
       in_range_unrestricted(
-        FinLib.count_true(nu, Groups.head_mask(nc, nu, Semantics.cand_rel(nc, nu, cand), d)))
+        FinLib.count_true(nu, FinLib.get(FinLib.Vec(Bool, nu), nc, heads, d)))
 
 def rows_in_range_unrestricted(+m: Nat, +nu: Nat,
     +mask: FinLib.Vec(Bool, m), +rows: FinLib.Vec(FinLib.Vec(Bool, nu), m)) ->
@@ -327,19 +359,41 @@ def rows_in_range_unrestricted(+m: Nat, +nu: Nat,
             rows_in_range_unrestricted(k, nu, tm, tr))
 
 def nested_abs_mult_opt_unrestricted(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
-    +cand: Semantics.FinCandidate<nc, nu>, +d: FinLib.At(nc), +mp: Maybe<&2, FinLib.At(nc)>,
+    +heads: FinLib.Vec(FinLib.Vec(Bool, nu), nc),
+    +contains: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), nc),
+    +d: FinLib.At(nc), +mp: Maybe<&2, FinLib.At(nc)>,
     +heff: {eff_range(nc, ac, d) == NatLib.unrestricted() : NatLib.Range}) ->
-    {nested_abs_mult_opt(nc, nu, ac, cand, d, mp) == True{} : Bool}:
+    {nested_abs_mult_opt_hc(nc, nu, ac, heads, contains, d, mp) == True{} : Bool}:
   match mp:
     case None{}: {==}
     case Some{p}:
       %Equal.sym(NatLib.Range, eff_range(nc, ac, d), NatLib.unrestricted(), heff) :
         {Semantics.rows_in_range_bool(nu, nu, _,
-           Groups.head_mask(nc, nu, Semantics.cand_rel(nc, nu, cand), p),
-           Semantics.contains_mat(nc, nu, Semantics.cand_rel(nc, nu, cand), d)) == True{} : Bool}
+           FinLib.get(FinLib.Vec(Bool, nu), nc, heads, p),
+           FinLib.get(FinLib.Vec(FinLib.Vec(Bool, nu), nu), nc, contains, d)) == True{} : Bool}
       rows_in_range_unrestricted(nu, nu,
-        Groups.head_mask(nc, nu, Semantics.cand_rel(nc, nu, cand), p),
-        Semantics.contains_mat(nc, nu, Semantics.cand_rel(nc, nu, cand), d))
+        FinLib.get(FinLib.Vec(Bool, nu), nc, heads, p),
+        FinLib.get(FinLib.Vec(FinLib.Vec(Bool, nu), nu), nc, contains, d))
+
+def global_mult_holds_branch_intro(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
+    +heads: FinLib.Vec(FinLib.Vec(Bool, nu), nc), +d: FinLib.At(nc), +is_abs: Bool,
+    f: {is_abs == True{} : Bool} ->
+       {global_mult_opt_h(nc, nu, ac, heads, d, MCS.parent_of(nc, abs_family(nc, ac), d)) == True{} : Bool}) ->
+    {global_mult_holds_branch_h(nc, nu, ac, heads, d, is_abs) == True{} : Bool}:
+  match is_abs:
+    case False{}: {==}
+    case True{}: f({==})
+
+def nested_abs_mult_holds_branch_intro(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
+    +heads: FinLib.Vec(FinLib.Vec(Bool, nu), nc),
+    +contains: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), nc),
+    +d: FinLib.At(nc), +is_abs: Bool,
+    f: {is_abs == True{} : Bool} ->
+       {nested_abs_mult_opt_hc(nc, nu, ac, heads, contains, d, MCS.parent_of(nc, abs_family(nc, ac), d)) == True{} : Bool}) ->
+    {nested_abs_mult_holds_branch_hc(nc, nu, ac, heads, contains, d, is_abs) == True{} : Bool}:
+  match is_abs:
+    case False{}: {==}
+    case True{}: f({==})
 
 # [proof->req~abstract-multiplicity~1]
 def eff_range_abstract_none(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
@@ -349,14 +403,15 @@ def eff_range_abstract_none(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
     Logic.And(
       {eff_range(nc, ac, d) == NatLib.unrestricted() : NatLib.Range},
       {global_mult_holds_bool(nc, nu, ac, cand, d) == True{} : Bool}):
+  +heads: FinLib.Vec(FinLib.Vec(Bool, nu), nc) = Groups.cfg_head(nc, nu, Semantics.cand_rel(nc, nu, cand))
   +heff: {eff_range(nc, ac, d) == NatLib.unrestricted() : NatLib.Range} =
     Equal.trans(NatLib.Range, eff_range(nc, ac, d), authored_range(authored_mult_of(nc, ac, d)),
       NatLib.unrestricted(), eff_range_when_true(nc, ac, d, habs),
       Equal.cong(Maybe<&2, NatLib.Range>, NatLib.Range, authored_range,
         authored_mult_of(nc, ac, d), None{}, hm))
-  (heff, Logic.imp_complete(Structural.authored_abstract_of(nc, abs_sc(nc, ac), d),
-           global_mult_opt(nc, nu, ac, cand, d, MCS.parent_of(nc, abs_family(nc, ac), d)),
-           _ => global_mult_opt_unrestricted(nc, nu, ac, cand, d,
+  (heff, global_mult_holds_branch_intro(nc, nu, ac, heads, d,
+           Structural.authored_abstract_of(nc, abs_sc(nc, ac), d),
+           _ => global_mult_opt_unrestricted(nc, nu, ac, heads, d,
                   MCS.parent_of(nc, abs_family(nc, ac), d), heff)))
 
 # [proof->req~abstract-multiplicity~1]
@@ -390,40 +445,45 @@ def eff_range_of_struct_unrestricted(+nc: Nat, +sc: Structural.StructCore<nc>, +
       authored_mult_of(nc, of_struct(nc, sc), d), None{}, get_all_none_mult(nc, d)))
 
 def omitted_global_over(+nc: Nat, +nu: Nat, +sc: Structural.StructCore<nc>,
-    +cand: Semantics.FinCandidate<nc, nu>, +m: Nat, +ds: FinLib.Vec(FinLib.At(nc), m)) ->
-    {all_global_mult_over(nc, nu, of_struct(nc, sc), cand, m, ds) == True{} : Bool}:
+    +heads: FinLib.Vec(FinLib.Vec(Bool, nu), nc), +m: Nat, +ds: FinLib.Vec(FinLib.At(nc), m)) ->
+    {all_global_mult_over(nc, nu, of_struct(nc, sc), heads, m, ds) == True{} : Bool}:
   match m:
     case 0n: {==}
     case 1n+k:
       match ds:
         case FinLib.Cell{d, tl}:
           +ac: AbsCore<nc> = of_struct(nc, sc)
-          Logic.and_join(global_mult_holds_bool(nc, nu, ac, cand, d),
-            all_global_mult_over(nc, nu, ac, cand, k, tl),
-            Logic.imp_complete(Structural.authored_abstract_of(nc, sc, d),
-              global_mult_opt(nc, nu, ac, cand, d, MCS.parent_of(nc, abs_family(nc, ac), d)),
-              habs => global_mult_opt_unrestricted(nc, nu, ac, cand, d,
+          Logic.and_join(
+            global_mult_holds_branch_h(nc, nu, ac, heads, d, Structural.authored_abstract_of(nc, sc, d)),
+            all_global_mult_over(nc, nu, ac, heads, k, tl),
+            global_mult_holds_branch_intro(nc, nu, ac, heads, d,
+              Structural.authored_abstract_of(nc, sc, d),
+              habs => global_mult_opt_unrestricted(nc, nu, ac, heads, d,
                         MCS.parent_of(nc, abs_family(nc, ac), d),
                         eff_range_of_struct_unrestricted(nc, sc, d, habs))),
-            omitted_global_over(nc, nu, sc, cand, k, tl))
+            omitted_global_over(nc, nu, sc, heads, k, tl))
 
 def omitted_nested_over(+nc: Nat, +nu: Nat, +sc: Structural.StructCore<nc>,
-    +cand: Semantics.FinCandidate<nc, nu>, +m: Nat, +ds: FinLib.Vec(FinLib.At(nc), m)) ->
-    {all_nested_abs_mult_over(nc, nu, of_struct(nc, sc), cand, m, ds) == True{} : Bool}:
+    +heads: FinLib.Vec(FinLib.Vec(Bool, nu), nc),
+    +contains: FinLib.Vec(FinLib.Vec(FinLib.Vec(Bool, nu), nu), nc),
+    +m: Nat, +ds: FinLib.Vec(FinLib.At(nc), m)) ->
+    {all_nested_abs_mult_over(nc, nu, of_struct(nc, sc), heads, contains, m, ds) == True{} : Bool}:
   match m:
     case 0n: {==}
     case 1n+k:
       match ds:
         case FinLib.Cell{d, tl}:
           +ac: AbsCore<nc> = of_struct(nc, sc)
-          Logic.and_join(nested_abs_mult_holds_bool(nc, nu, ac, cand, d),
-            all_nested_abs_mult_over(nc, nu, ac, cand, k, tl),
-            Logic.imp_complete(Structural.authored_abstract_of(nc, sc, d),
-              nested_abs_mult_opt(nc, nu, ac, cand, d, MCS.parent_of(nc, abs_family(nc, ac), d)),
-              habs => nested_abs_mult_opt_unrestricted(nc, nu, ac, cand, d,
+          Logic.and_join(
+            nested_abs_mult_holds_branch_hc(nc, nu, ac, heads, contains, d,
+              Structural.authored_abstract_of(nc, sc, d)),
+            all_nested_abs_mult_over(nc, nu, ac, heads, contains, k, tl),
+            nested_abs_mult_holds_branch_intro(nc, nu, ac, heads, contains, d,
+              Structural.authored_abstract_of(nc, sc, d),
+              habs => nested_abs_mult_opt_unrestricted(nc, nu, ac, heads, contains, d,
                         MCS.parent_of(nc, abs_family(nc, ac), d),
                         eff_range_of_struct_unrestricted(nc, sc, d, habs))),
-            omitted_nested_over(nc, nu, sc, cand, k, tl))
+            omitted_nested_over(nc, nu, sc, heads, contains, k, tl))
 
 # Omitting all authored abstract multiplicities satisfies both global and nested
 # clauses unconditionally (Semantics.AbstractMultiplicity.omitted).
@@ -433,8 +493,10 @@ def omitted_all_holds(+nc: Nat, +nu: Nat, +sc: Structural.StructCore<nc>,
     Logic.And(
       {all_global_mult_holds(nc, nu, of_struct(nc, sc), cand) == True{} : Bool},
       {all_nested_abs_mult_holds(nc, nu, of_struct(nc, sc), cand) == True{} : Bool}):
-  (omitted_global_over(nc, nu, sc, cand, nc, FinLib.indices(nc)),
-   omitted_nested_over(nc, nu, sc, cand, nc, FinLib.indices(nc)))
+  +rel: Groups.RelConfig<nc, nu> = Semantics.cand_rel(nc, nu, cand)
+  (omitted_global_over(nc, nu, sc, Groups.cfg_head(nc, nu, rel), nc, FinLib.indices(nc)),
+   omitted_nested_over(nc, nu, sc, Groups.cfg_head(nc, nu, rel), Groups.cfg_contains(nc, nu, rel),
+     nc, FinLib.indices(nc)))
 
 # Law 18: Source effective range obeys authored abstract intervals, defaults
 # omitted abstract bounds to unrestricted (making global_mult_holds_bool True{}),
@@ -552,14 +614,15 @@ def source_abs_core_aligned(+nc: Nat, +ac: AbsCore<nc>) ->
   source_abs_core_aligned_over(nc, ac, nc, FinLib.indices(nc))
 
 def nested_abs_opt_of_mult(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
-    +cand: Semantics.FinCandidate<nc, nu>, +d: FinLib.At(nc), +mp: Maybe<&2, FinLib.At(nc)>,
+    +rel: Groups.RelConfig<nc, nu>, +d: FinLib.At(nc), +mp: Maybe<&2, FinLib.At(nc)>,
     +hmp: {MCS.parent_of(nc, abs_family(nc, ac), d) == mp : Maybe<&2, FinLib.At(nc)>},
     +habs: {Structural.authored_abstract_of(nc, abs_sc(nc, ac), d) == True{} : Bool},
     +halign_d: {nested_abs_range_aligned_decl(nc, ac, d) == True{} : Bool},
     +hmul_d: {Semantics.mult_opt_bool(nc, nu,
                 MCS.core_family(nc, Structural.authored_core(nc, abs_sc(nc, ac))),
-                Semantics.cand_rel(nc, nu, cand), d, mp) == True{} : Bool}) ->
-    {nested_abs_mult_opt(nc, nu, ac, cand, d, mp) == True{} : Bool}:
+                rel, d, mp) == True{} : Bool}) ->
+    {nested_abs_mult_opt_hc(nc, nu, ac,
+       Groups.cfg_head(nc, nu, rel), Groups.cfg_contains(nc, nu, rel), d, mp) == True{} : Bool}:
   match mp:
     case None{}: {==}
     case Some{p}:
@@ -576,24 +639,24 @@ def nested_abs_opt_of_mult(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
       %Equal.sym(NatLib.Range, eff_range(nc, ac, d),
          MCS.multiplicity_of(nc, abs_family(nc, ac), d), eeq) :
         {Semantics.rows_in_range_bool(nu, nu, _,
-           Groups.head_mask(nc, nu, Semantics.cand_rel(nc, nu, cand), p),
-           Semantics.contains_mat(nc, nu, Semantics.cand_rel(nc, nu, cand), d)) == True{} : Bool}
+           Groups.head_mask(nc, nu, rel, p),
+           Semantics.contains_mat(nc, nu, rel, d)) == True{} : Bool}
       hmul_d
 
 def all_nested_of_mult_over(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
-    +cand: Semantics.FinCandidate<nc, nu>, +m: Nat, +ds: FinLib.Vec(FinLib.At(nc), m),
+    +rel: Groups.RelConfig<nc, nu>, +m: Nat, +ds: FinLib.Vec(FinLib.At(nc), m),
     +halign: {nested_abs_ranges_aligned_over(nc, ac, m, ds) == True{} : Bool},
     +hmul: {Semantics.all_decls_bool(Semantics.CMultiplicity{}, nc, nu,
               Structural.authored_core(nc, abs_sc(nc, ac)),
-              Semantics.cand_rel(nc, nu, cand), m, ds) == True{} : Bool}) ->
-    {all_nested_abs_mult_over(nc, nu, ac, cand, m, ds) == True{} : Bool}:
+              rel, m, ds) == True{} : Bool}) ->
+    {all_nested_abs_mult_over(nc, nu, ac,
+       Groups.cfg_head(nc, nu, rel), Groups.cfg_contains(nc, nu, rel), m, ds) == True{} : Bool}:
   match m:
     case 0n: {==}
     case 1n+k:
       match ds:
         case FinLib.Cell{d, tl}:
           +acore: MCS.EffectiveCore<nc> = Structural.authored_core(nc, abs_sc(nc, ac))
-          +rel: Groups.RelConfig<nc, nu> = Semantics.cand_rel(nc, nu, cand)
           +halign_d: {nested_abs_range_aligned_decl(nc, ac, d) == True{} : Bool} =
             Logic.and_left(nested_abs_range_aligned_decl(nc, ac, d),
               nested_abs_ranges_aligned_over(nc, ac, k, tl), halign)
@@ -602,13 +665,18 @@ def all_nested_of_mult_over(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
             Logic.and_left(
               Semantics.decl_clause_bool(Semantics.CMultiplicity{}, nc, nu, acore, rel, d),
               Semantics.all_decls_bool(Semantics.CMultiplicity{}, nc, nu, acore, rel, k, tl), hmul)
-          Logic.and_join(nested_abs_mult_holds_bool(nc, nu, ac, cand, d),
-            all_nested_abs_mult_over(nc, nu, ac, cand, k, tl),
-            Logic.imp_complete(Structural.authored_abstract_of(nc, abs_sc(nc, ac), d),
-              nested_abs_mult_opt(nc, nu, ac, cand, d, MCS.parent_of(nc, abs_family(nc, ac), d)),
-              habs => nested_abs_opt_of_mult(nc, nu, ac, cand, d,
+          Logic.and_join(
+            nested_abs_mult_holds_branch_hc(nc, nu, ac,
+              Groups.cfg_head(nc, nu, rel), Groups.cfg_contains(nc, nu, rel), d,
+              Structural.authored_abstract_of(nc, abs_sc(nc, ac), d)),
+            all_nested_abs_mult_over(nc, nu, ac,
+              Groups.cfg_head(nc, nu, rel), Groups.cfg_contains(nc, nu, rel), k, tl),
+            nested_abs_mult_holds_branch_intro(nc, nu, ac,
+              Groups.cfg_head(nc, nu, rel), Groups.cfg_contains(nc, nu, rel), d,
+              Structural.authored_abstract_of(nc, abs_sc(nc, ac), d),
+              habs => nested_abs_opt_of_mult(nc, nu, ac, rel, d,
                         MCS.parent_of(nc, abs_family(nc, ac), d), {==}, habs, halign_d, hmul_d)),
-            all_nested_of_mult_over(nc, nu, ac, cand, k, tl,
+            all_nested_of_mult_over(nc, nu, ac, rel, k, tl,
               Logic.and_right(nested_abs_range_aligned_decl(nc, ac, d),
                 nested_abs_ranges_aligned_over(nc, ac, k, tl), halign),
               Logic.and_right(
@@ -635,20 +703,23 @@ def mult_of_struct_valid(+nc: Nat, +nu: Nat, +sc: Structural.StructCore<nc>,
 def abs_mult_valid_iff_global_branch(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
     +cand: Semantics.FinCandidate<nc, nu>,
     +halign: {nested_abs_ranges_aligned_bool(nc, ac) == True{} : Bool},
-    +sv: Bool,
-    +hsv: {Structural.struct_state_valid_bool(nc, nu, abs_sc(nc, ac), cand) == sv : Bool}) ->
-    {Bool.and(sv, Bool.and(all_global_mult_holds(nc, nu, ac, cand),
-                    all_nested_abs_mult_holds(nc, nu, ac, cand))) ==
-     Bool.and(sv, all_global_mult_holds(nc, nu, ac, cand)) : Bool}:
-  match sv:
-    case False{}: {==}
-    case True{}:
-      %Equal.sym(Bool, all_nested_abs_mult_holds(nc, nu, ac, cand), True{},
-         all_nested_of_mult_over(nc, nu, ac, cand, nc, FinLib.indices(nc), halign,
-           mult_of_struct_valid(nc, nu, abs_sc(nc, ac), cand, hsv))) :
-        {Bool.and(all_global_mult_holds(nc, nu, ac, cand), _) ==
-         all_global_mult_holds(nc, nu, ac, cand) : Bool}
-      Lifetime.bool_and_true_r(all_global_mult_holds(nc, nu, ac, cand))
+    +sv: Bool, +g: Bool, +n_ok: Bool,
+    +hsv: {Structural.struct_state_valid_bool(nc, nu, abs_sc(nc, ac), cand) == sv : Bool},
+    +hn: {all_nested_abs_mult_holds(nc, nu, ac, cand) == n_ok : Bool}) ->
+    {Bool.and(g, Bool.and(n_ok, sv)) == Bool.and(sv, g) : Bool}:
+  match sv g n_ok:
+    case False{} False{} _: {==}
+    case True{} False{} _: {==}
+    case False{} True{} False{}: {==}
+    case False{} True{} True{}: {==}
+    case True{} True{} False{}:
+      Logic.false_eq_true_absurd(
+        Equal.trans(Bool, False{}, all_nested_abs_mult_holds(nc, nu, ac, cand), True{},
+          Equal.sym(Bool, all_nested_abs_mult_holds(nc, nu, ac, cand), False{}, hn),
+          all_nested_of_mult_over(nc, nu, ac, Semantics.cand_rel(nc, nu, cand), nc, FinLib.indices(nc), halign,
+            mult_of_struct_valid(nc, nu, abs_sc(nc, ac), cand, hsv))),
+        {False{} == True{} : Bool})
+    case True{} True{} True{}: {==}
 
 # When nested abstract multiplicities match the family bounds, only parentless
 # global counts add an independent obligation beyond structural validity
@@ -662,7 +733,9 @@ def abs_mult_valid_iff_global(+nc: Nat, +nu: Nat, +ac: AbsCore<nc>,
      Bool.and(Structural.struct_state_valid_bool(nc, nu, abs_sc(nc, ac), cand),
        all_global_mult_holds(nc, nu, ac, cand)) : Bool}:
   abs_mult_valid_iff_global_branch(nc, nu, ac, cand, halign,
-    Structural.struct_state_valid_bool(nc, nu, abs_sc(nc, ac), cand), {==})
+    Structural.struct_state_valid_bool(nc, nu, abs_sc(nc, ac), cand),
+    all_global_mult_holds(nc, nu, ac, cand),
+    all_nested_abs_mult_holds(nc, nu, ac, cand), {==}, {==})
 
 def constant_slot_cand_of_clauses(+nc: Nat, +nu: Nat, +core: MCS.EffectiveCore<nc>,
     +cand: Semantics.FinCandidate<nc, nu>,

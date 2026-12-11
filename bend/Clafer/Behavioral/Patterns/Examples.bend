@@ -353,16 +353,40 @@ def mb_annotations(+inherited: Bool) -> FinLib.Vec(Modifiers.ModSet, 5n):
       +emp: Modifiers.ModSet = Modifiers.mod_set_empty()
       ObsExamples.vec5(Modifiers.ModSet, emp, emp, both, emp, emp)
 
+def mb_bag_target_count_ow(+obs: Refs.ObsConfig<5n, 9n>, +tgt: FinLib.At(9n),
+    +ow_res: Refs.OwnerResult<5n>) -> Nat:
+  match ow_res:
+    case Refs.NoOwner{}: 0n
+    case Refs.FoundOwner{ow, _, _}:
+      +lv: FinLib.Vec(Bool, 9n) = Refs.obs_live(5n, 9n, obs)
+      +rel: Groups.RelConfig<5n, 9n> = Refs.obs_rel(5n, 9n, obs)
+      +hd2: FinLib.Vec(Bool, 9n) = Groups.head_mask(5n, 9n, rel, ObsExamples.f5_2())
+      +dr_ow: FinLib.Vec(FinLib.Vec(Bool, 9n), 9n) =
+        FinLib.get(FinLib.Vec(FinLib.Vec(Bool, 9n), 9n), 5n, Groups.cfg_deref(5n, 9n, rel), ow)
+      +t_live: Bool = FinLib.get(Bool, 9n, lv, tgt)
+      FinLib.count_true(4n,
+        TracesExamples.vec4(Bool,
+          Bool.and(t_live, Bool.and(FinLib.get(Bool, 9n, lv, f9_2()),
+            Bool.and(FinLib.get(Bool, 9n, hd2, f9_2()),
+              FinLib.get(Bool, 9n, FinLib.get(FinLib.Vec(Bool, 9n), 9n, dr_ow, f9_2()), tgt)))),
+          Bool.and(t_live, Bool.and(FinLib.get(Bool, 9n, lv, f9_3()),
+            Bool.and(FinLib.get(Bool, 9n, hd2, f9_3()),
+              FinLib.get(Bool, 9n, FinLib.get(FinLib.Vec(Bool, 9n), 9n, dr_ow, f9_3()), tgt)))),
+          Bool.and(t_live, Bool.and(FinLib.get(Bool, 9n, lv, f9_4()),
+            Bool.and(FinLib.get(Bool, 9n, hd2, f9_4()),
+              FinLib.get(Bool, 9n, FinLib.get(FinLib.Vec(Bool, 9n), 9n, dr_ow, f9_4()), tgt)))),
+          Bool.and(t_live, Bool.and(FinLib.get(Bool, 9n, lv, f9_5()),
+            Bool.and(FinLib.get(Bool, 9n, hd2, f9_5()),
+              FinLib.get(Bool, 9n, FinLib.get(FinLib.Vec(Bool, 9n), 9n, dr_ow, f9_5()), tgt))))))
+
+def mb_bag_target_count_obs(+fam: MCS.Family<5n>, +obs: Refs.ObsConfig<5n, 9n>, +tgt: FinLib.At(9n)) -> Nat:
+  mb_bag_target_count_ow(obs, tgt, Refs.lookup_owner(5n, fam, ObsExamples.f5_2()))
+
 def mb_bag_target_count(+s: FinLib.At(3n), +tgt: FinLib.At(9n)) -> Nat:
   +core: MCS.EffectiveCore<5n> = Structural.struct_core(5n, mb_model(True{}))
   +fam: MCS.Family<5n> = MCS.core_family(5n, core)
   +obs: Refs.ObsConfig<5n, 9n> = Refs.obs_of_slot(5n, 9n, 2n, core, mb_fixture(True{}, MBBag{}), s)
-  FinLib.count_true(4n,
-    TracesExamples.vec4(Bool,
-      Refs.inherited_deref(5n, 9n, fam, obs, ObsExamples.f5_2(), f9_2(), tgt),
-      Refs.inherited_deref(5n, 9n, fam, obs, ObsExamples.f5_2(), f9_3(), tgt),
-      Refs.inherited_deref(5n, 9n, fam, obs, ObsExamples.f5_2(), f9_4(), tgt),
-      Refs.inherited_deref(5n, 9n, fam, obs, ObsExamples.f5_2(), f9_5(), tgt)))
+  mb_bag_target_count_obs(fam, obs, tgt)
 
 # ---------------------------------------------------------------------------
 # 3. PropertyExamples: feasibility vs universality, nested sibling failure

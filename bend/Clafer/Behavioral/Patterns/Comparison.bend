@@ -38,6 +38,15 @@ def maybe_bool_eq(+a: Maybe<&2, Bool>, +b: Maybe<&2, Bool>) -> Bool:
     case Some{x} Some{y}: Logic.bool_eq(x, y)
     case _ _: False{}
 
+def nested_source_u_ok(+nc: Nat, +nu: Nat, +last: Nat,
+    +ctx: Formula.ObsCtx<nc, nu, last>, +body: Formula.SourceFormula,
+    +s: FinLib.At(1n+last), +u: FinLib.At(nu), +is_live: Bool) -> Bool:
+  match is_live:
+    case False{}: True{}
+    case True{}:
+      Formula.eval_at(nc, nu, last, ctx, True{},
+        Environment.closed_list_env(nu, u), body, FinLib.fin_to_nat(1n+last, s))
+
 def nested_source_us(+nc: Nat, +nu: Nat, +last: Nat,
     +ctx: Formula.ObsCtx<nc, nu, last>, +decl: FinLib.At(nc),
     +body: Formula.SourceFormula, +s: FinLib.At(1n+last),
@@ -48,11 +57,9 @@ def nested_source_us(+nc: Nat, +nu: Nat, +last: Nat,
       match us:
         case FinLib.Cell{u, tl}:
           Bool.and(
-            Logic.imp_bool(
+            nested_source_u_ok(nc, nu, last, ctx, body, s, u,
               Properties.live_in_head_at_slot(nc, nu, last,
-                Formula.obs_trace(nc, nu, last, ctx), decl, s, u),
-              Formula.eval_at(nc, nu, last, ctx, True{},
-                Environment.closed_list_env(nu, u), body, FinLib.fin_to_nat(1n+last, s))),
+                Formula.obs_trace(nc, nu, last, ctx), decl, s, u)),
             nested_source_us(nc, nu, last, ctx, decl, body, s, k, tl))
 
 def nested_source_slots(+nc: Nat, +nu: Nat, +last: Nat,
@@ -73,36 +80,37 @@ def pool_abs_slot_valid(+nc: Nat, +nu: Nat, +last: Nat,
   +sc: Structural.StructCore<nc> = AbstractMult.abs_sc(nc, ac)
   +cand: Semantics.FinCandidate<nc, nu> =
     Snapshot.slot_cand_raw(nc, nu, last, AbstractMult.abs_core(nc, ac), tr, s)
-  Bool.and(
-    Trace.state_valid_bool(nc, nu, Structural.authored_core(nc, sc), cand),
-    Bool.and(
-      Structural.ref_coherent_bool(nc, nu, sc, cand),
-      Bool.and(
-        Structural.inherited_keys_bool(nc, nu, sc, cand),
-        Bool.and(
-          AbstractMult.all_global_mult_holds(nc, nu, ac, cand),
-          AbstractMult.all_nested_abs_mult_holds(nc, nu, ac, cand)))))
+  Bool.and(AbstractMult.all_global_mult_holds(nc, nu, ac, cand),
+    Bool.and(AbstractMult.all_nested_abs_mult_holds(nc, nu, ac, cand),
+      Bool.and(Trace.state_valid_bool(nc, nu, Structural.authored_core(nc, sc), cand),
+        Bool.and(Structural.ref_coherent_bool(nc, nu, sc, cand),
+          Structural.inherited_keys_bool(nc, nu, sc, cand)))))
 
 def pat_eval(+ctx: Formula.ObsCtx<4n, 8n, 3n>, +sign: Bool,
     +env: Environment.ListEnv<8n>, +pat: Patterns.PatKind, +sc: Patterns.Scope, +t: Nat) -> Bool:
   Formula.eval_at(4n, 8n, 3n, ctx, sign, env, Patterns.pattern_expand(pat, sc), t)
 
+def pat_cell_with(+pat: Patterns.PatKind, +rt: Environment.ListEnv<8n>,
+    +cg: Formula.ObsCtx<4n, 8n, 3n>, +cb: Formula.ObsCtx<4n, 8n, 3n>, +col: Nat) -> Bool:
+  +f: Formula.SourceFormula = Patterns.pattern_expand(pat, Examples.pat_scope_of(col))
+  Bool.and(Formula.eval_at(4n, 8n, 3n, cg, True{}, rt, f, 0n),
+    Bool.and(Bool.not(Formula.eval_at(4n, 8n, 3n, cb, True{}, rt, f, 0n)),
+      Bool.and(Bool.not(Formula.eval_at(4n, 8n, 3n, cg, False{}, rt, f, 0n)),
+        Formula.eval_at(4n, 8n, 3n, cb, False{}, rt, f, 0n))))
+
 def pat_cell_ok(+row: Nat, +col: Nat) -> Bool:
+  pat_cell_with(Examples.pat_kind_of(row), FormulaExamples.root_env(),
+    Examples.pat_matrix_ctx(row, True{}), Examples.pat_matrix_ctx(row, False{}), col)
+
+def pat_row_ok(+row: Nat) -> Bool:
   +pat: Patterns.PatKind = Examples.pat_kind_of(row)
-  +sc: Patterns.Scope = Examples.pat_scope_of(col)
   +rt: Environment.ListEnv<8n> = FormulaExamples.root_env()
   +cg: Formula.ObsCtx<4n, 8n, 3n> = Examples.pat_matrix_ctx(row, True{})
   +cb: Formula.ObsCtx<4n, 8n, 3n> = Examples.pat_matrix_ctx(row, False{})
-  Bool.and(pat_eval(cg, True{}, rt, pat, sc, 0n),
-    Bool.and(Bool.not(pat_eval(cb, True{}, rt, pat, sc, 0n)),
-      Bool.and(Bool.not(pat_eval(cg, False{}, rt, pat, sc, 0n)),
-        pat_eval(cb, False{}, rt, pat, sc, 0n))))
-
-def pat_row_ok(+row: Nat) -> Bool:
-  Bool.and(pat_cell_ok(row, 0n),
-    Bool.and(pat_cell_ok(row, 1n),
-      Bool.and(pat_cell_ok(row, 2n),
-        Bool.and(pat_cell_ok(row, 3n), pat_cell_ok(row, 4n)))))
+  Bool.and(pat_cell_with(pat, rt, cg, cb, 0n),
+    Bool.and(pat_cell_with(pat, rt, cg, cb, 1n),
+      Bool.and(pat_cell_with(pat, rt, cg, cb, 2n),
+        Bool.and(pat_cell_with(pat, rt, cg, cb, 3n), pat_cell_with(pat, rt, cg, cb, 4n)))))
 
 def abs_check(+tr: Trace.LassoTrace<4n, 8n, 2n>, +f: Formula.SourceFormula, +t: Nat) -> Bool:
   Formula.eval_at(4n, 8n, 2n, Formula.ObsCtx{tr, Nil{}, Nil{}}, True{}, Examples.absent_env(), f, t)
@@ -192,13 +200,14 @@ def obs_04_rep_ft4() -> Bool:
 
 def obs_04_bag() -> Bool:
   +core: MCS.EffectiveCore<5n> = Structural.struct_core(5n, Examples.mb_model(True{}))
+  +fam: MCS.Family<5n> = MCS.core_family(5n, core)
   +tr: Trace.LassoTrace<5n, 9n, 2n> = Examples.mb_fixture(True{}, Examples.MBBag{})
   +o0: Refs.ObsConfig<5n, 9n> = Refs.obs_of_slot(5n, 9n, 2n, core, tr, TracesExamples.f3_0())
   +o1: Refs.ObsConfig<5n, 9n> = Refs.obs_of_slot(5n, 9n, 2n, core, tr, TracesExamples.f3_1())
-  Bool.and(NatLib.nat_eq(Examples.mb_bag_target_count(TracesExamples.f3_0(), Examples.f9_6()), 2n),
-    Bool.and(NatLib.nat_eq(Examples.mb_bag_target_count(TracesExamples.f3_0(), Examples.f9_7()), 1n),
-      Bool.and(NatLib.nat_eq(Examples.mb_bag_target_count(TracesExamples.f3_1(), Examples.f9_6()), 1n),
-        Bool.and(NatLib.nat_eq(Examples.mb_bag_target_count(TracesExamples.f3_1(), Examples.f9_7()), 2n),
+  Bool.and(NatLib.nat_eq(Examples.mb_bag_target_count_obs(fam, o0, Examples.f9_6()), 2n),
+    Bool.and(NatLib.nat_eq(Examples.mb_bag_target_count_obs(fam, o0, Examples.f9_7()), 1n),
+      Bool.and(NatLib.nat_eq(Examples.mb_bag_target_count_obs(fam, o1, Examples.f9_6()), 1n),
+        Bool.and(NatLib.nat_eq(Examples.mb_bag_target_count_obs(fam, o1, Examples.f9_7()), 2n),
           Bool.and(
             Modifiers.holds_final_target(5n, 9n, 2n, core, tr, ObsExamples.f5_2()),
             Formula.vec_bool_eq(9n,

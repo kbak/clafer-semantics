@@ -131,8 +131,8 @@ def ctx_admits_model_bool(+nc: Nat, +nu: Nat, +last: Nat,
     +core: MCS.EffectiveCore<nc>, +constraints: List<&2, Constraint<nc>>,
     +pctx: Partial.PartCtx<nc, nu, last>) -> Bool:
   Bool.and(
-    Trace.trace_valid_bool(nc, nu, last, core, Partial.part_trace(nc, nu, last, pctx)),
-    all_constraints_hold_bool(nc, nu, last, pctx, constraints))
+    all_constraints_hold_bool(nc, nu, last, pctx, constraints),
+    Trace.trace_valid_bool(nc, nu, last, core, Partial.part_trace(nc, nu, last, pctx)))
 
 def model_asserts_list(+nc: Nat, +nu: Nat, +last: Nat,
     +core: MCS.EffectiveCore<nc>, +cs: List<&2, Constraint<nc>>,
@@ -141,8 +141,8 @@ def model_asserts_list(+nc: Nat, +nu: Nat, +last: Nat,
     case Nil{}: True{}
     case pctx <> rest:
       Bool.and(
-        Logic.imp_bool(ctx_admits_model_bool(nc, nu, last, core, cs, pctx),
-          root_holds_bool(nc, nu, last, pctx, prop)),
+        Bool.or(root_holds_bool(nc, nu, last, pctx, prop),
+          Bool.not(ctx_admits_model_bool(nc, nu, last, core, cs, pctx))),
         model_asserts_list(nc, nu, last, core, cs, prop, rest))
 
 # Universal model assertion: every admitted trace satisfies prop at root t=0.
@@ -159,8 +159,8 @@ def model_counterexample_list(+nc: Nat, +nu: Nat, +last: Nat,
     case Nil{}: False{}
     case pctx <> rest:
       Bool.or(
-        Bool.and(ctx_admits_model_bool(nc, nu, last, core, cs, pctx),
-          Bool.not(root_holds_bool(nc, nu, last, pctx, prop))),
+        Bool.and(Bool.not(root_holds_bool(nc, nu, last, pctx, prop)),
+          ctx_admits_model_bool(nc, nu, last, core, cs, pctx)),
         model_counterexample_list(nc, nu, last, core, cs, prop, rest))
 
 # Existential counterexample: classical Bool.not of interpreted root satisfaction,
@@ -178,8 +178,8 @@ def model_possible_list(+nc: Nat, +nu: Nat, +last: Nat,
     case Nil{}: False{}
     case pctx <> rest:
       Bool.or(
-        Bool.and(ctx_admits_model_bool(nc, nu, last, core, cs, pctx),
-          root_holds_bool(nc, nu, last, pctx, prop)),
+        Bool.and(root_holds_bool(nc, nu, last, pctx, prop),
+          ctx_admits_model_bool(nc, nu, last, core, cs, pctx)),
         model_possible_list(nc, nu, last, core, cs, prop, rest))
 
 # Existential scenario feasibility (Properties.Model.Possible).
@@ -223,9 +223,9 @@ def and_split_use(+a: Bool, +b: Bool, -R: Type,
     case False{}: Logic.false_eq_true_absurd(h, R)
     case True{}: f({==})(h)
 
-def not_imp_eq_and_not(+a: Bool, +b: Bool) ->
-    {Bool.and(a, Bool.not(b)) == Bool.not(Logic.imp_bool(a, b)) : Bool}:
-  match a b:
+def not_or_not_eq_and(+rh: Bool, +adm: Bool) ->
+    {Bool.and(Bool.not(rh), adm) == Bool.not(Bool.or(rh, Bool.not(adm))) : Bool}:
+  match rh adm:
     case False{} False{}: {==}
     case False{} True{}: {==}
     case True{} False{}: {==}
@@ -244,17 +244,17 @@ def counterexample_iff_not_asserts_list(+nc: Nat, +nu: Nat, +last: Nat,
       +ce_r: Bool = model_counterexample_list(nc, nu, last, core, cs, prop, rest)
       +as_r: Bool = model_asserts_list(nc, nu, last, core, cs, prop, rest)
       Equal.trans(Bool,
-        Bool.or(Bool.and(adm, Bool.not(rh)), ce_r),
-        Bool.or(Bool.not(Logic.imp_bool(adm, rh)), Bool.not(as_r)),
-        Bool.not(Bool.and(Logic.imp_bool(adm, rh), as_r)),
+        Bool.or(Bool.and(Bool.not(rh), adm), ce_r),
+        Bool.or(Bool.not(Bool.or(rh, Bool.not(adm))), Bool.not(as_r)),
+        Bool.not(Bool.and(Bool.or(rh, Bool.not(adm)), as_r)),
         Lifetime.bool_or_congr(
-          Bool.and(adm, Bool.not(rh)), Bool.not(Logic.imp_bool(adm, rh)), ce_r, Bool.not(as_r),
-          not_imp_eq_and_not(adm, rh),
+          Bool.and(Bool.not(rh), adm), Bool.not(Bool.or(rh, Bool.not(adm))), ce_r, Bool.not(as_r),
+          not_or_not_eq_and(rh, adm),
           counterexample_iff_not_asserts_list(nc, nu, last, core, cs, prop, rest)),
         Equal.sym(Bool,
-          Bool.not(Bool.and(Logic.imp_bool(adm, rh), as_r)),
-          Bool.or(Bool.not(Logic.imp_bool(adm, rh)), Bool.not(as_r)),
-          Lifetime.bool_not_and(Logic.imp_bool(adm, rh), as_r)))
+          Bool.not(Bool.and(Bool.or(rh, Bool.not(adm)), as_r)),
+          Bool.or(Bool.not(Bool.or(rh, Bool.not(adm))), Bool.not(as_r)),
+          Lifetime.bool_not_and(Bool.or(rh, Bool.not(adm)), as_r)))
 
 # Law 11: Counterexample existence is exact classical negation of model assertion
 # (Properties.Model.counterexample_iff).
@@ -267,8 +267,8 @@ def counterexample_iff_not_asserts(+nc: Nat, +nu: Nat, +last: Nat,
     case BehModel{core, ctxs, cs}:
       counterexample_iff_not_asserts_list(nc, nu, last, core, cs, prop, ctxs)
 
-def and_reassoc_mid(+a: Bool, +b: Bool, +c: Bool) ->
-    {Bool.and(Bool.and(a, b), c) == Bool.and(a, Bool.and(c, b)) : Bool}:
+def and_assoc_l(+a: Bool, +b: Bool, +c: Bool) ->
+    {Bool.and(a, Bool.and(b, c)) == Bool.and(Bool.and(a, b), c) : Bool}:
   match a b c:
     case False{} False{} False{}: {==}
     case False{} False{} True{}: {==}
@@ -291,10 +291,10 @@ def possible_iff_with_scenario_list(+nc: Nat, +nu: Nat, +last: Nat,
       +ac: Bool = all_constraints_hold_bool(nc, nu, last, pctx, cs)
       +rh: Bool = root_holds_bool(nc, nu, last, pctx, prop)
       Lifetime.bool_or_congr(
-        Bool.and(Bool.and(tv, ac), rh), Bool.and(tv, Bool.and(rh, ac)),
+        Bool.and(rh, Bool.and(ac, tv)), Bool.and(Bool.and(rh, ac), tv),
         model_possible_list(nc, nu, last, core, cs, prop, rest),
         model_has_admitted_list(nc, nu, last, core, CRoot{prop} <> cs, rest),
-        and_reassoc_mid(tv, ac, rh),
+        and_assoc_l(rh, ac, tv),
         possible_iff_with_scenario_list(nc, nu, last, core, cs, prop, rest))
 
 # Law 12: Scenario feasibility equals admitting at least one trace after
