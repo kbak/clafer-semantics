@@ -89,6 +89,7 @@ from compile_realization import check_compile_realization
 from constraint_integer import check_constraint_integer
 from constraint_denotation import check_constraint_denotation
 from constraint_predicates import check_constraint_predicates
+from compile_constraint_meaning import check_compile_constraint_meaning
 
 
 SLICES = (
@@ -167,6 +168,7 @@ SLICES = (
     check_constraint_integer,
     check_constraint_denotation,
     check_constraint_predicates,
+    check_compile_constraint_meaning,
 )
 
 

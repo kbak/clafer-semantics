@@ -87,6 +87,7 @@ work through DPGraph, FormalCD and Clafer.
 | [Integer extraction and version navigation](../Clafer/BendConstraintInteger.lean) | [Binding](Clafer/constraint_integer/Binding.bend), [fragment](Clafer/constraint_integer/Fragment.bend), [navigation](Clafer/constraint_integer/Navigation.bend), [comparison](Clafer/constraint_integer/Compare.bend), [laws](Clafer/constraint_integer/LAWS.bend) | Support integer bindings with widening and singleton extraction, well-formed Appendix 6 navigation fragment with 1..1 defaults, derived operand/comparison definedness without Figure 21 VC guards and Q7 `display >= server` comparison |
 | [Constraint environments and core denotation](../Clafer/BendConstraintDenotation.lean) | [Environment](Clafer/constraint_denotation/Environment.bend), [denotation](Clafer/constraint_denotation/Denotation.bend), [sugar](Clafer/constraint_denotation/Sugar.bend), [collections](Clafer/constraint_denotation/CollectionMeaning.bend), [empty](Clafer/constraint_denotation/Empty.bend), [definedness](Clafer/constraint_denotation/Defined.bend), [laws](Clafer/constraint_denotation/LAWS.bend) | Shared-object environments with lexical scope pushing, relational partial denotation over all Boolean, integer, unary-set and binary-relation constructors (with Q3 ordinary intersection, explicit span reduction and singleton extraction), derived sugar/collection/empty/definedness laws and Appendix 6 version denotation |
 | [Constraint invariance and predicate meanings](../Clafer/BendConstraintPredicates.lean) | [Invariance](Clafer/constraint_predicates/Invariance.bend), [renaming](Clafer/constraint_predicates/Renaming.bend), [support](Clafer/constraint_predicates/Support.bend), [predicate](Clafer/constraint_predicates/Predicate.bend), [repeated](Clafer/constraint_predicates/Repeated.bend), [laws](Clafer/constraint_predicates/LAWS.bend) | Link-equivalence reduction, coherent repeated-map invariance, observable denotation/environment/support congruence, widening-path irrelevance, lexical alpha-renaming, explicit external-domain predicate closure and interpretation, and repeated-occurrence idempotence |
+| [Compiled constraint meaning](../Clafer/BendCompileConstraintMeaning.lean) | [Admissible](Clafer/compile_constraint_meaning/Admissible.bend), [bridge](Clafer/compile_constraint_meaning/Bridge.bend), [source](Clafer/compile_constraint_meaning/Source.bend), [laws](Clafer/compile_constraint_meaning/LAWS.bend) | Actual support-binding admissibility and coherence, local-bank inclusion discharge with explicit primitive realization, formula and glued declaration-image satisfaction, compiled-bank equivalence and selected whole-model correspondence |
 | [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) | Root model/checker/laws/proofs | [Local multiplicity representation and checks](../docs/bend-multiplicity.md) |
 | [BendInitializer](../Clafer/Examples/BendInitializer.lean) | [initializer](initializer/model.bend) | [Initializer representation and checks](../docs/bend-initializer.md) |
 
@@ -493,6 +494,26 @@ representation against `Clafer.Constraints.DenotationInvariance`,
 neither this mathematical correspondence nor the bounded Lean/Bend comparison
 and external-domain mutation claims cross-language compiler equivalence or
 whole-compilation constraint-meaning preservation.
+
+Compiled constraint meaning connects generated `Compile` support bindings,
+referent gluing and selected inherited realization to derived source-constraint
+predicate meanings. Repeated class and map occurrences resolve to identical
+allocated roles with preserved original links and full-binding equality (keeping
+isolated vertices and duplicate occurrences observable rather than reducing
+bindings to argument bags). Generated local declarations discharge inclusion
+admissibility while primitive-integer domain realization, external binder
+domains, typing, rootedness and declaration disjointness remain explicit,
+yielding bidirectional equivalence for compiled constraint formulas, glued
+declaration-image members, authored constraint satisfaction and selected whole
+models. Because Bend's native equality lacks Lean's function extensionality and
+proof irrelevance, admissibility and whole-model correspondence package explicit
+affine supplies and observable coherence without restricting carriers or
+conflating undefinedness with falsehood. The Lean correspondence in
+[BendCompileConstraintMeaning](../Clafer/BendCompileConstraintMeaning.lean)
+matches the representation against `Clafer.Compile.ConstraintMeaning`; neither
+this mathematical correspondence nor the bounded Lean/Bend comparison and
+missing-item constraint mutation claims cross-language compiler equivalence or
+reflection along arbitrary DP morphisms.
 
 After the normal Lean build, run `python3 bend/check.py` from the repository root.
 The [setup instructions](../CONTRIBUTING.md#bend-validation) and existing
