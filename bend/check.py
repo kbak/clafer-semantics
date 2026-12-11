@@ -526,6 +526,72 @@ def check_behavioral_observation(command, environment, out):
     run_slice(BEHAVIORAL_OBSERVATION_SPEC, command, environment, out)
 
 
+BEHAVIORAL_PATTERNS_SPEC = SliceSpec(
+    name='behavioral_patterns',
+    label='Clafer/Behavioral/Patterns modifiers, transitions, 30-cell patterns, properties, absent refs and abstract multiplicity',
+    directory='Clafer/Behavioral/Patterns',
+    modules=(
+        'Modifiers.bend',
+        'Transitions.bend',
+        'Patterns.bend',
+        'Properties.bend',
+        'AbstractMult.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'stable_iff_adjacent',
+        'effective_modifier_monotone',
+        'final_implies_final_target',
+        'modifier_expand_agrees',
+        'transition_precondition_step_agrees',
+        'transition_chain_sequence_agrees',
+        'transition_chain_expand_agrees',
+        'pattern_expand_agrees_all_30',
+        'pattern_response_interval_and_first_opener',
+        'd2_pattern_regressions',
+        'counterexample_iff_not_asserts',
+        'possible_iff_with_scenario',
+        'constraint_root_and_nested_holds',
+        'absent_deref_and_capture_empty',
+        'next_equal_value_requires_live',
+        'next_distinct_and_disappearance_contradiction',
+        'absent_arithmetic_vs_value_transition',
+        'abstract_mult_source_and_omitted',
+        'abstract_mult_valid_iff_global_and_snapshot',
+        'observations',
+    ),
+    expected=[1, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 1, 1, 0, 1, 1, 0, 0, 0],
+    mutated=[1, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0],
+    mutation_file='Clafer/Behavioral/Patterns/Candidate.bend',
+    mutation_before='def d2_corrected_patterns() -> Bool:\n  True{}',
+    mutation_after='def d2_corrected_patterns() -> Bool:\n  False{}',
+    mutation_location='d2_pattern_regressions',
+    lean_oracle='tests/bend_behavioral_patterns_comparison.lean',
+    mutant_files=(
+        'Modifiers.bend',
+        'Transitions.bend',
+        'Patterns.bend',
+        'Properties.bend',
+        'AbstractMult.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{Modifiers,Properties,Transitions,Patterns,AbsentReference,AbstractMultiplicity}',
+)
+
+
+# [itest->req~behavioral-structural-compatibility~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_patterns(command, environment, out):
+    run_slice(BEHAVIORAL_PATTERNS_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
@@ -536,6 +602,7 @@ SLICES = (
     check_behavioral_traces,
     check_behavioral_formulas,
     check_behavioral_observation,
+    check_behavioral_patterns,
 )
 
 
