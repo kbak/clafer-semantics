@@ -9,6 +9,7 @@ def divide_values(a: Nat, b: Nat) -> Model.Observation:
       Model.Scalar{Nat.div(a, 1n+p)}
 
 # Defined empty collections coerce to zero; undefined operands propagate.
+# [impl->req~behavioral-integer-coercion~1]
 def divide(a: Model.Observation, b: Model.Observation) -> Model.Observation:
   match a b:
     case Model.Undefined{} _:
@@ -26,7 +27,7 @@ def divide(a: Model.Observation, b: Model.Observation) -> Model.Observation:
     case Model.Scalar{x} Model.Scalar{y}:
       divide_values(x, y)
 
-# [impl->req~bend-initializer-guard~1]
+# [impl->req~behavioral-integer-arithmetic~1]
 # Pure expression denotation, shared by the proposition and decision procedure.
 def eval(expr: Model.Expr) -> Model.Observation:
   match expr:

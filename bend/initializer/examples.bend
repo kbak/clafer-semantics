@@ -3,7 +3,7 @@ import ./model.bend as Model
 import ./eval.bend as Eval
 import ./checker.bend as Checker
 
-# [utest->req~bend-initializer-guard~1]
+# [utest->req~behavioral-integer-arithmetic~1]
 def zero_divisor() ->
     {Eval.eval(Model.Divide{Model.Literal{6n}, Model.Literal{0n}}) == Model.Undefined{} : Model.Observation}:
   {==}
@@ -12,6 +12,7 @@ def zero_over_zero() ->
     {Eval.eval(Model.Divide{Model.Literal{0n}, Model.Literal{0n}}) == Model.Undefined{} : Model.Observation}:
   {==}
 
+# [utest->req~behavioral-structural-compatibility~1]
 def absent_undefined() ->
     {Checker.check(Model.Divide{Model.Literal{6n}, Model.Literal{0n}}, False{}, 3n) == True{} : Bool}:
   {==}
@@ -26,6 +27,7 @@ def defined_empty() -> {Eval.eval(Model.EmptyExpr{}) == Model.EmptyValue{} : Mod
 def empty_is_not_scalar() -> {Checker.check(Model.EmptyExpr{}, True{}, 0n) == False{} : Bool}:
   {==}
 
+# [utest->req~behavioral-integer-coercion~1]
 def empty_numerator() ->
     {Eval.eval(Model.Divide{Model.EmptyExpr{}, Model.Literal{2n}}) == Model.Scalar{0n} : Model.Observation}:
   {==}

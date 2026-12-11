@@ -1,0 +1,43 @@
+# Bend
+
+Parallel formalization on the `bend-v2` integration branch; Bend topic PRs target
+`bend-v2`. Lean 4 on `main` owns the infinite-universe classical metatheory
+(arbitrary carriers, `Prop`, `Set`, classical choice and colimits). Bend 2 on
+`bend-v2` owns a clean, `Data`-first executable and algebraic formalization
+organized by layer (`Common/`, then `DPGraph/`, `FormalCD/` and `Clafer/`),
+verified by BendTT kernel proofs, single-site mutation gates and direct comparisons
+against canonical Lean oracles — with zero `Bend*.lean` shadow correspondence files.
+
+The [shared intent](../docs/intent.md), [requirements](../docs/spec.md) and
+[source map](../docs/sources.md) own the semantics.
+
+| Lean oracle / scope | Bend declarations | Delivered boundary |
+| --- | --- | --- |
+| [BendMultiplicity](../Clafer/Examples/BendMultiplicity.lean) (`Clafer.Verification.Finite`) | [model](model.bend), [checker](checker.bend), [LAWS](LAWS.bend), [PROOF](PROOF.bend), [examples](examples.bend) | [Local multiplicity representation and checks](../docs/bend-multiplicity.md): finite canonical containment forests, independent `Allowed`/`Every` meaning, soundness/completeness proofs, exhaustive Lean comparison and global-total mutation gate |
+| [BendInitializer](../Clafer/Examples/BendInitializer.lean) (`Clafer.Behavioral.InitializerCandidate`) | [model](initializer/model.bend), [eval](initializer/eval.bend), [checker](initializer/checker.bend), [LAWS](initializer/LAWS.bend), [PROOF](initializer/PROOF.bend), [examples](initializer/examples.bend) | [Initializer representation and checks](../docs/bend-initializer.md): nonnegative partial division with empty-sum coercion, independent `Guarded` meaning, soundness/completeness proofs, Lean/oracle comparison and strict-definedness mutation gate |
+| BendTT kernel safety & type-theory controls | [eta](kernel/eta.bend), [extensionality](kernel/extensionality/PROOF.bend), [kernel checks](kernel_checks.py), [runtime](runtime.py) | Constructor-field function eta regression, direct BendTT false-equation rejection, axiom/adequacy audit of the pinned eta-enabled kernel (`kernel-adequacy.patch`), and proved function-extensionality and erasure obstruction witnesses |
+| Shared `Data`-first primitives (`Common/`) | `Common/` | Shared `Data`-first algebraic helpers, decidable equality, list/set operations and canonical witness utilities reused across `DPGraph/`, `FormalCD/` and `Clafer/` layers with BendTT proofs, mutation gates and direct Lean oracle comparisons |
+
+Every Bend slice preserves the accepted semantic contracts without duplicating
+Lean's infinite-universe classical metatheory:
+- **BendTT kernel proofs**: `LAWS.bend` states independent obligations and
+  `PROOF.bend` proves them without proof holes, unsafe definitions or foreign
+  assumptions, rechecked directly with the audited BendTT kernel.
+- **Single-site mutation gates**: isolated mutations modify only the executable
+  implementation/checker while keeping independent meanings, laws and proofs
+  byte-identical, confirming semantic disagreement and proof failure at the exact
+  intended obligation before rechecking originals.
+- **Direct canonical Lean oracle comparisons**: executable harnesses compare Bend
+  observations directly against canonical Lean definitions and independent oracles
+  without introducing a `Bend*.lean` shadow codebase.
+
+Bend artifacts link to the same semantic requirements in [spec.md](../docs/spec.md)
+as Lean. This index and GitHub issues record delivered boundaries and gaps; a trace
+link does not mean an entire requirement is delivered in each language, and bounded
+comparison does not establish cross-language equivalence.
+
+After the normal Lean build, run `python3 bend/check.py` from the repository root.
+The [setup instructions](../CONTRIBUTING.md#bend-validation) and
+[toolchain assurance notes](../docs/bend-multiplicity.md#toolchain-and-assurance)
+apply to every slice. Tools and evidence stay outside source; `--cache`/`--out` or
+`CLAFER_BEND_CACHE`/`CLAFER_BEND_EVIDENCE` select their locations.

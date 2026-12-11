@@ -8,10 +8,85 @@ from pathlib import Path
 import re
 import shutil
 import tempfile
+import time
 
+from initializers import check_initializers
+from kernel_checks import check_kernel
+from parallel import resolve_jobs, run_slices
+from runner import SliceSpec, run_slice
 from runtime import HERE, ROOT, digest, prepare
 from support import run, verdict
-from initializers import check_initializers
+
+
+COMMON_SPEC = SliceSpec(
+    name='common',
+    label='Common primitives (Nat/Int/Fin/List/Range)',
+    directory='Common',
+    modules=(
+        'Logic.bend',
+        'Nat.bend',
+        'Int.bend',
+        'Fin.bend',
+        'List.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'bool_eq_refl',
+        'bool_eq_sound',
+        'bool_eq_complete',
+        'true_unique',
+        'nat_eq_refl',
+        'nat_eq_sound',
+        'nat_eq_complete',
+        'le_sound',
+        'le_complete',
+        'in_range_sound',
+        'in_range_complete',
+        'int_eq_refl',
+        'int_eq_sound',
+        'int_eq_complete',
+        'int_tdiv_zero',
+        'fin_eq_refl',
+        'fin_eq_sound',
+        'fin_eq_complete',
+        'vec_ext',
+        'str_eq_refl',
+        'candidate_range_exact',
+        'observations',
+    ),
+    expected=[1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 0],
+    mutated=[1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1],
+    mutation_file='Common/Candidate.bend',
+    mutation_before='def check_upper_bounds() -> Bool:\n  True{}',
+    mutation_after='def check_upper_bounds() -> Bool:\n  False{}',
+    mutation_location='candidate_range_exact',
+    lean_oracle='tests/bend_common_comparison.lean',
+    mutant_files=(
+        'Logic.bend',
+        'Nat.bend',
+        'Int.bend',
+        'Fin.bend',
+        'List.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Common (Nat/Int/Fin/List/Range)',
+)
+
+
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~behavioral-integer-arithmetic~1]
+def check_common(command, environment, out):
+    run_slice(COMMON_SPEC, command, environment, out)
+
+
+SLICES = (
+    check_initializers,
+    check_common,
+)
 
 
 def candidates():
@@ -38,7 +113,10 @@ def evaluate(command, directory, environment, cases, log):
 
 def mutate(source):
     """Replace only checker code, retaining the independent meaning and laws."""
-    before = source[:source.index("# [impl->req~bend-local-multiplicity~1]")]
+    marker = "def check("
+    if source.count(marker) != 1:
+        raise RuntimeError("Missing unique multiplicity checker mutation site")
+    before = source[:source.index(marker)]
     return before + '''def total(xs: List<&2, Nat>) -> Nat:
   match xs:
     case Nil{}:
@@ -58,17 +136,22 @@ def check(+xs: List<&2, Nat>, mode: Model.Mode) -> Bool:
 '''
 
 
-# [itest->req~bend-local-multiplicity~1]
-def check(out, cache):
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check(out, cache, jobs=None):
+    workers = resolve_jobs(jobs)
     out = Path(out).resolve()
     if out.is_relative_to(ROOT):
-        raise ValueError("Keep experiment evidence outside the repository")
+        raise ValueError("Keep Bend evidence outside the repository")
     out.mkdir(parents=True, exist_ok=False)
     command, environment = prepare(cache)
     original = out / "original"
     original.mkdir()
-    for source in HERE.glob("*.bend"):
-        shutil.copyfile(source, original / source.name)
+    for source in HERE.rglob("*.bend"):
+        destination = original / source.relative_to(HERE)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+    check_kernel(command, environment, out, cache)
     verdict(command, original / "PROOF.bend", environment, out / "proof.log")
     verdict(command, original / "examples.bend", environment, out / "examples.log")
     # Retain the elaboration consumed by BendTT for inspection as well as its verdict.
@@ -111,7 +194,11 @@ def check(out, cache):
         "cases": len(cases), "agreement": True, "global_mutation_rejected": True,
         "cross_language_equivalence_proved": False}, indent=2) + "\n")
     print("Bend kernel proofs, Lean comparison and global-count mutation passed.", flush=True)
-    check_initializers(command, environment, out)
+    started = time.monotonic()
+    print(f"[bend] Running {len(SLICES)} slice checks across {min(workers, len(SLICES))} workers.", flush=True)
+    timings = run_slices(SLICES, command, environment, out, jobs=workers)
+    slowest = ", ".join(f"{name}={secs:.1f}s" for name, secs in sorted(timings, key=lambda x: -x[1])[:5])
+    print(f"[bend] All {len(SLICES)} slice checks passed in {time.monotonic() - started:.1f}s (slowest: {slowest}).", flush=True)
 
 
 if __name__ == "__main__":
@@ -119,6 +206,7 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, default=os.environ.get("CLAFER_BEND_EVIDENCE"))
     parser.add_argument("--cache", type=Path, default=Path(os.environ.get(
         "CLAFER_BEND_CACHE", str(Path.home() / ".cache/clafer-bend"))))
+    parser.add_argument("--jobs", type=int, default=None)
     args = parser.parse_args()
     output = args.out or Path(tempfile.mkdtemp(prefix="clafer-bend-evidence-")) / "run"
-    check(output, args.cache)
+    check(output, args.cache, jobs=args.jobs)
