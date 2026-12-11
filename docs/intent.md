@@ -162,16 +162,26 @@ the source revision separately from the paper. Research snapshots follow
 
 Needs: req
 
-## Evaluate alternative formalization tools on bounded experiments
+## Parallel Bend formalization
 
-`intent~formalization-experiments~1`
+`intent~parallel-bend-formalization~1`
 
-Use small, isolated experiments to assess alternative languages against known
-Clafer semantic boundaries and the existing Lean baseline. Keep their assumptions,
-proof scope, comparison evidence and maintenance status explicit. The
-[Bend multiplicity](bend-multiplicity.md) and
-[initializer guard](bend-initializer.md) slices evaluate independent meaning,
-checker correctness and mutation diagnostics without replacing the Lean foundation.
+Develop a parallel Bend 2 formalization of the accepted Clafer semantics alongside
+Lean 4, with clear architectural separation. Lean 4 owns the infinite-universe
+classical metatheory; Bend 2 lives alongside it on `main` and provides a clean,
+`Data`-first executable and algebraic formalization across
+`DPGraph -> FormalCD -> Clafer` (including adopted behavioral slices), verified by
+BendTT kernel proofs, single-site mutation gates, and direct comparisons against
+canonical Lean oracles rather than a `Bend*.lean` shadow codebase. The
+[Bend index](../bend/README.md) records delivered boundaries, representation
+choices, and proof limits.
+
+Reuse the shared requirements, semantic documents, source citations and decision
+history. Add Bend-specific notes only for representations, proof boundaries and
+explicit differences. Native trace links identify declarations; shared IDs and
+bounded comparisons do not themselves prove cross-language equivalence. Preserve
+the accepted semantic contracts and independent meanings without silently weakening
+checks or coverage.
 
 Needs: req
 

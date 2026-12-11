@@ -1,0 +1,39 @@
+--- a/bendtt.lean
++++ b/bendtt.lean
+@@ -9236,2 +9236,36 @@
+ example := @ExecutableOrder.join_trans
+ #print axioms ExecutableOrder.join_trans
++
++-- Clafer Semantics addition: equality adequacy for the revised kernel.
++-- Extends the reference without changing its checker or other safety proofs.
++
++open Quan Term ErasedReduction ExecutableOrder NewFitsInversion
++
++namespace Revised
++
++theorem rfl_join (h : Typed bk Γ Rfl (Eql a b A)) : Join bk a b := by
++  obtain ⟨_, ⟨x, y, _, rfl, hxy⟩, hf, _⟩ := gen h
++  have ⟨hxa, hyb, _⟩ := join_eql (new_fits_conv hf join_refl (by simp [former]))
++  exact join_trans (join_symm hxa) (join_trans hxy hyb)
++
++theorem canon_eql (wt : Revised.WellTyped bk) (v : Value bk t)
++    (h : Typed bk [] t (Eql a b A)) : t = Rfl ∧ Join bk a b := by
++  have hf := value_form wt v h join_refl (by simp [Rigid, former])
++  cases v <;> simp [tform, former, ↓tform_call] at hf ⊢
++  exact rfl_join h
++
++-- Same premises as the current BendTT adequacy theorem; conversion is Join.
++theorem adequate (ok : checkBook bk = .ok ()) (hc : Closed t)
++    (hl : Term.Live bk t) (ht : Typed bk [] t T) (he : Join bk T (Eql a b A)) :
++    Join bk a b := by
++  have ⟨wt, lv⟩ := book_check ok
++  obtain ⟨_, _, hv, ht⟩ := value_reached_of_data_exposure
++    (FullDataSafety.typed_data_exposure wt) wt lv (halts bk t lv hc hl) ht
++  exact (canon_eql wt hv (.conv ht (.conv he))).2
++
++end Revised
++
++#print axioms Revised.adequate
++
++#print axioms Revised.rfl_join
++#print axioms Revised.canon_eql

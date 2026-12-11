@@ -67,6 +67,16 @@ testing rejection as well as the permitted graph.
 The shared check command must fail if any
 validation stage fails. This includes the DP-graph definitions, proofs and examples.
 
+Full validation also requires the [Bend proof, comparison and mutation gates](../CONTRIBUTING.md#bend-validation),
+including the retained [multiplicity](bend-multiplicity.md#lean-comparison-and-mutation)
+and [initializer](bend-initializer.md#lean-comparison-and-mutation) witnesses.
+Pin and verify tool identities, recheck proofs with BendTT, and retain diagnostics
+and elaborated kernel input outside source. Mutations must preserve the independent
+meaning, laws and proofs, exhibit the intended semantic disagreement, and fail the
+intended proof obligation; unrelated failures do not qualify. Recheck the originals.
+No proof holes, unsafe dependencies or foreign assumptions may discharge these
+obligations. Bounded comparisons do not establish cross-language equivalence.
+
 Run module discovery and its Python regressions before toolchain/dependency setup;
 make that preflight available separately for development feedback. Report elapsed
 time for build, kernel-check and test stages, identifying every kernel-checked
@@ -172,13 +182,13 @@ maintains intent and requirements with OFT links and a nonempty scope. CI checks
 pull requests using the base branch's scope and retains evidence; first adoption
 explicitly checks the candidate baseline and requires review. Exit 4 retains
 semantic review as pending. Failed checks block the CI job.
-Lean implementation, proof and test coverage tags are imported from actual source
+Lean and Bend implementation, proof and test coverage tags are imported from actual source
 comments with original paths and lines. Use those source annotations as the
 authoritative coverage links, without a duplicate Markdown declaration index.
 Preserve mathematical explanations, assumptions and source correspondence in
 the existing topic contracts and source map. Documents that fulfill documentation
 requirements retain their own annotations. Require the source-import regression
-to reject tooling that drops Lean tags.
+to reject tooling that drops either language's tags.
 The explicitly approved public-root migration expands only baseline `inputs`
 and `review_paths` to `["."]`, preserving every other policy field and the actual
 baseline commit. CI recognizes the exact original and migrated scope identities,
@@ -498,8 +508,9 @@ preservation remain independent downstream obligations.
 
 Covers:
 - `intent~formalization-foundation~1`
+- `intent~parallel-bend-formalization~1`
 
-Needs: impl, proof, utest
+Needs: impl, proof, utest, itest
 
 ## Behavioral initializer contract and supported forms
 
@@ -705,8 +716,9 @@ specified separately below.
 
 Covers:
 - `intent~formalization-foundation~1`
+- `intent~parallel-bend-formalization~1`
 
-Needs: impl, proof, utest
+Needs: impl, proof, utest, itest
 
 ## Behavioral mathematical arithmetic
 
@@ -731,8 +743,9 @@ aggregate semantics or an Alloy/Choco encoding-correctness theorem.
 
 Covers:
 - `intent~formalization-foundation~1`
+- `intent~parallel-bend-formalization~1`
 
-Needs: impl, proof, utest
+Needs: impl, proof, utest, itest
 
 ## Behavioral finite integer aggregates
 
@@ -3091,6 +3104,7 @@ obligations without changing this guarded historical satisfaction relation.
 
 Covers:
 - `intent~formalization-foundation~1`
+- `intent~parallel-bend-formalization~1`
 
 Needs: impl, proof
 
@@ -3154,8 +3168,9 @@ certificate is claimed without a separate construction and verification theorem.
 
 Covers:
 - `intent~formalization-foundation~1`
+- `intent~parallel-bend-formalization~1`
 
-Needs: impl, proof, utest
+Needs: impl, proof, utest, itest
 
 ## Structural checker boundary and mutation witnesses
 
@@ -3177,9 +3192,10 @@ production generation and solver integration remain outside this checker contrac
 
 Covers:
 - `intent~formalization-foundation~1`
+- `intent~parallel-bend-formalization~1`
 - `intent~traceable-contributions~1`
 
-Needs: impl, proof, utest
+Needs: impl, proof, utest, itest
 
 ## Selected inherited field and explicit abstract realization
 
@@ -3862,76 +3878,3 @@ Covers:
 - `intent~formalization-foundation~1`
 
 Needs: impl, proof
-
-## Bend local multiplicity
-
-`req~bend-local-multiplicity~1`
-
-Maintain an isolated experiment under `experimental/bend/` for the canonical
-finite basic-containment domain in the [experiment contract](bend-multiplicity.md).
-Represent every finite list of natural child counts, including empty parent
-collections and zero-child parents, with ownership and distinct identities
-built in. State optional `0..1` and mandatory `1..1` obligations independently
-of checker output. Prove both directions of acceptance iff every parent's
-count satisfies its selected bound, without a fixed carrier bound, proof holes,
-unsafe definitions or foreign assumptions. Recheck using pinned Bend `--verdict`.
-
-Expand the same candidates into the existing Lean structural checker. Compare
-both modes exhaustively for zero through three parents and zero through three
-children per parent, retaining rejects and independent expected outcomes.
-Check phone/camera counts `0`, `1`, `2`, empty parents, and exact-one `[1,1]`
-versus `[2,0]`. In an isolated copy replace only the checker with global-total
-counting: require a valid executable mutant, its wrong cross-parent result,
-and failure of the unchanged general proof at its soundness obligation.
-Require the original proof to pass again. Parse errors, missing prerequisites,
-timeouts and unrelated proof failures do not qualify as mutation detection.
-
-Pin tools and retain source-linked evidence outside the repository. Native Bend
-comment tracing and the complete experiment must run through the normal full
-validation; preserve existing Lean module ownership, kernel and coverage checks.
-No cross-language equivalence, full Clafer semantics, runtime verification or
-production Bend API is claimed. Initializers and temporal semantics remain out
-of scope.
-
-Covers:
-- `intent~formalization-experiments~1`
-- `intent~traceable-contributions~1`
-
-Needs: impl, proof, utest, itest
-
-## Bend initializer presence guard
-
-`req~bend-initializer-guard~1`
-
-Maintain the CPU-only [initializer slice](bend-initializer.md) for one optional
-scalar reference in a fixed resolved context. Distinguish undefined, defined
-empty and singleton RHS observations. Support all finite expression trees of
-nonnegative natural literals, empty collections and division, using the adopted
-empty-sum coercion, propagation of undefined operands and undefined zero division.
-State the declaration guard independently of the Boolean checker: absence imposes
-no RHS obligation; presence requires a defined singleton equal to the target.
-Prove soundness and completeness for every expression/presence/target input
-against this meaning composed with the partial evaluator, without assumed RHS
-definedness, proof holes or unsafe dependencies. Recheck both laws with BendTT.
-
-Compare the exact expressions and inputs described in the contract using Lean's
-existing partial arithmetic and a proved bridge to `Initializers.Candidate.Guarded`.
-Require both partial observations and acceptance to agree with an independent
-oracle. Cover actual `6/0`, `0/0`, nested undefined operands, defined empty versus
-singleton zero, nonexact division, and matching/mismatching targets.
-
-Replace only the checker in an isolated copy with one that requires RHS
-definedness even when absent. Require a well-typed mutant, unchanged arithmetic
-observations, the wrong rejection of absent `6/0`, and failure of the unchanged
-completeness proof at its guard helper. Keep evaluator, meaning, laws and proofs
-unchanged, then recheck the original. Unrelated failures do not qualify.
-
-Retain native source trace links and the normal full validation gates. Use the
-existing pinned CPU tooling. No cross-language equivalence, independent proof
-of the division algorithm, full initializer semantics or GPU execution is claimed.
-
-Covers:
-- `intent~formalization-experiments~1`
-- `intent~traceable-contributions~1`
-
-Needs: impl, proof, utest, itest

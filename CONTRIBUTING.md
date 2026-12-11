@@ -42,8 +42,11 @@ python -m pip install -r requirements/intentbond.txt -r requirements/documentati
 ib install-oft
 ```
 
-Before editing, retain the baseline commit (`git merge-base HEAD origin/main` on
-a feature branch; the starting `HEAD` on main). Keep the affected intent,
+Topic PRs (both Lean and Bend) target `main`, keeping shared semantic
+documentation authoritative.
+
+Before editing, retain the baseline commit (`git merge-base HEAD origin/main`).
+Keep the affected intent,
 requirements, source/proof references, and checks consistent. Run:
 
 ```sh
@@ -95,7 +98,7 @@ mathematical claims. Frozen change records remain under their retention policy;
 link checks cover living documentation.
 
 CI selects documentation or full validation before expensive toolchain setup,
-and runs IntentBond on pull requests and main. Follow the
+and runs IntentBond on pull requests and on `main`. Follow the
 [scope-selection rules](docs/traceability.md#scope-selection) for baseline policy,
 first adoption and the exact public-root expansion. Local checks against the
 historical baseline require the independently approved scope via `--scope`.
@@ -177,15 +180,16 @@ directory), outside source; CI retains them with IntentBond evidence. Writable
 Alloy runtimes and comparison outputs are isolated per worker. This parallelizes
 execution without caching test verdicts or reducing candidate enumeration.
 
-### Bend experiment validation
+### Bend validation
 
-The full check also runs the Bend [multiplicity](docs/bend-multiplicity.md) and
-[initializer guard](docs/bend-initializer.md) slices on CPU.
+The full check also runs all [Bend](bend/README.md) proof, comparison and mutation
+gates.
 Its setup currently supports Linux x86_64 and requires Python 3.12+, elan and a
-C toolchain. It downloads checksum-pinned Bend and Bun archives and builds BendTT
-using Lean 4.34.0 alongside the repository's own Lean version. The first run needs
-network access; subsequent runs verify cached tool identities. Set
-`CLAFER_BEND_CACHE` to an external tools directory and optionally
+C toolchain. It downloads checksum-pinned Bend, eta-enabled BendTT kernel source
+and Bun archives, applies the local equality-adequacy patch, audits kernel safety
+axioms, and builds BendTT using Lean 4.34.0 alongside the repository's own Lean
+version. The first run needs network access; subsequent runs verify cached tool
+identities. Set `CLAFER_BEND_CACHE` to an external tools directory and optionally
 `CLAFER_BEND_EVIDENCE` to a fresh external evidence directory. Documentation-only
 validation does not provision or run Bend.
 
@@ -279,8 +283,8 @@ in public issue comments and leave board changes to a maintainer.
 ### Behavioral integration
 
 Structural and behavioral contributions use topic branches from `main` and PRs
-back to `main`, with `Closes #N`. The temporary `behavioral` integration branch
-is retired. Capture the main baseline explicitly and use the standard validation
+back to `main`, with `Closes #N`. The temporary `behavioral` and `bend-v2`
+integration branches are retired. Capture the main baseline explicitly and use the standard validation
 wrapper; source, workflow and contributor-instruction changes require full checks.
 
 The [behavioral profile contract](docs/behavioral-profile.md) continues to own the

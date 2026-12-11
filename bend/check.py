@@ -1,0 +1,864 @@
+"""Check Bend proofs, compare exact Lean candidates, and challenge a mutation."""
+
+import argparse
+import itertools
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import tempfile
+import time
+
+from initializers import check_initializers
+from kernel_checks import check_kernel
+from parallel import resolve_jobs, run_slices
+from runner import SliceSpec, run_slice
+from runtime import HERE, ROOT, digest, prepare
+from support import run, verdict
+
+
+COMMON_SPEC = SliceSpec(
+    name='common',
+    label='Common primitives (Nat/Int/Fin/List/Range)',
+    directory='Common',
+    modules=(
+        'Logic.bend',
+        'Nat.bend',
+        'Int.bend',
+        'Fin.bend',
+        'List.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'bool_eq_refl',
+        'bool_eq_sound',
+        'bool_eq_complete',
+        'true_unique',
+        'nat_eq_refl',
+        'nat_eq_sound',
+        'nat_eq_complete',
+        'le_sound',
+        'le_complete',
+        'in_range_sound',
+        'in_range_complete',
+        'int_eq_refl',
+        'int_eq_sound',
+        'int_eq_complete',
+        'int_tdiv_zero',
+        'fin_eq_refl',
+        'fin_eq_sound',
+        'fin_eq_complete',
+        'vec_ext',
+        'str_eq_refl',
+        'candidate_range_exact',
+        'observations',
+    ),
+    expected=[1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 0],
+    mutated=[1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1],
+    mutation_file='Common/Candidate.bend',
+    mutation_before='def check_upper_bounds() -> Bool:\n  True{}',
+    mutation_after='def check_upper_bounds() -> Bool:\n  False{}',
+    mutation_location='candidate_range_exact',
+    lean_oracle='tests/bend_common_comparison.lean',
+    mutant_files=(
+        'Logic.bend',
+        'Nat.bend',
+        'Int.bend',
+        'Fin.bend',
+        'List.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Common (Nat/Int/Fin/List/Range)',
+)
+
+
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~behavioral-integer-arithmetic~1]
+def check_common(command, environment, out):
+    run_slice(COMMON_SPEC, command, environment, out)
+
+
+DPGRAPH_SPEC = SliceSpec(
+    name='dpgraph',
+    label='DPGraph finite graphs, spans, built-in predicates and counting',
+    directory='DPGraph',
+    modules=(
+        'Graph.bend',
+        'Span.bend',
+        'Predicates.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'translate_id',
+        'translate_comp',
+        'hom_comp_assoc',
+        'reduct_id',
+        'reduct_comp',
+        'satisfies_translate',
+        'inverse_inverse',
+        'red_comp',
+        'count_in_range_to_in_range',
+        'in_range_to_count_in_range',
+        'source_target_duality',
+        'inverse_symm',
+        'one_iff_total_single',
+        'inclusion_implies_subset',
+        'key_zero_iff_subsingleton',
+        'cover_zero_iff_empty',
+        'functional_key_iff_bag_key',
+        'bag_key_separates_multiplicity',
+        'observations',
+    ),
+    expected=[1, 0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 1, 0, 1],
+    mutated=[1, 0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 0, 0, 1],
+    mutation_file='DPGraph/Candidate.bend',
+    mutation_before='def bag_sensitive_keys() -> Bool:\n  True{}',
+    mutation_after='def bag_sensitive_keys() -> Bool:\n  False{}',
+    mutation_location='bag_key_separates_multiplicity',
+    lean_oracle='tests/bend_dpgraph_comparison.lean',
+    mutant_files=(
+        'Graph.bend',
+        'Span.bend',
+        'Predicates.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='DPGraph (Graph, Span, Predicates)',
+)
+
+
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_dpgraph(command, environment, out):
+    run_slice(DPGRAPH_SPEC, command, environment, out)
+
+
+FORMALCD_SPEC = SliceSpec(
+    name='formalcd',
+    label='FormalCD finite class diagrams, disciplines, guarded VC and Figure 21b telematics',
+    directory='FormalCD',
+    modules=(
+        'Diagram.bend',
+        'Disciplines.bend',
+        'IntegerVC.bend',
+        'Telematics.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'well_formed_sound',
+        'well_formed_complete',
+        'restrict_extend',
+        'cd_hom_comp_assoc',
+        'cd_reduct_id',
+        'cd_reduct_comp',
+        'to_of_formula',
+        'zero_arrow_not_total',
+        'descend_well_formed',
+        'decode_encode',
+        'extract_encoded',
+        'extract_empty',
+        'extract_multiple',
+        'extract_wrong_domain',
+        'guarded_vc_vacuous_unserved',
+        'telematics_well_formed',
+        'telematics_twelve_declarations',
+        'telematics_vc_q7_direction',
+        'observations',
+    ),
+    expected=[1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1],
+    mutated=[1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+    mutation_file='FormalCD/Candidate.bend',
+    mutation_before='def vc_q7_direction() -> Bool:\n  True{}',
+    mutation_after='def vc_q7_direction() -> Bool:\n  False{}',
+    mutation_location='telematics_vc_q7_direction',
+    lean_oracle='tests/bend_formalcd_comparison.lean',
+    mutant_files=(
+        'Diagram.bend',
+        'Disciplines.bend',
+        'IntegerVC.bend',
+        'Telematics.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='FormalCD (Diagram, Disciplines, IntegerVC, Telematics)',
+)
+
+
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_formalcd(command, environment, out):
+    run_slice(FORMALCD_SPEC, command, environment, out)
+
+
+CLAFER_CORE_SPEC = SliceSpec(
+    name='clafer_core',
+    label='Clafer/Core resolved syntax, MCS, effective groups and constraints',
+    directory='Clafer/Core',
+    modules=(
+        'Syntax.bend',
+        'MCS.bend',
+        'Groups.bend',
+        'Constraints.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'role_endpoints_present',
+        'root_shape_no_maps',
+        'opt_child_default_differs',
+        'can_extend_basic_only_basic',
+        'erase_preserves_shape',
+        'ancestor_refl',
+        'empty_group_holds_iff',
+        'direct_group_agrees',
+        'group_holds_sound',
+        'group_holds_complete',
+        'widen_denote_invariant',
+        'empty_universal_true',
+        'nonempty_undefined_universal_none',
+        'extract_encoded_singleton',
+        'extract_empty_none',
+        'extract_wrong_domain_none',
+        'compare_versions_not_less',
+        'group_overlap_counts_once',
+        'observations',
+    ),
+    expected=[1, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0],
+    mutated=[1, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0],
+    mutation_file='Clafer/Core/Candidate.bend',
+    mutation_before='def union_group_children() -> Bool:\n  True{}',
+    mutation_after='def union_group_children() -> Bool:\n  False{}',
+    mutation_location='group_overlap_counts_once',
+    lean_oracle='tests/bend_clafer_core_comparison.lean',
+    mutant_files=(
+        'Syntax.bend',
+        'MCS.bend',
+        'Groups.bend',
+        'Constraints.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Core (Syntax, MCS, Groups, Constraints)',
+)
+
+
+# [itest->req~clafer-compile-groups~1]
+# [itest->req~clafer-integer-extraction~1]
+# [itest->req~clafer-finite-checker~1]
+def check_clafer_core(command, environment, out):
+    run_slice(CLAFER_CORE_SPEC, command, environment, out)
+
+
+CLAFER_VERIFICATION_SPEC = SliceSpec(
+    name='clafer_verification',
+    label='Clafer/Verification structural semantics, finite checker, protocol and import',
+    directory='Clafer/Verification',
+    modules=(
+        'Semantics.bend',
+        'Finite.bend',
+        'Protocol.bend',
+        'Import.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'structural_valid_sound',
+        'structural_valid_complete',
+        'check_sound',
+        'check_complete',
+        'failed_predicates_empty_iff',
+        'rename_preserves_check',
+        'duplicate_objects_rejected',
+        'missing_root_rejected',
+        'ill_typed_rejected',
+        'success_tables_valid',
+        'verify_correct_sound',
+        'verify_correct_complete',
+        'unused_propagates',
+        'admitted_well_formed',
+        'admitted_supported',
+        'run_correct_sound',
+        'run_correct_complete',
+        'range_data_injective',
+        'candidate_counts_reference_heads',
+        'observations',
+    ),
+    expected=[1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 2, 5, 8, 1, 0, 0],
+    mutated=[1, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 2, 5, 8, 1, 0, 0],
+    mutation_file='Clafer/Verification/Candidate.bend',
+    mutation_before='def count_reference_heads() -> Bool:\n  True{}',
+    mutation_after='def count_reference_heads() -> Bool:\n  False{}',
+    mutation_location='candidate_counts_reference_heads',
+    lean_oracle='tests/bend_clafer_verification_comparison.lean',
+    mutant_files=(
+        'Semantics.bend',
+        'Finite.bend',
+        'Protocol.bend',
+        'Import.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Verification (Semantics, Finite, Protocol, Import)',
+)
+
+
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+# [itest->req~clafer-effective-core~1]
+def check_clafer_verification(command, environment, out):
+    run_slice(CLAFER_VERIFICATION_SPEC, command, environment, out)
+
+
+BEHAVIORAL_TRACES_SPEC = SliceSpec(
+    name='behavioral_traces',
+    label='Clafer/Behavioral/TracesLifetime identities, snapshots, lifetimes and past logic',
+    directory='Clafer/Behavioral/TracesLifetime',
+    modules=(
+        'Trace.bend',
+        'Snapshot.bend',
+        'Lifetime.bend',
+        'Past.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'parent_stable',
+        'end_then_start',
+        'root_starts_iff_zero',
+        'root_never_ends',
+        'constant_starts_iff_zero',
+        'constant_never_ends',
+        'constant_valid_of_check',
+        'next_lower',
+        'eventually_lower',
+        'always_lower',
+        'until_lower',
+        'eventually_cancel',
+        'always_before_end',
+        'previous_dual',
+        'historically_dual',
+        'triggered_dual',
+        'once_lower',
+        'once_reset',
+        'lifetime_always_stops_at_gap',
+        'observations',
+    ),
+    expected=[1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1],
+    mutated=[1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 1, 1],
+    mutation_file='Clafer/Behavioral/TracesLifetime/Candidate.bend',
+    mutation_before='def stop_at_parent_gap() -> Bool:\n  True{}',
+    mutation_after='def stop_at_parent_gap() -> Bool:\n  False{}',
+    mutation_location='lifetime_always_stops_at_gap',
+    lean_oracle='tests/bend_behavioral_traces_comparison.lean',
+    mutant_files=(
+        'Trace.bend',
+        'Snapshot.bend',
+        'Lifetime.bend',
+        'Past.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{Trace,Snapshot,Lifetime,Past}',
+)
+
+
+# [itest->req~behavioral-structural-compatibility~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_traces(command, environment, out):
+    run_slice(BEHAVIORAL_TRACES_SPEC, command, environment, out)
+
+
+BEHAVIORAL_FORMULAS_SPEC = SliceSpec(
+    name='behavioral_formulas',
+    label='Clafer/Behavioral/FormulasIntegers environments, formulas, normalization/lowering and integers',
+    directory='Clafer/Behavioral/FormulasIntegers',
+    modules=(
+        'Environment.bend',
+        'Formula.bend',
+        'NormLower.bend',
+        'Integers.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'lookup_push_zero',
+        'lookup_push_succ',
+        'double_negation',
+        'persistent_eventually_consistent',
+        'normalize_agrees',
+        'lower_agrees',
+        'lower_not_agrees',
+        'coerce_empty_zero',
+        'coerce_singleton',
+        'extract_empty_none',
+        'divide_zero_none',
+        'rem_zero_none',
+        'add_unbounded_defined',
+        'mul_unbounded_defined',
+        'fold_empty_sum_zero',
+        'fold_empty_prod_one',
+        'extreme_empty_none',
+        'signed_tdiv_tmod_identity',
+        'source_eval_normalizes_first',
+        'observations',
+    ),
+    expected=[1, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1],
+    mutated=[0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1],
+    mutation_file='Clafer/Behavioral/FormulasIntegers/Candidate.bend',
+    mutation_before='def normalize_before_lower() -> Bool:\n  True{}',
+    mutation_after='def normalize_before_lower() -> Bool:\n  False{}',
+    mutation_location='source_eval_normalizes_first',
+    lean_oracle='tests/bend_behavioral_formulas_comparison.lean',
+    mutant_files=(
+        'Environment.bend',
+        'Formula.bend',
+        'NormLower.bend',
+        'Integers.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{Environment,Formula,Denotation,Normalization,Lowering,IntegerObservation,Arithmetic,Aggregate}',
+)
+
+
+# [itest->req~behavioral-integer-coercion~1]
+# [itest->req~behavioral-integer-arithmetic~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_formulas(command, environment, out):
+    run_slice(BEHAVIORAL_FORMULAS_SPEC, command, environment, out)
+
+
+BEHAVIORAL_OBSERVATION_SPEC = SliceSpec(
+    name='behavioral_observation',
+    label='Clafer/Behavioral/Observation references, structural compatibility, primitives, partiality and anchors',
+    directory='Clafer/Behavioral/Observation',
+    modules=(
+        'References.bend',
+        'Structural.bend',
+        'Primitives.bend',
+        'Partial.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'group_live_count_agrees',
+        'absent_parent_heads_empty',
+        'absent_head_no_deref',
+        'owner_unique',
+        'owner_declared_own',
+        'shared_head_views_agree',
+        'of_effective_preserves_wf',
+        'common_fragment_valid_agrees',
+        'refined_reference_coherent',
+        'target_link_retains_head',
+        'captured_static_agrees_singleton',
+        'coerce_empty_zero_vs_extract_none',
+        'division_zero_none',
+        'fold_empty_identities',
+        'undefined_neither_sign',
+        'total_agrees_partial',
+        'completion_independence',
+        'checked_core_agrees',
+        'let_set_next_of_stable',
+        'anchors_births_deaths_iff',
+        'strict_boolean_defined_exact',
+        'observations',
+    ),
+    expected=[1, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0],
+    mutated=[1, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 0],
+    mutation_file='Clafer/Behavioral/Observation/Candidate.bend',
+    mutation_before='def strict_boolean_definedness() -> Bool:\n  True{}',
+    mutation_after='def strict_boolean_definedness() -> Bool:\n  False{}',
+    mutation_location='strict_boolean_defined_exact',
+    lean_oracle='tests/bend_behavioral_observation_comparison.lean',
+    mutant_files=(
+        'References.bend',
+        'Structural.bend',
+        'Primitives.bend',
+        'Partial.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{GroupObservation,ReferenceObservation,InheritedReference,Structural*,PrimitiveExpression,Partial*,LetCapture,Anchors}',
+)
+
+
+# [itest->req~behavioral-structural-compatibility~1]
+# [itest->req~clafer-compile-groups~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_observation(command, environment, out):
+    run_slice(BEHAVIORAL_OBSERVATION_SPEC, command, environment, out)
+
+
+BEHAVIORAL_PATTERNS_SPEC = SliceSpec(
+    name='behavioral_patterns',
+    label='Clafer/Behavioral/Patterns modifiers, transitions, 30-cell patterns, properties, absent refs and abstract multiplicity',
+    directory='Clafer/Behavioral/Patterns',
+    modules=(
+        'Modifiers.bend',
+        'Transitions.bend',
+        'Patterns.bend',
+        'Properties.bend',
+        'AbstractMult.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'stable_iff_adjacent',
+        'effective_modifier_monotone',
+        'final_implies_final_target',
+        'modifier_expand_agrees',
+        'transition_precondition_step_agrees',
+        'transition_chain_sequence_agrees',
+        'transition_chain_expand_agrees',
+        'pattern_expand_agrees_all_30',
+        'pattern_response_interval_and_first_opener',
+        'd2_pattern_regressions',
+        'counterexample_iff_not_asserts',
+        'possible_iff_with_scenario',
+        'constraint_root_and_nested_holds',
+        'absent_deref_and_capture_empty',
+        'next_equal_value_requires_live',
+        'next_distinct_and_disappearance_contradiction',
+        'absent_arithmetic_vs_value_transition',
+        'abstract_mult_source_and_omitted',
+        'abstract_mult_valid_iff_global_and_snapshot',
+        'observations',
+    ),
+    expected=[1, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 1, 1, 0, 1, 1, 0, 0, 0],
+    mutated=[1, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0],
+    mutation_file='Clafer/Behavioral/Patterns/Candidate.bend',
+    mutation_before='def d2_corrected_patterns() -> Bool:\n  True{}',
+    mutation_after='def d2_corrected_patterns() -> Bool:\n  False{}',
+    mutation_location='d2_pattern_regressions',
+    lean_oracle='tests/bend_behavioral_patterns_comparison.lean',
+    mutant_files=(
+        'Modifiers.bend',
+        'Transitions.bend',
+        'Patterns.bend',
+        'Properties.bend',
+        'AbstractMult.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{Modifiers,Properties,Transitions,Patterns,AbsentReference,AbstractMultiplicity}',
+)
+
+
+# [itest->req~behavioral-structural-compatibility~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_patterns(command, environment, out):
+    run_slice(BEHAVIORAL_PATTERNS_SPEC, command, environment, out)
+
+
+BEHAVIORAL_INITIALIZERS_SPEC = SliceSpec(
+    name='behavioral_initializers',
+    label='Clafer/Behavioral/Initializers transport, bounds, classification, clock selection and lowering',
+    directory='Clafer/Behavioral/Initializers',
+    modules=(
+        'Transport.bend',
+        'Bounds.bend',
+        'Classification.bend',
+        'Lowering.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'transport_restore_move',
+        'transport_restore_push',
+        'transport_choose_defined_iff',
+        'transport_attach_parent_root',
+        'legacy_default_rejected',
+        'guarded_empty_and_undefined',
+        'guarded_empty_rhs_rejected',
+        'birth_iff_not_previous',
+        'past_enclosing_guard_agrees',
+        'scalar_sound',
+        'aggregate_iff_singletons_scalar',
+        'aggregate_iff_singletons_head_bound',
+        'choose_preserves_scalar',
+        'classification_ordinary_default_single',
+        'classification_explicit_bound_independent',
+        'classification_explicit_collection_and_constant',
+        'bundle_append_iff',
+        'constant_trace_compatibility',
+        'finalref_births_iff_every',
+        'anchor_and_modifier_lowering_free',
+        'explicit_clock_overrides_shorthand',
+        'observations',
+    ),
+    expected=[1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 1, 0],
+    mutated=[1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0],
+    mutation_file='Clafer/Behavioral/Initializers/Candidate.bend',
+    mutation_before='def honor_explicit_clock() -> Bool:\n  True{}',
+    mutation_after='def honor_explicit_clock() -> Bool:\n  False{}',
+    mutation_location='explicit_clock_overrides_shorthand',
+    lean_oracle='tests/bend_behavioral_initializers_comparison.lean',
+    mutant_files=(
+        'Transport.bend',
+        'Bounds.bend',
+        'Classification.bend',
+        'Lowering.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{Initializer*,ExplicitAnchors,ModifierLowering}',
+)
+
+
+# [itest->req~behavioral-structural-compatibility~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_initializers(command, environment, out):
+    run_slice(BEHAVIORAL_INITIALIZERS_SPEC, command, environment, out)
+
+
+BEHAVIORAL_VERIFICATION_SPEC = SliceSpec(
+    name='behavioral_verification',
+    label='Clafer/Behavioral/Verification finite lassos, orbits, history machines, strict partial programs and composition',
+    directory='Clafer/Behavioral/Verification',
+    modules=(
+        'Lasso.bend',
+        'Orbit.bend',
+        'Machine.bend',
+        'FiniteEval.bend',
+        'Composition.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'loop_index_none_iff',
+        'raw_admit_none_iff',
+        'lasso_clock_first',
+        'lasso_clock_add',
+        'lasso_starts_ends_parent_agree',
+        'lasso_valid_iff_unfold',
+        'orbit_until_step',
+        'orbit_no_goal_of_closed',
+        'orbit_scan_agrees',
+        'orbit_representative',
+        'mstate_encode_inj',
+        'machine_previous_agrees',
+        'machine_since_agrees',
+        'machine_search_until_agrees',
+        'quant_finite_agrees',
+        'core_finite_agrees',
+        'equal_clock_different_past',
+        'check_at_correct_and_missing_adapter',
+        'checked_obs_and_program_agrees',
+        'body_check_and_common_check_correct',
+        'strict_domain_guards_partial_check',
+        'observations',
+    ),
+    expected=[1, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1],
+    mutated=[1, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 0],
+    mutation_file='Clafer/Behavioral/Verification/Candidate.bend',
+    mutation_before='def check_strict_domain() -> Bool:\n  True{}',
+    mutation_after='def check_strict_domain() -> Bool:\n  False{}',
+    mutation_location='strict_domain_guards_partial_check',
+    lean_oracle='tests/bend_behavioral_verification_comparison.lean',
+    mutant_files=(
+        'Lasso.bend',
+        'Orbit.bend',
+        'Machine.bend',
+        'FiniteEval.bend',
+        'Composition.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{Orbit,FiniteOrbit,FiniteMachine,Lasso*,FiniteEvaluation,FiniteSets,Verification,FinitePartial,Composition,FiniteComposition}',
+)
+
+
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_verification(command, environment, out):
+    run_slice(BEHAVIORAL_VERIFICATION_SPEC, command, environment, out)
+
+
+SLICES = (
+    check_initializers,
+    check_common,
+    check_dpgraph,
+    check_formalcd,
+    check_clafer_core,
+    check_clafer_verification,
+    check_behavioral_traces,
+    check_behavioral_formulas,
+    check_behavioral_observation,
+    check_behavioral_patterns,
+    check_behavioral_initializers,
+    check_behavioral_verification,
+)
+
+
+def candidates():
+    return [{"optional": optional, "counts": list(counts)}
+            for optional in (True, False) for size in range(4)
+            for counts in itertools.product(range(4), repeat=size)]
+
+
+def evaluate(command, directory, environment, cases, log):
+    calls = []
+    for case in cases:
+        counts = ", ".join(f"{n}n" for n in case["counts"])
+        mode = "Optional" if case["optional"] else "Mandatory"
+        calls.append(f"Checker.check([{counts}], Model.{mode}{{}})")
+    main = directory / "evaluate.bend"
+    main.write_text('import Base\nimport ./checker.bend as Checker\n'
+                    'import ./model.bend as Model\n\ndef main() -> List<&2, Bool>:\n  [' +
+                    ",\n   ".join(calls) + "]\n")
+    output = run([*command, str(main)], directory, environment, log).strip()
+    if not re.fullmatch(r"\[(?:True\{\}|False\{\})(?:, (?:True\{\}|False\{\}))*\]", output):
+        raise RuntimeError("Unexpected Bend result representation")
+    return [value == "True{}" for value in output[1:-1].split(", ")]
+
+
+def mutate(source):
+    """Replace only checker code, retaining the independent meaning and laws."""
+    marker = "def check("
+    if source.count(marker) != 1:
+        raise RuntimeError("Missing unique multiplicity checker mutation site")
+    before = source[:source.index(marker)]
+    return before + '''def total(xs: List<&2, Nat>) -> Nat:
+  match xs:
+    case Nil{}:
+      0n
+    case Con{n, rest}:
+      Nat.add(n, total(rest))
+
+def global(total: Nat, parents: Nat, mode: Model.Mode) -> Bool:
+  match mode:
+    case Model.Optional{}:
+      Nat.is_le(total, parents)
+    case Model.Mandatory{}:
+      Nat.is_eq(total, parents)
+
+def check(+xs: List<&2, Nat>, mode: Model.Mode) -> Bool:
+  global(total(xs), List.length(&2, Nat, xs), mode)
+'''
+
+
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check(out, cache, jobs=None):
+    workers = resolve_jobs(jobs)
+    out = Path(out).resolve()
+    if out.is_relative_to(ROOT):
+        raise ValueError("Keep Bend evidence outside the repository")
+    out.mkdir(parents=True, exist_ok=False)
+    command, environment = prepare(cache)
+    original = out / "original"
+    original.mkdir()
+    for source in HERE.rglob("*.bend"):
+        destination = original / source.relative_to(HERE)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+    check_kernel(command, environment, out, cache)
+    verdict(command, original / "PROOF.bend", environment, out / "proof.log")
+    verdict(command, original / "examples.bend", environment, out / "examples.log")
+    # Retain the elaboration consumed by BendTT for inspection as well as its verdict.
+    run([*command, str(original / "PROOF.bend"), "-o", str(out / "proof.bendtt")],
+        original, environment, out / "elaboration.log")
+    elaborated = (out / "proof.bendtt").read_text()
+    for law in ("sound", "complete"):
+        if not re.search(r"^LAWS_3a_" + law + r" :", elaborated, re.MULTILINE):
+            raise RuntimeError(f"Required law absent from kernel input: {law}")
+    cases = candidates()
+    fixtures = out / "candidates.json"
+    fixtures.write_text(json.dumps(cases) + "\n")
+    bend = evaluate(command, original, environment, cases, out / "bend.log")
+    lean = json.loads(run(["lake", "env", "lean", "--run", "tests/bend_comparison.lean", str(fixtures)],
+                          ROOT, environment, out / "lean.log"))
+    expected = [all(n <= 1 if case["optional"] else n == 1 for n in case["counts"])
+                for case in cases]
+    if bend != lean or bend != expected:
+        raise RuntimeError("Bend, Lean and independently specified fixture outcomes disagree")
+    mutant = out / "mutant"
+    shutil.copytree(original, mutant)
+    (mutant / "checker.bend").write_text(mutate((original / "checker.bend").read_text()))
+    for name in ("model.bend", "LAWS.bend", "PROOF.bend"):
+        if digest(mutant / name) != digest(original / name):
+            raise RuntimeError(f"Mutation changed {name}")
+    verdict(command, mutant / "checker.bend", environment, out / "mutant-checker.log")
+    bad = evaluate(command, mutant, environment, cases, out / "mutant-results.log")
+    witness = cases.index({"optional": False, "counts": [2, 0]})
+    balanced = cases.index({"optional": False, "counts": [1, 1]})
+    if not (bad[witness] and bad[balanced] and not bend[witness] and bend[balanced]):
+        raise RuntimeError("Global-count mutation did not exhibit the intended defect")
+    failure = run([*command, str(mutant / "PROOF.bend"), "--verdict"], mutant, environment,
+                  out / "mutation-proof.log", success=False)
+    if not all(token in failure for token in ("SOME PROOFS FAIL", "expected", "observed", "Location: Laws.sound")):
+        raise RuntimeError("Mutation failed outside the intended soundness obligation")
+    verdict(command, original / "PROOF.bend", environment, out / "restored-proof.log")
+    (out / "result.json").write_text(json.dumps({
+        "toolchain": json.loads((HERE / "toolchain.json").read_text()),
+        "sources": {p.name: digest(p) for p in HERE.glob("*.bend")},
+        "cases": len(cases), "agreement": True, "global_mutation_rejected": True,
+        "cross_language_equivalence_proved": False}, indent=2) + "\n")
+    print("Bend kernel proofs, Lean comparison and global-count mutation passed.", flush=True)
+    started = time.monotonic()
+    print(f"[bend] Running {len(SLICES)} slice checks across {min(workers, len(SLICES))} workers.", flush=True)
+    timings = run_slices(SLICES, command, environment, out, jobs=workers)
+    slowest = ", ".join(f"{name}={secs:.1f}s" for name, secs in sorted(timings, key=lambda x: -x[1])[:5])
+    print(f"[bend] All {len(SLICES)} slice checks passed in {time.monotonic() - started:.1f}s (slowest: {slowest}).", flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=os.environ.get("CLAFER_BEND_EVIDENCE"))
+    parser.add_argument("--cache", type=Path, default=Path(os.environ.get(
+        "CLAFER_BEND_CACHE", str(Path.home() / ".cache/clafer-bend"))))
+    parser.add_argument("--jobs", type=int, default=None)
+    args = parser.parse_args()
+    output = args.out or Path(tempfile.mkdtemp(prefix="clafer-bend-evidence-")) / "run"
+    check(output, args.cache, jobs=args.jobs)

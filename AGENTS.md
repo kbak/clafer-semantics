@@ -101,6 +101,16 @@ until the retention policy permits removal.
 
 ## Bend
 
+Bend contributions target `main` alongside the Lean 4 formalization. Lean 4 owns
+the infinite-universe classical metatheory; place Bend modules under `bend/`
+following the owning Lean layer, using clean `Data`-first executable and
+algebraic representations verified by BendTT proofs, mutation gates, and direct
+canonical Lean oracle comparisons (do not add `Bend*.lean` shadow correspondence
+files). Use the shared semantic documents and source requirements: ports reuse
+existing semantic requirement IDs rather than creating parallel requirements.
+Record delivered boundaries and proof limits in [bend/README.md](bend/README.md),
+without duplicating the semantic documentation.
+
 When using Bend:
 - run `bend guide` to learn it
 - use `LAWS.bend` to keep important rules

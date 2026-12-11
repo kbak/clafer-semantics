@@ -34,7 +34,8 @@ def main (args : List String) : IO Unit := do
     results := results.push (result rhs accepted)
   IO.println <| (Lean.Json.arr results).compress
 
--- [utest->req~bend-initializer-guard~1]
+-- [utest->req~behavioral-structural-compatibility~1]
+-- [utest->req~behavioral-integer-arithmetic~1]
 def smokeTests : IO Unit := do
   let quotient ← IO.ofExcept <| expression [7, 2, -2]
   let missing ← IO.ofExcept <| expression [6, 0, -2, 2, -2]

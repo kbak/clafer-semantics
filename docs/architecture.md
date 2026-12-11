@@ -17,14 +17,20 @@ public roots. Imports flow `Clafer -> FormalCD -> DPGraph -> Mathlib`.
 | `FormalCD` | Class-diagram metadata, morphisms, metamodel disciplines, restricted realization and bounded self-instantiation | [FormalCD](../FormalCD.lean), built on `DPGraph` |
 | `Clafer` | Resolved syntax, Shapes, MCS, Compile/gluing, constraint meanings and finite structural verification | [Clafer](../Clafer.lean), built on `FormalCD` |
 
-## Experimental implementations
+## Parallel Bend formalization
 
-The separate Bend [multiplicity](bend-multiplicity.md) and
-[initializer guard](bend-initializer.md) slices live under
-`experimental/bend/`. These add no Lake package or public library root.
-Their Lean comparison fixtures belong to `Clafer/Examples`; executable bridges
-belong to `tests/`. Source meanings, executable decisions and correspondence
-proofs remain separate in the experiment as in the maintained Lean implementation.
+[Bend](../bend/README.md) lives under `bend/`, following the same layer ownership
+as Lean (with shared `Data`-first primitives under `bend/Common/` and kernel
+controls under `bend/kernel/`). Lean 4 owns the infinite-universe classical
+metatheory; Bend 2 lives alongside it on `main` and provides a clean, `Data`-first
+executable and algebraic formalization, verified by BendTT kernel proofs,
+single-site mutation gates and direct comparisons against canonical Lean oracles
+without a `Bend*.lean` shadow codebase. These sources add no Lake
+package or public Lean root. Shared semantic documents remain authoritative; the
+Bend index records delivered boundaries, representation choices and proof limits.
+Lean comparison fixtures stay under their owning public roots, and executable
+bridges under `tests/`. Both languages retain separate meanings, implementations
+and correctness proofs.
 
 ## Behavioral extension boundary
 

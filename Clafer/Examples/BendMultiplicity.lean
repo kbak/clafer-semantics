@@ -29,7 +29,7 @@ theorem model_valid (optionalChild : Bool) : (model optionalChild).WellFormed :=
 theorem model_supported (optionalChild : Bool) : (model optionalChild).Supported := by
   cases optionalChild <;> exact admitted_supported _ Walkthrough.certificate (by decide)
 
--- [impl->req~bend-local-multiplicity~1]
+-- [impl->req~clafer-finite-checker~1]
 /-- The same count vector consumed by Bend, expanded to actual object/link tables. -/
 def configuration (counts : List Nat) : Candidate 3 where
   size := 1 + counts.length + counts.sum
@@ -48,14 +48,14 @@ def configuration (counts : List Nat) : Candidate 3 where
 def verdict (optionalChild : Bool) (counts : List Nat) : Bool :=
   check (model optionalChild) (configuration counts)
 
--- [proof->req~bend-local-multiplicity~1]
+-- [proof->req~clafer-finite-checker~1]
 /-- Existing Lean correctness, not a theorem relating Bend and Lean encodings. -/
 theorem verdict_correct (optionalChild : Bool) (counts : List Nat) :
     verdict optionalChild counts = true ↔
       StructuralSatisfies (model optionalChild) (realize (configuration counts)) :=
   check_correct _ _ (model_valid _) (model_supported _)
 
--- [proof->req~bend-local-multiplicity~1]
+-- [proof->req~clafer-checker-witnesses~1]
 theorem phone_camera_outcomes :
     verdict true [0] = true ∧ verdict true [1] = true ∧ verdict true [2] = false := by
   decide
