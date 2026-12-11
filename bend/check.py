@@ -592,6 +592,72 @@ def check_behavioral_patterns(command, environment, out):
     run_slice(BEHAVIORAL_PATTERNS_SPEC, command, environment, out)
 
 
+BEHAVIORAL_INITIALIZERS_SPEC = SliceSpec(
+    name='behavioral_initializers',
+    label='Clafer/Behavioral/Initializers transport, bounds, classification, clock selection and lowering',
+    directory='Clafer/Behavioral/Initializers',
+    modules=(
+        'Transport.bend',
+        'Bounds.bend',
+        'Classification.bend',
+        'Lowering.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'transport_restore_move',
+        'transport_restore_push',
+        'transport_choose_defined_iff',
+        'transport_attach_parent_root',
+        'legacy_default_rejected',
+        'guarded_empty_and_undefined',
+        'guarded_empty_rhs_rejected',
+        'birth_iff_not_previous',
+        'past_enclosing_guard_agrees',
+        'scalar_sound',
+        'aggregate_iff_singletons_scalar',
+        'aggregate_iff_singletons_head_bound',
+        'choose_preserves_scalar',
+        'classification_ordinary_default_single',
+        'classification_explicit_bound_independent',
+        'classification_explicit_collection_and_constant',
+        'bundle_append_iff',
+        'constant_trace_compatibility',
+        'finalref_births_iff_every',
+        'anchor_and_modifier_lowering_free',
+        'explicit_clock_overrides_shorthand',
+        'observations',
+    ),
+    expected=[1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 1, 0],
+    mutated=[1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0],
+    mutation_file='Clafer/Behavioral/Initializers/Candidate.bend',
+    mutation_before='def honor_explicit_clock() -> Bool:\n  True{}',
+    mutation_after='def honor_explicit_clock() -> Bool:\n  False{}',
+    mutation_location='explicit_clock_overrides_shorthand',
+    lean_oracle='tests/bend_behavioral_initializers_comparison.lean',
+    mutant_files=(
+        'Transport.bend',
+        'Bounds.bend',
+        'Classification.bend',
+        'Lowering.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{Initializer*,ExplicitAnchors,ModifierLowering}',
+)
+
+
+# [itest->req~behavioral-structural-compatibility~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_initializers(command, environment, out):
+    run_slice(BEHAVIORAL_INITIALIZERS_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
@@ -603,6 +669,7 @@ SLICES = (
     check_behavioral_formulas,
     check_behavioral_observation,
     check_behavioral_patterns,
+    check_behavioral_initializers,
 )
 
 
