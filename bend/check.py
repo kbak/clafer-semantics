@@ -83,9 +83,70 @@ def check_common(command, environment, out):
     run_slice(COMMON_SPEC, command, environment, out)
 
 
+DPGRAPH_SPEC = SliceSpec(
+    name='dpgraph',
+    label='DPGraph finite graphs, spans, built-in predicates and counting',
+    directory='DPGraph',
+    modules=(
+        'Graph.bend',
+        'Span.bend',
+        'Predicates.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'translate_id',
+        'translate_comp',
+        'hom_comp_assoc',
+        'reduct_id',
+        'reduct_comp',
+        'satisfies_translate',
+        'inverse_inverse',
+        'red_comp',
+        'count_in_range_to_in_range',
+        'in_range_to_count_in_range',
+        'source_target_duality',
+        'inverse_symm',
+        'one_iff_total_single',
+        'inclusion_implies_subset',
+        'key_zero_iff_subsingleton',
+        'cover_zero_iff_empty',
+        'functional_key_iff_bag_key',
+        'bag_key_separates_multiplicity',
+        'observations',
+    ),
+    expected=[1, 0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 1, 0, 1],
+    mutated=[1, 0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 0, 0, 1],
+    mutation_file='DPGraph/Candidate.bend',
+    mutation_before='def bag_sensitive_keys() -> Bool:\n  True{}',
+    mutation_after='def bag_sensitive_keys() -> Bool:\n  False{}',
+    mutation_location='bag_key_separates_multiplicity',
+    lean_oracle='tests/bend_dpgraph_comparison.lean',
+    mutant_files=(
+        'Graph.bend',
+        'Span.bend',
+        'Predicates.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='DPGraph (Graph, Span, Predicates)',
+)
+
+
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_dpgraph(command, environment, out):
+    run_slice(DPGRAPH_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
+    check_dpgraph,
 )
 
 
