@@ -143,10 +143,71 @@ def check_dpgraph(command, environment, out):
     run_slice(DPGRAPH_SPEC, command, environment, out)
 
 
+FORMALCD_SPEC = SliceSpec(
+    name='formalcd',
+    label='FormalCD finite class diagrams, disciplines, guarded VC and Figure 21b telematics',
+    directory='FormalCD',
+    modules=(
+        'Diagram.bend',
+        'Disciplines.bend',
+        'IntegerVC.bend',
+        'Telematics.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'well_formed_sound',
+        'well_formed_complete',
+        'restrict_extend',
+        'cd_hom_comp_assoc',
+        'cd_reduct_id',
+        'cd_reduct_comp',
+        'to_of_formula',
+        'zero_arrow_not_total',
+        'descend_well_formed',
+        'decode_encode',
+        'extract_encoded',
+        'extract_empty',
+        'extract_multiple',
+        'extract_wrong_domain',
+        'guarded_vc_vacuous_unserved',
+        'telematics_well_formed',
+        'telematics_twelve_declarations',
+        'telematics_vc_q7_direction',
+        'observations',
+    ),
+    expected=[1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1],
+    mutated=[1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+    mutation_file='FormalCD/Candidate.bend',
+    mutation_before='def vc_q7_direction() -> Bool:\n  True{}',
+    mutation_after='def vc_q7_direction() -> Bool:\n  False{}',
+    mutation_location='telematics_vc_q7_direction',
+    lean_oracle='tests/bend_formalcd_comparison.lean',
+    mutant_files=(
+        'Diagram.bend',
+        'Disciplines.bend',
+        'IntegerVC.bend',
+        'Telematics.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='FormalCD (Diagram, Disciplines, IntegerVC, Telematics)',
+)
+
+
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_formalcd(command, environment, out):
+    run_slice(FORMALCD_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
     check_dpgraph,
+    check_formalcd,
 )
 
 
