@@ -5,7 +5,8 @@
 [![CI](https://github.com/kbak/clafer-semantics/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kbak/clafer-semantics/actions/workflows/ci.yml)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/kbak/clafer-semantics)
 
-**A [Lean 4](https://lean-lang.org/) formalization of Clafer's modeling semantics.**
+**A [Lean 4](https://lean-lang.org/) formalization of Clafer's modeling semantics,
+with a parallel [Bend 2](bend/README.md) companion formalization.**
 [Clafer](https://www.clafer.org/) combines class modeling, feature modeling, and
 constraints in one language for describing families of systems, their valid
 configurations, and their behavior over time. This project turns definitions from
@@ -19,6 +20,7 @@ Start with [From structure to behavior](docs/structure-and-behavior.md) for a
 conceptual guide with diagrams, shared identities, lifetimes, and temporal obligations.
 
 [Key proved properties](docs/proved-properties.md) ·
+[Bend 2 companion](bend/README.md) ·
 [Overview and documentation](docs/intent.md) · [Contributing](CONTRIBUTING.md) ·
 [Roadmap](docs/architecture.md#roadmap-and-validation-accounting) · [MIT license](LICENSE)
 
@@ -41,6 +43,14 @@ proved reductions and structural correspondence. Import
 finite lassos under explicit observation and structural assumptions. The
 [behavioral qualification contract](docs/behavioral-qualification.md) states these
 proofs and their limits.
+
+Alongside the Lean 4 libraries, [bend/](bend/README.md) provides a parallel
+`Data`-first Bend 2 formalization across `DPGraph`, `FormalCD`, and structural
+and behavioral `Clafer`. Lean 4 owns the canonical infinite-universe classical
+metatheory; Bend 2 provides finite executable and algebraic representations
+verified by BendTT kernel proofs, single-site mutation gates, and direct
+comparisons against canonical Lean oracles. Run its suite with
+`python3 bend/check.py` (see [Bend validation](CONTRIBUTING.md#bend-validation)).
 
 The [Telematics case study](docs/telematics.md) connects a complete, manually resolved
 telematics model to compilation and a concrete satisfying interpretation,
@@ -97,7 +107,8 @@ The full validation command is `bash scripts/check.sh`; follow the
 [setup instructions](CONTRIBUTING.md#setup-and-checks) for its prerequisites and
 the required [IntentBond](https://github.com/kbak/intentbond) check. Validation
 builds every project module, replays proofs through Lean's kernel checker, audits
-axioms, and runs regression tests. IntentBond connects requirements to artifacts
+axioms, verifies the Bend 2 slices (BendTT proofs, mutation gates, and canonical
+Lean oracle comparisons), and runs regression tests. IntentBond connects requirements to artifacts
 and retains evidence; semantic review remains necessary.
 
 [AGENTS.md](AGENTS.md) also applies to agent contributions. Work is tracked in the
