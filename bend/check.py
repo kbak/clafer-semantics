@@ -658,6 +658,73 @@ def check_behavioral_initializers(command, environment, out):
     run_slice(BEHAVIORAL_INITIALIZERS_SPEC, command, environment, out)
 
 
+BEHAVIORAL_VERIFICATION_SPEC = SliceSpec(
+    name='behavioral_verification',
+    label='Clafer/Behavioral/Verification finite lassos, orbits, history machines, strict partial programs and composition',
+    directory='Clafer/Behavioral/Verification',
+    modules=(
+        'Lasso.bend',
+        'Orbit.bend',
+        'Machine.bend',
+        'FiniteEval.bend',
+        'Composition.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'loop_index_none_iff',
+        'raw_admit_none_iff',
+        'lasso_clock_first',
+        'lasso_clock_add',
+        'lasso_starts_ends_parent_agree',
+        'lasso_valid_iff_unfold',
+        'orbit_until_step',
+        'orbit_no_goal_of_closed',
+        'orbit_scan_agrees',
+        'orbit_representative',
+        'mstate_encode_inj',
+        'machine_previous_agrees',
+        'machine_since_agrees',
+        'machine_search_until_agrees',
+        'quant_finite_agrees',
+        'core_finite_agrees',
+        'equal_clock_different_past',
+        'check_at_correct_and_missing_adapter',
+        'checked_obs_and_program_agrees',
+        'body_check_and_common_check_correct',
+        'strict_domain_guards_partial_check',
+        'observations',
+    ),
+    expected=[1, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1],
+    mutated=[1, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 0],
+    mutation_file='Clafer/Behavioral/Verification/Candidate.bend',
+    mutation_before='def check_strict_domain() -> Bool:\n  True{}',
+    mutation_after='def check_strict_domain() -> Bool:\n  False{}',
+    mutation_location='strict_domain_guards_partial_check',
+    lean_oracle='tests/bend_behavioral_verification_comparison.lean',
+    mutant_files=(
+        'Lasso.bend',
+        'Orbit.bend',
+        'Machine.bend',
+        'FiniteEval.bend',
+        'Composition.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{Orbit,FiniteOrbit,FiniteMachine,Lasso*,FiniteEvaluation,FiniteSets,Verification,FinitePartial,Composition,FiniteComposition}',
+)
+
+
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_verification(command, environment, out):
+    run_slice(BEHAVIORAL_VERIFICATION_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
@@ -670,6 +737,7 @@ SLICES = (
     check_behavioral_observation,
     check_behavioral_patterns,
     check_behavioral_initializers,
+    check_behavioral_verification,
 )
 
 
