@@ -101,8 +101,8 @@ until the retention policy permits removal.
 
 ## Bend
 
-Bend topic PRs target the `bend-v2` (or `bend`) integration branch. Keep `main`
-focused on the Lean 4 classical metatheory. Place Bend modules under `bend/`
+Bend contributions target `main` alongside the Lean 4 formalization. Lean 4 owns
+the infinite-universe classical metatheory; place Bend modules under `bend/`
 following the owning Lean layer, using clean `Data`-first executable and
 algebraic representations verified by BendTT proofs, mutation gates, and direct
 canonical Lean oracle comparisons (do not add `Bend*.lean` shadow correspondence

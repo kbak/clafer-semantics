@@ -21,11 +21,11 @@ public roots. Imports flow `Clafer -> FormalCD -> DPGraph -> Mathlib`.
 
 [Bend](../bend/README.md) lives under `bend/`, following the same layer ownership
 as Lean (with shared `Data`-first primitives under `bend/Common/` and kernel
-controls under `bend/kernel/`). Lean 4 on `main` owns the infinite-universe
-classical metatheory; Bend 2 on `bend-v2` provides a clean, `Data`-first executable
-and algebraic formalization integrated through scoped topic PRs, verified by BendTT
-kernel proofs, single-site mutation gates and direct comparisons against canonical
-Lean oracles without a `Bend*.lean` shadow codebase. These sources add no Lake
+controls under `bend/kernel/`). Lean 4 owns the infinite-universe classical
+metatheory; Bend 2 lives alongside it on `main` and provides a clean, `Data`-first
+executable and algebraic formalization, verified by BendTT kernel proofs,
+single-site mutation gates and direct comparisons against canonical Lean oracles
+without a `Bend*.lean` shadow codebase. These sources add no Lake
 package or public Lean root. Shared semantic documents remain authoritative; the
 Bend index records delivered boundaries, representation choices and proof limits.
 Lean comparison fixtures stay under their owning public roots, and executable

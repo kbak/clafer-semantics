@@ -42,13 +42,11 @@ python -m pip install -r requirements/intentbond.txt -r requirements/documentati
 ib install-oft
 ```
 
-Bend topic PRs target the `bend-v2` (or `bend`) integration branch; Lean topic PRs
-target `main`. Use the target branch as the baseline and keep shared semantic
+Topic PRs (both Lean and Bend) target `main`, keeping shared semantic
 documentation authoritative.
 
-Before editing, retain the baseline commit (`git merge-base HEAD origin/main` for Lean or
-`git merge-base HEAD origin/bend-v2` for Bend topic work; the starting `HEAD` on an
-integration branch). Keep the affected intent,
+Before editing, retain the baseline commit (`git merge-base HEAD origin/main`).
+Keep the affected intent,
 requirements, source/proof references, and checks consistent. Run:
 
 ```sh
@@ -100,7 +98,7 @@ mathematical claims. Frozen change records remain under their retention policy;
 link checks cover living documentation.
 
 CI selects documentation or full validation before expensive toolchain setup,
-and runs IntentBond on pull requests and on `main`, `bend-v2` and `bend`. Follow the
+and runs IntentBond on pull requests and on `main`. Follow the
 [scope-selection rules](docs/traceability.md#scope-selection) for baseline policy,
 first adoption and the exact public-root expansion. Local checks against the
 historical baseline require the independently approved scope via `--scope`.
@@ -285,8 +283,8 @@ in public issue comments and leave board changes to a maintainer.
 ### Behavioral integration
 
 Structural and behavioral contributions use topic branches from `main` and PRs
-back to `main`, with `Closes #N`. The temporary `behavioral` integration branch
-is retired. Capture the main baseline explicitly and use the standard validation
+back to `main`, with `Closes #N`. The temporary `behavioral` and `bend-v2`
+integration branches are retired. Capture the main baseline explicitly and use the standard validation
 wrapper; source, workflow and contributor-instruction changes require full checks.
 
 The [behavioral profile contract](docs/behavioral-profile.md) continues to own the

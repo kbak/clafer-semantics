@@ -1,12 +1,12 @@
 # Bend
 
-Parallel formalization on the `bend-v2` integration branch; Bend topic PRs target
-`bend-v2`. Lean 4 on `main` owns the infinite-universe classical metatheory
-(arbitrary carriers, `Prop`, `Set`, classical choice and colimits). Bend 2 on
-`bend-v2` owns a clean, `Data`-first executable and algebraic formalization
-organized by layer (`Common/`, then `DPGraph/`, `FormalCD/` and `Clafer/`),
-verified by BendTT kernel proofs, single-site mutation gates and direct comparisons
-against canonical Lean oracles — with zero `Bend*.lean` shadow correspondence files.
+Parallel Bend 2 formalization on `main` alongside Lean 4. Lean 4 owns the
+infinite-universe classical metatheory (arbitrary carriers, `Prop`, `Set`,
+classical choice and colimits); Bend 2 owns a clean, `Data`-first executable
+and algebraic formalization organized by layer (`Common/`, then `DPGraph/`,
+`FormalCD/` and `Clafer/`), verified by BendTT kernel proofs, single-site
+mutation gates and direct comparisons against canonical Lean oracles — with
+zero `Bend*.lean` shadow correspondence files.
 
 The [shared intent](../docs/intent.md), [requirements](../docs/spec.md) and
 [source map](../docs/sources.md) own the semantics.

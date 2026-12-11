@@ -168,8 +168,8 @@ Needs: req
 
 Develop a parallel Bend 2 formalization of the accepted Clafer semantics alongside
 Lean 4, with clear architectural separation. Lean 4 owns the infinite-universe
-classical metatheory on `main`; Bend 2 integrates on `bend-v2` through scoped topic
-PRs and provides a clean, `Data`-first executable and algebraic formalization across
+classical metatheory; Bend 2 lives alongside it on `main` and provides a clean,
+`Data`-first executable and algebraic formalization across
 `DPGraph -> FormalCD -> Clafer` (including adopted behavioral slices), verified by
 BendTT kernel proofs, single-site mutation gates, and direct comparisons against
 canonical Lean oracles rather than a `Bend*.lean` shadow codebase. The
