@@ -5,8 +5,9 @@ import re
 import shutil
 import stat
 
+from parallel import run_tasks
 from runtime import ROOT, digest
-from support import run, verdict
+from support import check_only, run, verdict, verdict_bundle
 from semantic_equality import observations
 
 
@@ -105,24 +106,6 @@ def check_inherited_realization(command, environment, out):
                           (directory / 'LAWS.bend').read_text(), re.MULTILINE)
     if len(declared) != len(LAWS) or set(declared) != set(LAWS):
         raise RuntimeError('Inherited realization laws differ from the checked inventory')
-    verdict(command, proof, environment, evidence / 'proof.log')
-    verdict(command, directory / 'Comparison.bend', environment, evidence / 'comparison-proof.log')
-    book = evidence / 'proof.bendtt'
-    run([*command, str(proof), '-o', str(book)], directory, environment, evidence / 'elaboration.log')
-    exported = book.read_text()
-    for name in LAWS:
-        if not re.search(r'^LAWS_3a_' + name.replace('_', '__') + r' :', exported, re.MULTILINE):
-            raise RuntimeError(f'Inherited realization law absent from kernel input: {name}')
-    direct = run([environment['BENDTT'], str(book)], evidence, environment, evidence / 'direct.log')
-    if direct.strip() != 'ALL PROOFS CHECK':
-        raise RuntimeError('Missing direct inherited realization kernel verdict')
-
-    bend = observations(command, environment, directory, evidence / 'bend.log', 'Comparison.bend')
-    lean = json.loads(run(['lake', 'env', 'lean', '--run', 'tests/bend_inherited_realization_comparison.lean'],
-                          ROOT, environment, evidence / 'lean.log'))
-    if bend != lean or bend != EXPECTED:
-        raise RuntimeError('Bend, Lean and specified inherited realization observations disagree')
-
     baseline = source_snapshot(original)
     mutant = evidence / 'mutant'
     shutil.copytree(original, mutant)
@@ -134,15 +117,41 @@ def check_inherited_realization(command, environment, out):
         raise RuntimeError('Missing unique inherited realization mutation site')
     candidate.write_text(source.replace(before, after))
     assert_single_mutation(baseline, source_snapshot(mutant))
-    for filename in ('Source.bend', 'Candidate.bend', 'Fixture.bend', 'Comparison.bend'):
-        verdict(command, candidate.parent / filename, environment,
-                evidence / ('mutant-' + filename.removesuffix('.bend').lower() + '.log'))
-    observed = observations(command, environment, candidate.parent,
-                            evidence / 'mutant-observations.log', 'Comparison.bend')
+
+    def check_direct():
+        book = evidence / 'proof.bendtt'
+        run([*command, str(proof), '-o', str(book)], directory, environment, evidence / 'elaboration.log')
+        exported = book.read_text()
+        for name in LAWS:
+            if not re.search(r'^LAWS_3a_' + name.replace('_', '__') + r' :', exported, re.MULTILINE):
+                raise RuntimeError(f'Inherited realization law absent from kernel input: {name}')
+        if not re.search(r'^Comparison_3a_main :', exported, re.MULTILINE):
+            raise RuntimeError('Comparison main absent from kernel input')
+        direct = run([environment['BENDTT'], str(book)], evidence, environment, evidence / 'direct.log')
+        if direct.strip() != 'ALL PROOFS CHECK':
+            raise RuntimeError('Missing direct inherited realization kernel verdict')
+
+    mutant_files = ('Source.bend', 'Candidate.bend', 'Fixture.bend', 'Comparison.bend')
+    results = run_tasks([
+        lambda: verdict(command, proof, environment, evidence / 'proof.log'),
+        lambda: check_only(command, directory / 'Comparison.bend', environment, evidence / 'comparison-proof.log'),
+        check_direct,
+        lambda: observations(command, environment, directory, evidence / 'bend.log', 'Comparison.bend'),
+        lambda: json.loads(run(['lake', 'env', 'lean', '--run', 'tests/bend_inherited_realization_comparison.lean'],
+                               ROOT, environment, evidence / 'lean.log')),
+        lambda: observations(command, environment, candidate.parent,
+                             evidence / 'mutant-observations.log', 'Comparison.bend'),
+        lambda: run([*command, str(candidate.parent / 'PROOF.bend'), '--verdict'],
+                    candidate.parent, environment, evidence / 'mutation-proof.log', success=False),
+        lambda: verdict_bundle(
+            command, [candidate.parent / name for name in mutant_files],
+            environment, evidence, evidence / 'mutant-bundle.log'),
+    ])
+    bend, lean, observed, failure = results[3], results[4], results[5], results[6]
+    if bend != lean or bend != EXPECTED:
+        raise RuntimeError('Bend, Lean and specified inherited realization observations disagree')
     if observed != MUTATED or observed[:-1] != bend[:-1] or observed[-2] != 1 or observed[-1] != 0:
         raise RuntimeError('Mutation did not break realized group satisfaction while preserving local/abstracts and remaining observations')
-    failure = run([*command, str(candidate.parent / 'PROOF.bend'), '--verdict'],
-                  candidate.parent, environment, evidence / 'mutation-proof.log', success=False)
     if (not all(token in failure for token in ('SOME PROOFS FAIL', 'expected', 'observed'))
             or not re.search(r'Location: Laws\.candidate_selected_exact\b', failure)):
         raise RuntimeError('Inherited realization mutation failed outside the selected realization satisfaction law')

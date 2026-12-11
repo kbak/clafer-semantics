@@ -5,7 +5,7 @@ import re
 import shutil
 
 from runtime import ROOT, digest
-from support import run, verdict
+from support import run, verdict, verdict_bundle
 from semantic_equality import observations
 
 
@@ -126,8 +126,10 @@ def check_predicate_interpretation(command, environment, out):
         relative = path.relative_to(original)
         if relative.as_posix() != 'interpretation/Dispatch.bend' and digest(mutant / relative) != digest(path):
             raise RuntimeError(f'Predicate-selection mutation changed {relative}')
-    verdict(command, dispatch, environment, evidence / 'mutant-code.log')
-    verdict(command, dispatch.parent / 'Fixture.bend', environment, evidence / 'mutant-fixture.log')
+    verdict_bundle(
+        command,
+        (dispatch, dispatch.parent / 'Fixture.bend'),
+        environment, evidence, evidence / 'mutant-bundle.log')
     # Meaning is Type-valued: runtime observations alone cannot detect this error.
     if observations(command, environment, dispatch.parent, evidence / 'mutant-observations.log') != bend:
         raise RuntimeError('Predicate-selection mutation unexpectedly changed runtime observations')

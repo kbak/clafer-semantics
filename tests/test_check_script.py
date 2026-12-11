@@ -48,8 +48,11 @@ fi
                        FACTORY_TESTS=str(root / "profile"), CALLS=str(root / "calls"),
                        FAIL_STEP=fail, PREFETCH_MODULES=dependencies, LEAN_NUM_THREADS="4",
                        LEAN_TESTS_LIST=lean_tests,
-                       CLAFER_TEST_JOBS=jobs,
                        CLAFER_VALIDATION_PLAN=str(root / "plan.json"), SELECTED_MODE=selection)
+            if jobs is None:
+                env.pop("CLAFER_TEST_JOBS", None)
+            else:
+                env["CLAFER_TEST_JOBS"] = str(jobs)
             if lean_test_jobs is None:
                 env.pop("CLAFER_LEAN_TEST_JOBS", None)
             else:
@@ -69,6 +72,16 @@ fi
                 self.assertEqual(result.returncode, code, result.stderr)
                 self.assertTrue(any("runtime.py lake env python3 scripts/run_tests.py --jobs 2" in call for call in calls))
                 self.assertEqual(any("leanchecker" in call for call in calls), code == 0)
+
+    def test_default_python_tests_use_parallel_runner_and_reject_invalid_jobs(self):
+        result, calls = self.run_check(jobs=None)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        if (os.cpu_count() or 1) > 1:
+            self.assertTrue(any("runtime.py lake env python3 scripts/run_tests.py --jobs " in call for call in calls))
+        else:
+            self.assertIn("lake env python3 -m unittest discover -s tests -v", calls)
+        bad_jobs, _ = self.run_check(jobs="0")
+        self.assertEqual(bad_jobs.returncode, 2)
 
     # [itest->req~lean-validation~1]
     def test_bend_failure_prevents_successful_full_validation(self):

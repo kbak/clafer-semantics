@@ -136,9 +136,16 @@ fi
 # [itest->req~lean-validation~1]
 run_step 'Bend proofs, Lean comparison and mutation' python3 bend/check.py
 
+default_test_jobs=$default_lean_threads
+if (( default_test_jobs > default_threads )); then default_test_jobs=$default_threads; fi
+test_jobs="${CLAFER_TEST_JOBS:-$default_test_jobs}"
+if ! [[ "$test_jobs" =~ ^[1-9][0-9]*$ ]]; then
+  echo "CLAFER_TEST_JOBS must be a positive integer: $test_jobs" >&2
+  exit 2
+fi
 python_tests=(python3 -m unittest discover -s tests -v)
-if [[ "${CLAFER_TEST_JOBS:-1}" != 1 ]]; then
-  python_tests=(python3 scripts/run_tests.py --jobs "$CLAFER_TEST_JOBS")
+if [[ "$test_jobs" != 1 ]]; then
+  python_tests=(python3 scripts/run_tests.py --jobs "$test_jobs")
 fi
 run_step 'Python tests (including Lean audit fixtures)' \
   python3 scripts/verification/runtime.py lake env "${python_tests[@]}"

@@ -5,7 +5,7 @@ import re
 import shutil
 
 from runtime import ROOT, digest
-from support import run, verdict
+from support import run, verdict, verdict_bundle
 from semantic_equality import observations
 
 
@@ -138,8 +138,10 @@ def check_canonical_restrictions(command, environment, out):
         relative = path.relative_to(original)
         if relative.as_posix() != 'FormalCD/canonical_restrictions/Candidate.bend' and digest(mutant / relative) != digest(path):
             raise RuntimeError(f'CanonicalRestrictions mutation changed {relative}')
-    verdict(command, fixture, environment, evidence / 'mutant-context.log')
-    verdict(command, fixture.parent / 'Comparison.bend', environment, evidence / 'mutant-code.log')
+    verdict_bundle(
+        command,
+        (fixture, fixture.parent / 'Comparison.bend'),
+        environment, evidence, evidence / 'mutant-bundle.log')
     if observations(command, environment, fixture.parent, evidence / 'mutant-observations.log', 'Comparison.bend') != [1, 0, 1, 1, 1, 2, 1, 0, 0, 1]:
         raise RuntimeError('Mutation did not change the actual full-formula identity decision')
     failure = run([*command, str(fixture.parent / 'PROOF.bend'), '--verdict'], fixture.parent, environment,

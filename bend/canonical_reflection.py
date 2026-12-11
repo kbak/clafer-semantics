@@ -5,7 +5,7 @@ import re
 import shutil
 
 from runtime import ROOT, digest
-from support import run, verdict
+from support import run, verdict, verdict_bundle
 from semantic_equality import observations
 
 
@@ -110,9 +110,10 @@ def check_canonical_reflection(command, environment, out):
         relative = path.relative_to(original)
         if relative.as_posix() != 'FormalCD/canonical_reflection/Candidate.bend' and digest(mutant / relative) != digest(path):
             raise RuntimeError(f'CanonicalReflection mutation changed {relative}')
-    verdict(command, fixture, environment, evidence / 'mutant-context.log')
-    verdict(command, fixture.parent / 'CandidateAdmission.bend', environment, evidence / 'mutant-admission.log')
-    verdict(command, fixture.parent / 'Comparison.bend', environment, evidence / 'mutant-code.log')
+    verdict_bundle(
+        command,
+        (fixture, fixture.parent / 'CandidateAdmission.bend', fixture.parent / 'Comparison.bend'),
+        environment, evidence, evidence / 'mutant-bundle.log')
     if observations(command, environment, fixture.parent, evidence / 'mutant-observations.log', 'Comparison.bend') != [1, 1, 1, 1, 0, 0, 0, 2, 2, 0]:
         raise RuntimeError('Mutation did not change the actual source-fiber counts')
     failure = run([*command, str(fixture.parent / 'PROOF.bend'), '--verdict'], fixture.parent, environment,
