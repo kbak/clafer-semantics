@@ -459,6 +459,73 @@ def check_behavioral_formulas(command, environment, out):
     run_slice(BEHAVIORAL_FORMULAS_SPEC, command, environment, out)
 
 
+BEHAVIORAL_OBSERVATION_SPEC = SliceSpec(
+    name='behavioral_observation',
+    label='Clafer/Behavioral/Observation references, structural compatibility, primitives, partiality and anchors',
+    directory='Clafer/Behavioral/Observation',
+    modules=(
+        'References.bend',
+        'Structural.bend',
+        'Primitives.bend',
+        'Partial.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'group_live_count_agrees',
+        'absent_parent_heads_empty',
+        'absent_head_no_deref',
+        'owner_unique',
+        'owner_declared_own',
+        'shared_head_views_agree',
+        'of_effective_preserves_wf',
+        'common_fragment_valid_agrees',
+        'refined_reference_coherent',
+        'target_link_retains_head',
+        'captured_static_agrees_singleton',
+        'coerce_empty_zero_vs_extract_none',
+        'division_zero_none',
+        'fold_empty_identities',
+        'undefined_neither_sign',
+        'total_agrees_partial',
+        'completion_independence',
+        'checked_core_agrees',
+        'let_set_next_of_stable',
+        'anchors_births_deaths_iff',
+        'strict_boolean_defined_exact',
+        'observations',
+    ),
+    expected=[1, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0],
+    mutated=[1, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 0],
+    mutation_file='Clafer/Behavioral/Observation/Candidate.bend',
+    mutation_before='def strict_boolean_definedness() -> Bool:\n  True{}',
+    mutation_after='def strict_boolean_definedness() -> Bool:\n  False{}',
+    mutation_location='strict_boolean_defined_exact',
+    lean_oracle='tests/bend_behavioral_observation_comparison.lean',
+    mutant_files=(
+        'References.bend',
+        'Structural.bend',
+        'Primitives.bend',
+        'Partial.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{GroupObservation,ReferenceObservation,InheritedReference,Structural*,PrimitiveExpression,Partial*,LetCapture,Anchors}',
+)
+
+
+# [itest->req~behavioral-structural-compatibility~1]
+# [itest->req~clafer-compile-groups~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_observation(command, environment, out):
+    run_slice(BEHAVIORAL_OBSERVATION_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
@@ -468,6 +535,7 @@ SLICES = (
     check_clafer_verification,
     check_behavioral_traces,
     check_behavioral_formulas,
+    check_behavioral_observation,
 )
 
 
