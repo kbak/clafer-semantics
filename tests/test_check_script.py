@@ -13,7 +13,9 @@ REPO = Path(__file__).resolve().parent.parent
 
 # [itest->req~lean-validation~1]
 class CheckScriptTest(unittest.TestCase):
-    def run_check(self, *, preflight=False, fail="", selection="full", jobs="1", dependencies="Mathlib.Data.Set.Defs\nMathlib.Tactic.FinCases\n"):
+    def run_check(self, *, preflight=False, fail="", selection="full", jobs="1", lean_test_jobs=None,
+                  lean_tests="tests/public_imports.lean\\n",
+                  dependencies="Mathlib.Data.Set.Defs\nMathlib.Tactic.FinCases\n"):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "scripts").mkdir()
@@ -29,7 +31,7 @@ fi
 if [[ "$1" == scripts/project_modules.py ]]; then
   mkdir -p .lake/validation
   printf 'DPGraph\\nDPGraph.Internal.New\\nFormalCD\\nClafer\\n' > .lake/validation/modules.txt
-  printf 'tests/public_imports.lean\\n' > .lake/validation/tests.txt
+  printf '%b' "$LEAN_TESTS_LIST" > .lake/validation/tests.txt
   printf '%s' "$PREFETCH_MODULES" > .lake/validation/mathlib-imports.txt
 fi
 if [[ -n "$FAIL_STEP" && "$*" == *"$FAIL_STEP"* ]]; then exit 23; fi
@@ -42,16 +44,26 @@ fi
                 path = root / "bin" / name
                 path.write_text(stub)
                 path.chmod(0o755)
+            env = dict(os.environ, PATH=str(root / "bin") + os.pathsep + os.environ["PATH"],
+                       FACTORY_TESTS=str(root / "profile"), CALLS=str(root / "calls"),
+                       FAIL_STEP=fail, PREFETCH_MODULES=dependencies, LEAN_NUM_THREADS="4",
+                       LEAN_TESTS_LIST=lean_tests,
+                       CLAFER_VALIDATION_PLAN=str(root / "plan.json"), SELECTED_MODE=selection)
+            if jobs is None:
+                env.pop("CLAFER_TEST_JOBS", None)
+            else:
+                env["CLAFER_TEST_JOBS"] = str(jobs)
+            if lean_test_jobs is None:
+                env.pop("CLAFER_LEAN_TEST_JOBS", None)
+            else:
+                env["CLAFER_LEAN_TEST_JOBS"] = str(lean_test_jobs)
             result = subprocess.run(
                 ["bash", str(root / "scripts/check.sh")] + (["--preflight"] if preflight else []),
-                env=dict(os.environ, PATH=str(root / "bin") + os.pathsep + os.environ["PATH"],
-                         FACTORY_TESTS=str(root / "profile"), CALLS=str(root / "calls"),
-                         FAIL_STEP=fail, PREFETCH_MODULES=dependencies, LEAN_NUM_THREADS="4",
-                         CLAFER_TEST_JOBS=jobs,
-                         CLAFER_VALIDATION_PLAN=str(root / "plan.json"), SELECTED_MODE=selection),
+                env=env,
                 capture_output=True, text=True, check=False,
             )
-            return result, (root / "calls").read_text().splitlines()
+            calls = (root / "calls").read_text().splitlines() if (root / "calls").exists() else []
+            return result, calls
 
     def test_parallel_test_failure_still_prevents_kernel_replay(self):
         for fail, code in (("", 0), ("scripts/run_tests.py", 23)):
@@ -61,15 +73,25 @@ fi
                 self.assertTrue(any("runtime.py lake env python3 scripts/run_tests.py --jobs 2" in call for call in calls))
                 self.assertEqual(any("leanchecker" in call for call in calls), code == 0)
 
-    # [utest->req~bend-local-multiplicity~1]
+    def test_default_python_tests_use_parallel_runner_and_reject_invalid_jobs(self):
+        result, calls = self.run_check(jobs=None)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        if (os.cpu_count() or 1) > 1:
+            self.assertTrue(any("runtime.py lake env python3 scripts/run_tests.py --jobs " in call for call in calls))
+        else:
+            self.assertIn("lake env python3 -m unittest discover -s tests -v", calls)
+        bad_jobs, _ = self.run_check(jobs="0")
+        self.assertEqual(bad_jobs.returncode, 2)
+
+    # [itest->req~lean-validation~1]
     def test_bend_failure_prevents_successful_full_validation(self):
-        result, calls = self.run_check(fail="experimental/bend/check.py")
+        result, calls = self.run_check(fail="bend/check.py")
         self.assertEqual(result.returncode, 23)
-        self.assertIn("python3 experimental/bend/check.py", calls)
+        self.assertIn("python3 bend/check.py", calls)
         self.assertFalse(any("leanchecker" in call for call in calls))
         result, calls = self.run_check(selection="docs")
         self.assertEqual(result.returncode, 0)
-        self.assertNotIn("python3 experimental/bend/check.py", calls)
+        self.assertNotIn("python3 bend/check.py", calls)
 
     def test_preflight_and_module_failure_never_provision_or_invoke_lake(self):
         for preflight, fail, code in [(True, "", 0), (False, "test_project_modules.py", 23),
@@ -162,6 +184,26 @@ fi
                     self.assertIn("test_check_docs.py", "\n".join(calls))
                     self.assertIn("test_validation.py", "\n".join(calls))
                     self.assertIn("no new Lean validation claimed", result.stdout)
+
+    def test_parallel_lean_tests_preserve_ordered_logs_and_propagate_failures(self):
+        sources = ["tests/first.lean", "tests/second.lean", "tests/third.lean", "tests/fourth.lean"]
+        listing = "\\n".join(sources) + "\\n"
+        for pool in ("1", "2", "4"):
+            with self.subTest(pool=pool):
+                result, calls = self.run_check(lean_test_jobs=pool, lean_tests=listing)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                for src in sources:
+                    self.assertIn(f"lake env lean -DwarningAsError=true {src}", calls)
+                exits = [line for line in result.stdout.splitlines() if line.startswith("[check] Lean test ") and ": exit " in line]
+                self.assertEqual([line.split(": exit ")[0] for line in exits],
+                                 [f"[check] Lean test {src}" for src in sources])
+        failed, calls = self.run_check(lean_test_jobs="2", lean_tests=listing, fail="tests/second.lean")
+        self.assertEqual(failed.returncode, 23)
+        self.assertIn("[check] Lean test tests/second.lean: exit 23,", failed.stdout)
+        self.assertNotIn("python3 bend/check.py", calls)
+        self.assertFalse(any("leanchecker" in call for call in calls))
+        bad_jobs, _ = self.run_check(lean_test_jobs="0")
+        self.assertEqual(bad_jobs.returncode, 2)
 
 
 if __name__ == "__main__":

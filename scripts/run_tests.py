@@ -57,7 +57,19 @@ def worker(plan_path):
     if not selected or len(set(selected)) != len(selected):
         raise RuntimeError("Worker assignment must be nonempty and unique")
     # Each worker compiles its own Java bridge; solver runs and comparison
-    # evidence already have unique directories. No writable runtime is shared.
+    # evidence already have unique directories. Reuse read-only verified
+    # Alloy/JDK downloads from the parent cache when present while keeping
+    # every writable runtime directory isolated per worker.
+    parent_cache = Path(
+        os.environ.get("CLAFER_ALLOY_CACHE", Path.home() / ".cache/clafer-comparison")
+    ).resolve()
+    cached_jar = parent_cache / "alloy/alloy-6.2.0.jar"
+    if "CLAFER_ALLOY_JAR" not in os.environ and cached_jar.is_file():
+        os.environ["CLAFER_ALLOY_JAR"] = str(cached_jar)
+    cached_jdk = parent_cache / "jdk/jdk-17.0.20.1+1"
+    if ("CLAFER_JAVA_HOME" not in os.environ and "JAVA_HOME" not in os.environ
+            and (cached_jdk / "bin/javac").is_file()):
+        os.environ["CLAFER_JAVA_HOME"] = str(cached_jdk)
     os.environ["CLAFER_ALLOY_CACHE"] = str(plan_path.parent / "alloy-runtime")
     result = unittest.TextTestRunner(verbosity=2, resultclass=RecordingResult).run(
         unittest.TestSuite(tests[name] for name in selected))
@@ -69,10 +81,15 @@ def worker(plan_path):
     return 0 if success else 1
 
 
+def max_jobs():
+    return max(4, os.cpu_count() or 4)
+
+
 # [impl->req~lean-validation~1]
 def run(directory, jobs, evidence):
-    if not 1 <= jobs <= 4:
-        raise RuntimeError("Test workers must be between 1 and 4")
+    limit = max_jobs()
+    if not 1 <= jobs <= limit:
+        raise RuntimeError(f"Test workers must be between 1 and {limit}")
     directory = directory.resolve()
     inventory = sorted(discover(directory))
     evidence = evidence.resolve()

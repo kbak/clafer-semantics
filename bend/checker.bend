@@ -16,7 +16,7 @@ def local(n: Nat, mode: Model.Mode) -> Bool:
         case 1n+q:
           False{}
 
-# [impl->req~bend-local-multiplicity~1]
+# [impl->req~clafer-finite-checker~1]
 def check(xs: List<&2, Nat>, +mode: Model.Mode) -> Bool:
   match xs:
     case Nil{}:
