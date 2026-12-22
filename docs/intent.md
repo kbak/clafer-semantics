@@ -133,8 +133,9 @@ birth and RHS-domain guards. Compiler adoption remains a downstream obligation.
 The optional `Clafer.Behavioral` entry point stays within the same Lake package.
 The accepted extension is integrated into `main`; contributions use main-based
 topic branches. The default structural importer uses the exact reviewed 0.5.8 release.
-[Explicit 0.6.0 capture and replay](resolved-import.md#060-capture-and-replay)
-supports the tagged compiler and preserves replay of earlier candidate bundles.
+[Explicit 0.6.1](resolved-import.md#061-capture-and-replay) and
+[0.6.0](resolved-import.md#060-capture-and-replay) capture and replay
+support those releases and preserve replay of earlier candidate bundles.
 The [source/profile disposition](sources.md#qualified-058-source-and-comparison-profile)
 retains the independent behavioral meanings and explicit reference differences;
 [build qualification](resolved-import.md#candidate-build-qualification) fixes the

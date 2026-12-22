@@ -1430,6 +1430,42 @@ The external observational generator copy retains its upstream license header.
 Kernel-checked importer representation is separate from upstream parser/type/
 optimization correctness and from the separate [bounded Alloy comparison](bounded-comparison.md).
 
+## Clafer Tools 0.6.1 reference boundary
+
+The merged 0.6.1
+[Haskell compiler](https://github.com/gsdlab/clafer/tree/41563e6a3bfd61b89d6fbf603e4e7d89f8cea501)
+(`nightly-2026-12-04`, GHC 9.12.4) supplies the JSON producer, and the matching
+[claferIG release](https://github.com/gsdlab/claferIG/tree/7989bd0dba77056c7040ecdb409dc3653c2c2084)
+supplies the instance encoding exercised by the metadata probe. The merged 0.6.1
+[Java tools](https://github.com/gsdlab/chocosolver/tree/7b190027b0eaacedf8be7dddcf60f40c944f94d7)
+(Java 21, Choco solver 6.0.2, Alloy 6.2.0 and `clafer-z3`) supply a Java-only
+toolchain without Haskell fallbacks:
+[`claferc`](https://github.com/gsdlab/chocosolver/blob/7b190027b0eaacedf8be7dddcf60f40c944f94d7/frontend/src/main/java/org/clafer/frontend/ClaferCommand.java)
+emits Alloy (with metadata and `.map.json` source maps), HTML (preserving
+`[alloy| ... |]` and `[choco| ... |]` escape blocks), diagrams, rich/core JSON
+and explicit models natively while retiring `-m choco`, `-m AlloyLtl` and
+`clafersg --haskell-frontend`; `clafersg` solves static and temporal models
+across Choco, Alloy and Z3 backends; and `clafer-ls` supplies the language
+server. The 0.6.1
+[VS Code extension](https://github.com/gsdlab/clafer-vscode/blob/bd52b51938f7b13306e44e31c3a1138f04a75a32/extension.js)
+starts `clafer-ls.jar`, defaults to `claferc` for compilation and runs
+`clafersg` with selectable backends (`auto`, `choco`, `alloy`, `z3`) or explicit
+Alloy mode.
+
+In 0.6.1 Haskell IR,
+[`Intclafer.hs`](https://github.com/gsdlab/clafer/blob/41563e6a3bfd61b89d6fbf603e4e7d89f8cea501/src/Language/Clafer/Intermediate/Intclafer.hs#L143-L279)
+retains `_modifiers._enum` and adds `CapturedBind` and `ILet` for evaluated-set
+`let` capture, while
+[`LexClafer.x`](https://github.com/gsdlab/clafer/blob/41563e6a3bfd61b89d6fbf603e4e7d89f8cea501/src/Language/Clafer/Front/LexClafer.x#L18-L21)
+accepts Unicode in comments, strings and escape blocks without broadening the
+ASCII/Latin-1 identifier grammar. The
+[opt-in 0.6.1 importer](resolved-import.md#061-capture-and-replay) validates
+the paired exporter, `generic-aeson-0.6.1/1` export schema, registry and
+rebuilt backend UID map, while rejecting enums, constraints (including `let`)
+and cross-profile receipts. The default structural profile stays on 0.5.8;
+revisiting the separate behavioral temporal-`let` comparison exclusion remains a
+future task.
+
 ## Clafer Tools 0.6.0 reference boundary
 
 The tagged
