@@ -1,0 +1,99 @@
+module
+
+import Clafer.Behavioral.KInductionExamples
+
+/-! Regression checks for the unbounded k-induction, T1 scope-latch and
+compositional temporal-tester verification foundation. -/
+
+-- [utest->req~behavioral-k-induction~1]
+#check Clafer.Behavioral.TransitionSystem.System.kInduction_obs_sound
+#check Clafer.Behavioral.TransitionSystem.System.kInduction_simple_sound
+#check Clafer.Behavioral.TransitionSystem.System.kInduction_sound
+#check Clafer.Behavioral.TransitionSystem.System.kInduction_strengthened
+#check Clafer.Behavioral.TransitionSystem.System.kInduction_obs_complete
+#check Clafer.Behavioral.TransitionSystem.System.kInduction_complete
+#check Clafer.Behavioral.TransitionSystem.System.Refines.invariant
+#check Clafer.Behavioral.TransitionSystem.System.bmc_counterexample_of_suffix
+#check Clafer.Behavioral.TransitionSystem.System.bmc_refutes_of_reachLeftTotal
+#check Clafer.Behavioral.TransitionSystem.System.bmc_refutes_of_lassoSuffix
+#check Clafer.Behavioral.TransitionSystem.System.finite_l2s_sound
+#check Clafer.Behavioral.TransitionSystem.System.extendDet_lift
+#check Clafer.Behavioral.TransitionSystem.System.noRun_of_noInitPath
+#check Clafer.Behavioral.TransitionSystem.System.finite_noRun_iff_noInitPath
+
+#check Clafer.Behavioral.TraceSystem.traceSystem_isRun_iff
+#check Clafer.Behavioral.TraceSystem.structuralSystem_isRun_iff
+#check Clafer.Behavioral.TraceSystem.userScopes_primitiveUnbounded
+#check Clafer.Behavioral.TraceSystem.encard_iUnion_le_of_monotone
+#check Clafer.Behavioral.TraceSystem.scopedSystem_everAlive_eq
+#check Clafer.Behavioral.TraceSystem.scopedSystem_projects
+#check Clafer.Behavioral.TraceSystem.scopedSystem_lift
+
+#check Clafer.Behavioral.TemporalTester.Tester.previous_iff
+#check Clafer.Behavioral.TemporalTester.Tester.since_iff
+#check Clafer.Behavioral.TemporalTester.Tester.next_iff
+#check Clafer.Behavioral.TemporalTester.Tester.always_sound
+#check Clafer.Behavioral.TemporalTester.Tester.always_iff_fair
+#check Clafer.Behavioral.TemporalTester.Tester.weakUntil_sound
+#check Clafer.Behavioral.TemporalTester.Tester.weakUntil_iff_fair
+#check Clafer.Behavioral.TemporalTester.Tester.strongUntil_relax_sound
+#check Clafer.Behavioral.TemporalTester.Tester.strongUntil_iff_fair
+#check Clafer.Behavioral.TemporalTester.Tester.eventually_iff_fair
+#check Clafer.Behavioral.TemporalTester.SafetyDuality.forall_next_iff_previous
+#check Clafer.Behavioral.TemporalTester.SafetyDuality.forall_lifetime_next_iff
+#check Clafer.Behavioral.TemporalTester.SafetyDuality.forall_always_iff_once
+#check Clafer.Behavioral.TemporalTester.SafetyDuality.forall_lifetime_always_iff
+#check Clafer.Behavioral.TemporalTester.SafetyDuality.forall_weakUntil_iff_since
+#check Clafer.Behavioral.TemporalTester.SafetyDuality.forall_lifetime_weakUntil_iff
+#check Clafer.Behavioral.TemporalTester.SafetyDuality.forall_finally_iff
+#check Clafer.Behavioral.TemporalTester.SafetyDuality.forall_defined_eventually_iff
+#check Clafer.Behavioral.TemporalTester.SafetyDuality.forall_defined_strongUntil_iff
+#check Clafer.Behavioral.TemporalTester.CoreFragments.relaxLiveness_sound_monotone
+#check Clafer.Behavioral.TemporalTester.compileCore_canonical
+#check Clafer.Behavioral.TemporalTester.compileCore_exact_fair
+#check Clafer.Behavioral.TemporalTester.compileCore_fairnessFree_empty
+#check Clafer.Behavioral.TemporalTester.compileCore_fairnessFree_exact
+#check Clafer.Behavioral.TemporalTester.compileCore_positiveSafety_sound
+#check Clafer.Behavioral.TemporalTester.compilePastDet_exact
+#check Clafer.Behavioral.TemporalTester.SafetySpec.compile_exact
+#check Clafer.Behavioral.TemporalTester.SafetySpec.ofPast_holds_iff
+#check Clafer.Behavioral.TemporalTester.SafetySpec.ofNext_holds_iff
+#check Clafer.Behavioral.TemporalTester.SafetySpec.ofAlways_holds_iff
+#check Clafer.Behavioral.TemporalTester.SafetySpec.ofWeakUntil_holds_iff
+#check Clafer.Behavioral.TemporalTester.SafetySpec.ofFinally_holds_iff
+#check Clafer.Behavioral.TemporalTester.compileModel_soundAbstraction
+#check Clafer.Behavioral.TemporalTester.compileModel_exactAbstraction
+#check Clafer.Behavioral.TemporalTester.compiled_kInduction_proves_safety
+#check Clafer.Behavioral.TemporalTester.compiled_bmc_certifies_counterexample
+#check Clafer.Behavioral.TemporalTester.noInitPath_proves_scenario_impossible
+#check Clafer.Behavioral.TemporalTester.compiled_scenario_impossible
+#check Clafer.Behavioral.TemporalTester.kInduction_proves_assertion
+#check Clafer.Behavioral.TemporalTester.kInduction_proves_assertion_split
+#check Clafer.Behavioral.TemporalTester.bmc_certifies_counterexample
+
+#check Clafer.Behavioral.KInductionExamples.counter_nonneg
+#check Clafer.Behavioral.KInductionExamples.counter_no_lasso
+#check Clafer.Behavioral.KInductionExamples.counter_refutes_lt5
+#check Clafer.Behavioral.KInductionExamples.loopTS_plain_step1_fails
+#check Clafer.Behavioral.KInductionExamples.loopTS_plain_step2_fails
+#check Clafer.Behavioral.KInductionExamples.loopTS_simple_step2_proves
+#check Clafer.Behavioral.KInductionExamples.slotRef_obs_simple_proves
+#check Clafer.Behavioral.KInductionExamples.replacement_exceeds_everAlive_scope
+#check Clafer.Behavioral.KInductionExamples.reappearance_within_everAlive_scope
+#check Clafer.Behavioral.KInductionExamples.primitive_int_fails_finite_scope
+#check Clafer.Behavioral.KInductionExamples.primitive_int_within_userScopes
+#check Clafer.Behavioral.KInductionExamples.deadEnd_invariant_holds
+#check Clafer.Behavioral.KInductionExamples.deadEnd_bmc_spurious_prefix
+#check Clafer.Behavioral.KInductionExamples.coffee_safety_from_relaxed_until
+#check Clafer.Behavioral.KInductionExamples.coffee_relaxed_admits_stuttering
+#check Clafer.Behavioral.KInductionExamples.tester_relax_sound_witness
+#check Clafer.Behavioral.KInductionExamples.one_eventually_syntactic_relax_unsound
+#check Clafer.Behavioral.KInductionExamples.one_eventually_drop_fairness_sound
+#check Clafer.Behavioral.KInductionExamples.positive_monotone_relax_sound
+#check Clafer.Behavioral.KInductionExamples.l2s_unsound_on_infinite_state
+#check Clafer.Behavioral.KInductionExamples.toggle_l2s_proves_liveness
+#check Clafer.Behavioral.KInductionExamples.compiled_toyModel_proves_assertion
+#check Clafer.Behavioral.KInductionExamples.compiled_cancelModel_t2_cancellation
+#check Clafer.Behavioral.KInductionExamples.compiled_cancelModel_certified_lasso_counterexample
+#check Clafer.Behavioral.KInductionExamples.compiled_multistep_scenario_impossible
+#check Clafer.Behavioral.KInductionExamples.countdown_no_run_yet_all_prefixes

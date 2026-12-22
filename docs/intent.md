@@ -118,6 +118,11 @@ with classification/bound proofs, original-environment transport, production
 elaboration and conditional lifetime-finality agreement. The [finite behavioral checker](behavioral-verification.md)
 adds history-aware lassos, executable normalized-core evaluation and agreement
 with infinite meaning, including a proved total set-observation adapter. The
+[unbounded k-induction foundation](behavioral-k-induction.md) adds symbolic
+transition systems over arbitrary state spaces, T1 `everAlive` trace-wide scope
+latches, 1-step temporal testers, past-future safety duality and end-to-end
+assertion soundness and counterexample-certification proofs, keeping
+`Clafer.Behavioral` source-independent. The
 [surface contract](behavioral-surface.md) adds inherited lifetime modifiers,
 anchors, guarded transition chains, all thirty signed pattern/scope cases and
 separate model/assertion/scenario meanings, with explicit reviewed compiler
@@ -217,6 +222,7 @@ numbers and ticket chains must not substitute for an explanation.
 | [From structure to behavior](structure-and-behavior.md) | Conceptual bridge between the papers: configurations, shared identities, changing references, captured environments and lifetime-scoped temporal obligations |
 | [Getting started](getting-started.md) | One Lean model walkthrough and a pinned downstream Lake example; language learning links to clafer.org |
 | [Behavioral profile](behavioral-profile.md), [traces](behavioral-traces.md), [formulas](behavioral-formulas.md) and [finite verification](behavioral-verification.md) | Versioned behavioral contract, identity/snapshot foundation, signed temporal meaning, exact-lasso checking, remaining feature obligations and integration gates |
+| [Unbounded k-induction](behavioral-k-induction.md) | Symbolic transition systems, k-induction with observational simple paths, T1 `everAlive` scope latches, 1-step temporal testers, past-future safety duality, assertion soundness and `l2s`/dead-end boundaries |
 | [Behavioral surface](behavioral-surface.md) | Modifier/anchor, transition and pattern meaning, source decisions, property quantification and reduction APIs |
 | [Behavioral qualification](behavioral-qualification.md) | Full model/core composition, strict finite observations, static common fragment, complete feature witnesses and source-profile acceptance boundary |
 | [Behavioral structural prerequisites](behavioral-structure.md) | Richer structural/partial-atom APIs, exact agreement domains, source decisions and downstream obligations |

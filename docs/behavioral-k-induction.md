@@ -1,0 +1,253 @@
+# Unbounded behavioral verification and k-induction
+
+This contract specifies the formal foundation for SMV-style k-induction over
+Clafer's infinite-trace behavioral semantics. It lives alongside the
+[finite lasso checker](behavioral-verification.md) under `Clafer/Behavioral`,
+preserving the pure source entry point `Clafer.Behavioral` without importing
+verification modules.
+
+Existing source meanings—infinite traces ([behavioral-traces.md](behavioral-traces.md)),
+signed normalization and T2 parent-lifetime cancellation ([behavioral-formulas.md](behavioral-formulas.md)),
+past operators ([behavioral-past.md](behavioral-past.md)), strict partial
+definedness ([behavioral-qualification.md](behavioral-qualification.md)) and
+D1 `let`-capture—are unchanged. Nothing in this contract weakens or alters
+current static or behavioral semantics.
+
+## Scope and backwards-compatibility contract
+
+Finite lasso checking searches ultimately periodic traces up to a trace-length
+bound `tl`, so an absence of counterexamples holds only within that bound and
+models with strictly diverging primitive data (such as an unbounded counter
+`x := 0`, `x' = x + 1`) have no lasso of any length. Unbounded safety
+verification replaces the trace-length bound with inductive proof over all
+infinite traces (`Nat → State`) while keeping non-primitive identity scopes
+explicit and primitive domains unbounded:
+
+| Dimension | Contract |
+| --- | --- |
+| Time | Unbounded (`t : Nat`), including non-lasso infinite traces |
+| Identity universe | Optional per-declaration T1 trace-wide scopes (`Fin k → Option Nat`, `WithinScope`) with non-primitive declarations finitely scoped (`some n`) |
+| Primitive domains | Explicitly unbounded (`none` via `PrimitiveUnbounded` / `userScopes`), permitting arbitrary finite or infinite carriers (e.g. mathematical `Int`, `Real`, `Decimal`, `String`) |
+| Primary target | Safety assertions (`SafetySpec`), strict definedness checks (`Formula.Defined`), and unbounded scenario impossibility (`NoInitPath`) |
+| Model constraints | Full behavioral Clafer (`Structural.Valid`, effective modifiers, signed `Core`, strict `Defined`) compiled compositionally into Pnueli–Zaks 1-step temporal testers (`compileCore`, `compileModelSystem`), dropping Büchi fairness while keeping all 1-step tester equations for sound over-approximation, and exact with zero fairness on `IsPositiveSafety` |
+
+## Transition systems and k-induction
+
+[`TransitionSystem.lean`](../Clafer/Behavioral/TransitionSystem.lean) defines
+symbolic transition systems `System S` (`init : S → Prop`, `trans : S → S → Prop`)
+over an arbitrary (possibly infinite) state type `S`:
+
+- `IsRun` defines infinite executions `σ : Nat → S`; `Invariant P` holds on
+  every state of every infinite run, whereas `ReachInvariant P` holds on every
+  finitely reachable state (including dead ends).
+- `BaseHolds P k` requires every initial path of length `< k` to satisfy `P`.
+- `SimpleStepObs obs P k` is the inductive step at depth `k` with loop-free
+  paths over `0 .. k` up to an observational congruence `obs : S → O`
+  (`ObsCongruence`), with exact-state `SimpleStepHolds` (`obs = id`) and plain
+  `StepHolds` as special cases. Observational congruence permits SMT backends
+  to canonicalize unobservable state components—notably absent-slot reference
+  values—without losing soundness or finite-quotient completeness.
+- `shortest_violation_simple` and `kInduction_obs_sound` prove soundness on
+  arbitrary (possibly infinite) state spaces: any shortest reachable path to
+  `¬ P` is observationally loop-free, so passing `BaseHolds` and
+  `SimpleStepObs` proves `ReachInvariant P` and `Invariant P`.
+- `kInduction_strengthened` justifies simultaneous / lemma-strengthened
+  k-induction; `Refines.invariant` justifies sound over-approximation.
+- `kInduction_obs_complete` and `kInduction_complete` prove completeness
+  whenever the observable quotient `O` (or `S`) is finite (`k ≤ Fintype.card O`).
+- `extendDet` adds deterministic 1-step monitors or history latches while
+  conservatively preserving runs, `HasSuffix` and `LeftTotal`.
+- `NoInitPath k` states that no initial path of length `k` exists.
+  `noRun_of_noInitPath` proves absence of infinite runs from `NoInitPath k`
+  (even when `init` and shorter prefixes `< k` are satisfiable), and
+  `finite_noRun_iff_noInitPath` proves completeness (`k ≤ Fintype.card S`) on
+  finite state spaces.
+
+### Counterexample certification and dead ends
+
+Unlike imperative SMV transition systems, declarative Clafer models can have
+dead-end states (for example `[ c => X false ]`) or model-level liveness
+constraints (`brewing -->> ready`, `[ F done ]`). A finite BMC prefix
+`p 0, …, p k` violating `P` refutes `ReachInvariant P`, not automatically
+`Invariant P`:
+
+- `bmc_counterexample_of_suffix` certifies an actual infinite-run counterexample
+  from a BMC prefix plus any infinite suffix `HasSuffix (p k)`.
+- `bmc_refutes_of_reachLeftTotal` supplies that suffix automatically when every
+  reachable state has a successor (`ReachLeftTotal`, including non-lasso
+  infinite-state systems such as unbounded counters).
+- `bmc_refutes_of_lassoSuffix` supplies a suffix from any finite lasso extension
+  starting at `p k`.
+- Without an established suffix (or exact abstraction of model liveness), a
+  solver must treat a finite BMC hit as an unconfirmed prefix rather than a
+  certified infinite-trace counterexample.
+
+## Clafer traces and T1 trace-wide scopes
+
+[`TraceSystem.lean`](../Clafer/Behavioral/TraceSystem.lean) connects Clafer's
+infinite traces to `System`:
+
+- `TraceState C U` packs the time-varying `live` set and `deref` relation under
+  fixed `Identities C U`, with bijections `toTrace` and `ofTrace`.
+- `traceSystem_isRun_iff` and `structuralSystem_isRun_iff` prove exact run
+  equivalence with `Trace.Valid` (guarded `EffectiveCore`) and `Structural.Valid`
+  (full behavioral `Structural.Core`), respectively.
+- Under T1, a declaration scope bounds the **union of distinct identities ever
+  live across the entire trace** (`WithinScope`, using `EverLive`), not only
+  simultaneous population per state. Scopes have type `Fin k → Option Nat`:
+  `some n` enforces `(EverLive m τ d).encard ≤ n`, while `none` leaves
+  declaration `d` unbounded.
+- `PrimitiveUnbounded` requires `scopes d = none` for every primitive
+  declaration (`.primitive p`), and `userScopes` constructs a
+  `PrimitiveUnbounded` scope map (`userScopes_primitiveUnbounded`) from finite
+  bounds on non-primitive declarations. Bounding a primitive declaration finitely
+  would reject structurally valid traces with the full mathematical integer
+  extent (kernel-checked on [`PrimitiveExpressionExamples`](../Clafer/Behavioral/PrimitiveExpressionExamples.lean)
+  via `primitive_int_fails_finite_scope` and `primitive_int_within_userScopes`).
+- `scopedSystem` tracks finitely scoped declarations with a monotone `everAlive`
+  history latch (`everAlive₀ = live₀`, `everAlive' = everAlive ∪ live'`,
+  invariant `ScopeOk`). `encard_iUnion_le_of_monotone`,
+  `scopedSystem_everAlive_eq`, `scopedSystem_projects` and `scopedSystem_lift`
+  prove an **exact equivalence** between the infinitary T1 scope bound across
+  `Nat` and the 1-step `everAlive` safety invariant.
+
+## Compositional temporal testers, safety duality and assertion soundness
+
+[`TemporalTester.lean`](../Clafer/Behavioral/TemporalTester.lean) formalizes
+the compositional Pnueli–Zaks temporal-tester construction over Clafer's lowered
+`Core` and deterministic safety assertion compilation:
+
+- **1-step temporal testers (`Tester`):**
+  - Past testers (`Previous`, `Since`) are deterministic and exact (`previous_iff`,
+    `since_iff`), eliminating bounded-lasso past-history unrolling blowup.
+  - Safety future testers (`Next`, `Always`, `WeakUntil`) satisfy 1-step
+    expansion laws, greatest-fixpoint soundness (`next_iff`, `always_sound`,
+    `weakUntil_sound`), and Büchi-fair exactness (`always_iff_fair`,
+    `weakUntil_iff_fair`).
+  - Liveness testers (`Eventually`, `StrongUntil`) share the 1-step expansion
+    laws, become exact under Büchi fairness `InfOften` (`eventually_iff_fair`,
+    `strongUntil_iff_fair`), and soundly relax `StrongUntil` to `WeakUntil` when
+    fairness is omitted (`strongUntil_relax_sound`).
+- **Compositional `Core` compiler (`CoreTester`, `compileCore`, `compileModelSystem`):**
+  - `compileCore` translates every constructor of `Core A D n` (atoms including
+    `starts`/`ends`, Boolean connectives, `next`/`always`/`weakUntil`/
+    `eventually`/`strongUntil`, `previous`/`since`, all five quantifiers
+    `all`/`some`/`no`/`one`/`lone`, and `letSet`) over state-local observations
+    (`StateLocalObs` / `StateLocalPartialObs`) into a composite 1-step tester
+    with Büchi fairness set `fair`.
+  - `compileCore_canonical` proves universal Pnueli–Zaks lifting for **every**
+    `Core` formula: every trace admits a fair tester run whose `out` agrees with
+    `Core.eval` at every step `t`. In particular, **dropping Büchi fairness
+    while retaining all 1-step tester equations** NEVER eliminates any valid
+    behavior—even through non-monotone operators such as `not`, `no`, `one` and
+    `lone`.
+  - `compileCore_exact_fair` proves exact `↔` equivalence for every `Core`
+    formula on fair runs.
+  - `compileCore_fairnessFree_empty` and `compileCore_fairnessFree_exact` prove
+    that `IsFairnessFree` formulas emit `fair = ∅` and are exact on every unfair
+    1-step run.
+  - `compileCore_positiveSafety_sound` proves that `IsPositiveSafety` formulas
+    (`always`/`weakUntil` positive above `IsPositiveSafety`; `not`/`no`/`one`/`lone`
+    over `IsFairnessFree`; no `eventually`/`strongUntil`) satisfy `out → Core.eval`
+    on every unfair 1-step run with **zero** Büchi fairness.
+- **Fairness dropping vs. syntactic liveness relaxation (`CoreFragments`):**
+  - Syntactic replacement (`relaxLiveness`: `F a ↦ truth`, `a U b ↦ a W b`) is
+    **NOT** sound in arbitrary non-monotone contexts: for example, on
+    `one x : {a, b} | F p(x)` where only `a` ever satisfies `p`, replacing
+    `F p(x)` with `True` changes the satisfying count from one to two and
+    illegally removes a valid behavior (`one_eventually_syntactic_relax_unsound`).
+  - `relaxLiveness_sound_monotone` proves that syntactic relaxation is sound
+    precisely on the `IsPositiveMonotone` fragment (where `not`/`no`/`one`/`lone`
+    appear only over `IsLivenessFree` subformulas). Outside that fragment,
+    sound over-approximation compiles the full formula with `compileCore` and
+    drops only the Büchi fairness obligations (`one_eventually_drop_fairness_sound`).
+- **Past-future safety duality and deterministic assertion compiler (`SafetyDuality`, `DetMonitor`, `compilePastDet`, `SafetySpec`):**
+  - `SafetyDuality` proves exact equivalences over `Nat` turning safety
+    assertion obligations into deterministic past invariants with no
+    right-boundary prophecy ambiguity: `X` ↔ `Y`, `G` ↔ `O`, `W` ↔ `S`,
+    `finally` ↔ `Y`, and T2 parent-bounded `Lifetime.next`, `Lifetime.always` ↔
+    `Lifetime.once`, `Lifetime.weakUntil` ↔ guarded `Temporal.since`, plus
+    `forall_defined_eventually_iff` and `forall_defined_strongUntil_iff` for
+    strict `Formula.Defined`.
+  - `compilePastDet` and `compilePastDet_exact` compile every `IsPastOnly`
+    `Core` formula into an exact deterministic `DetMonitor` (`extendDet`).
+  - `SafetySpec.compile` and `SafetySpec.compile_exact` deterministically
+    compile past, `lifetimeNext`, `lifetimeAlways`, `lifetimeWeakUntil`,
+    `finallySpec`, and conjunction assertions, with exact surface-formula bridges
+    `ofPast_holds_iff`, `ofNext_holds_iff`, `ofAlways_holds_iff`,
+    `ofWeakUntil_holds_iff`, and `ofFinally_holds_iff` covering strict `Defined`
+    and signed truth together.
+- **Composed end-to-end Clafer soundness and exactness:**
+  - `compileModel_soundAbstraction` derives `SoundAbstraction` automatically for
+    `compileModelSystem` on arbitrary Clafer model constraints (no manual
+    abstraction premise).
+  - `compileModel_exactAbstraction` derives `ExactAbstraction` automatically for
+    `compileModelSystem` when every model constraint's `checkedCore true` lies in
+    `IsPositiveSafety` (safety exactness with zero fairness).
+  - `compiled_kInduction_proves_safety` composes `compileModelSystem` with
+    `SafetySpec.compile` via `extendDet` and proves assertions directly from
+    `BaseHolds` and `SimpleStepObs`.
+  - `compiled_bmc_certifies_counterexample` composes `compileModel_exactAbstraction`
+    with `SafetySpec.compile` to certify genuine infinite-trace
+    `Properties.Model.Counterexample` witnesses from a BMC prefix plus any
+    infinite suffix.
+  - `noInitPath_proves_scenario_impossible` and `compiled_scenario_impossible`
+    prove `¬ m.Possible scenario` over all infinite traces from `NoInitPath k`
+    on the compiled model-plus-scenario system, handling contradictions that arise
+    after arbitrarily many transitions (`k ≥ 1`).
+  - Generic modular hooks (`kInduction_proves_assertion`,
+    `kInduction_proves_assertion_split`, `bmc_certifies_counterexample`) remain
+    available for custom abstractions and split `Defined`/`Truth` checks.
+
+## Explicit boundaries and future work
+
+1. **Liveness-to-safety (`l2s`) boundary:** `finite_l2s_sound` proves that on a
+   finite state space `[Fintype S]`, ruling out bad lassos (`¬ HasBadLasso`)
+   soundly establishes `F (¬ bad)`. On infinite state spaces (unbounded
+   `Int`/`Real`/`Decimal`/`String`), `l2s` is **unsound for proving liveness**:
+   [`KInductionExamples.lean`](../Clafer/Behavioral/KInductionExamples.lean)
+   kernel-checks `l2s_unsound_on_infinite_state` (`x₀ = 0`, `x' = x + 1`,
+   property `F (x < 0)`), where no bad lasso exists yet the property fails.
+   Downstream backends must gate `l2s` proofs strictly to finite-state models.
+2. **Scenario impossibility on infinite state spaces (`NoInitPath` boundary):**
+   While `noRun_of_noInitPath` is universally sound and
+   `finite_noRun_iff_noInitPath` is complete on finite state spaces, an
+   infinite-state system can have no infinite run while admitting arbitrarily
+   long finite prefixes (well-founded countdown `x' = x - 1` over `Nat`,
+   kernel-checked in `countdown_no_run_yet_all_prefixes`). Proving scenario
+   impossibility for such infinite-state models requires ranking/termination
+   arguments beyond bounded `NoInitPath k`.
+3. **D1 `let`-capture across unbounded time:** Finite-set `let` bindings expand
+   over the finite identity pool; unbounded primitive `let` bindings at
+   `initially` or crossing bounded `Xᵈ`/`Yᵈ` depth compile to finite latches or
+   shift registers; a `let` inside a negated `G` assertion needs one
+   nondeterministic freeze register. General unbounded-data freeze-LTL in model
+   constraints is outside the finite-variable transition-system fragment and
+   must be rejected or deferred explicitly by downstream compilers.
+4. **Invariant strengthening and solver backends:** Plain k-induction is
+   incomplete on infinite state spaces when unreachable counterexamples to
+   induction exist. Downstream Z3 adoption can layer simultaneous assertions,
+   candidate invariant synthesis, or CHC/IC3 (`Spacer`) over the same
+   transition-system contract without changing the soundness theorems here.
+
+## Sources and verification
+
+- Behavioral paper §5 Definitions 2–5 and §6.1–6.2, amended by pinned temporal
+  errata T1, T2, T5, T7, T13 and D1–D3.
+- Sheeran, Singh, Stålmarck (FMCAD 2000) and de Moura, Rueß, Sorea (CAV 2003)
+  for k-induction with simple paths; Kesten–Pnueli / Pnueli–Zaks (TR2006-881)
+  for compositional temporal testers; Biere, Artho, Schuppan (FMICS 2002) for
+  the finite-state liveness-to-safety boundary.
+- [`KInductionExamples.lean`](../Clafer/Behavioral/KInductionExamples.lean) and
+  [`tests/behavioral_k_induction.lean`](../tests/behavioral_k_induction.lean)
+  kernel-check witnesses for all contracts and boundaries: non-lasso infinite
+  counters, `SimplePath` + absent-slot `ObsCongruence`, T1 replacement vs.
+  reappearance, unbounded primitive `Int` scopes on `PrimitiveExpressionExamples`,
+  declarative dead-end spurious BMC prefixes, `strongUntil` stuttering,
+  unsoundness of syntactic `F → True` under `one x : {a,b} | F p(x)` vs.
+  soundness of fairness-dropped `compileCore` and `IsPositiveMonotone`
+  relaxation, finite vs. infinite `l2s`, end-to-end compiled `Properties.Model`
+  safety proof (`G`), compiled T2 parent cancellation (`X`), compiled
+  `IsPositiveSafety` certified lasso counterexample, multi-step compiled
+  scenario impossibility (`NoInitPath 2` with satisfiable `k = 0, 1`), and the
+  infinite-state countdown boundary.

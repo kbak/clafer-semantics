@@ -1235,6 +1235,52 @@ Covers:
 
 Needs: impl, proof, utest
 
+## Behavioral unbounded k-induction
+
+`req~behavioral-k-induction~1`
+
+Formalize SMV-style symbolic transition systems and k-induction over Clafer's
+infinite-trace behavioral semantics while keeping `Clafer.Behavioral` source
+independent and backwards compatible with existing static and behavioral
+meanings. Prove k-induction soundness with plain and observationally-quotiented
+simple paths over arbitrary (possibly infinite) state spaces, strengthened
+k-induction, over-approximation monotonicity, finite-quotient completeness,
+bounded-prefix run impossibility (`NoInitPath`) with finite-state completeness,
+and certified infinite-run counterexamples requiring suffix extendability
+(left-totality or lasso suffix) rather than arbitrary dead-end BMC prefixes.
+
+Bridge `Trace.Valid` and `Structural.Valid` to transition-system runs, and prove
+exact equivalence between optional per-declaration T1 trace-wide identity scopes
+(`Fin k → Option Nat`, leaving primitive declarations explicitly unbounded via
+`PrimitiveUnbounded` / `userScopes`) and a 1-step monotone `everAlive` latch
+invariant. Formalize compositional Pnueli–Zaks 1-step temporal testers for every
+`Core` constructor (`compileCore`, `compileModelSystem`): prove universal
+canonical lifting (so dropping Büchi fairness while retaining 1-step tester
+equations is universally sound, including through `not`, `no`, `one` and
+`lone`), exactness under Büchi fairness, fairness-free exactness on
+`IsFairnessFree`, fairness-free safety exactness on `IsPositiveSafety`, and
+soundness of syntactic liveness relaxation strictly on `IsPositiveMonotone`.
+Formalize exact past-future safety duality (including T2 parent lifetimes and
+strict `Formula.Defined`) and a deterministic `SafetySpec` assertion compiler
+(`compilePastDet`, `SafetySpec.compile`, surface bridges for past/`next`/
+`always`/`weakUntil`/`finally`). Derive end-to-end compiled assertion soundness,
+compiled certified counterexamples, compiled multi-step scenario impossibility,
+and the finite-state vs. infinite-state liveness-to-safety (`l2s`) and
+well-founded countdown boundaries. Kernel-check witnesses for non-lasso infinite
+counters, simple-path and absent-slot congruence, T1 replacement vs.
+reappearance, unbounded primitive `Int` scopes on `PrimitiveExpressionExamples`,
+dead-end BMC prefixes, relaxed until stuttering, unsoundness of blanket
+syntactic `F → True` under `one x : {a,b} | F p(x)` vs. fairness-dropped
+tester soundness, finite vs. infinite `l2s`, end-to-end compiled
+`Properties.Model` safety/T2/counterexample proofs, multi-step scenario
+impossibility with satisfiable shorter prefixes, and the infinite-state
+countdown boundary. Follow the [k-induction contract](behavioral-k-induction.md).
+
+Covers:
+- `intent~formalization-foundation~1`
+
+Needs: impl, proof, utest
+
 ## Behavioral semantic composition and qualification
 
 `req~behavioral-qualification~1`

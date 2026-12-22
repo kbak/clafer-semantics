@@ -12,7 +12,9 @@ run_cmd do
          `Clafer.Behavioral.Lasso, `Clafer.Behavioral.Orbit,
          `Clafer.Behavioral.FiniteEvaluation, `Clafer.Behavioral.LassoValidation,
          `Clafer.Behavioral.FiniteSets, `Clafer.Behavioral.Verification,
-         `Clafer.Behavioral.FinitePartial, `Clafer.Behavioral.FiniteComposition ].any
+         `Clafer.Behavioral.FinitePartial, `Clafer.Behavioral.FiniteComposition,
+         `Clafer.Behavioral.TransitionSystem, `Clafer.Behavioral.TraceSystem,
+         `Clafer.Behavioral.TemporalTester, `Clafer.Behavioral.KInductionExamples ].any
          (fun executionModule => executionModule.isPrefixOf name) then
       throwError "behavioral source semantics imported {name}"
 

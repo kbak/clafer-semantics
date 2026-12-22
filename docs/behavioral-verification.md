@@ -144,6 +144,9 @@ These results concern only the supplied finite inventory and lasso. They do not
 prove that every infinite trace is ultimately periodic, that inferred identity
 scopes suffice, that a solver enumerated every candidate, or that bounded UNSAT
 excludes every infinite trace. There is no new Alloy protocol or compiler theorem.
+For unbounded safety verification over arbitrary infinite traces (including
+non-lasso infinite-state executions), see the separate
+[unbounded k-induction contract](behavioral-k-induction.md).
 
 ## Sources and verification
 
