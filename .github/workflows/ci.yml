@@ -226,6 +226,29 @@ jobs:
             ln -s "$RUNNER_TEMP/clafer-compiler/stack-root" "$RUNNER_TEMP/clafer-060/stack-root"
           fi
           python scripts/verification/runtime.py --profile 0.6.0 --github-env "$RUNNER_TEMP/clafer-060"
+      - name: Cache 0.6.1 exporter and metadata probe
+        if: steps.selection.outputs.mode != 'docs'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/clafer-061/clafer-capture
+            ${{ runner.temp }}/clafer-061/build.json
+            ${{ runner.temp }}/clafer-061/metadata-probe
+            ${{ runner.temp }}/clafer-061/builder.sha256
+          key: clafer-061-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/verification/Export060.hs', 'scripts/verification/Metadata.hs', 'scripts/verification/release061_profile.py', 'scripts/verification/build.py', 'scripts/verification/runtime.py') }}
+      - name: Prepare 0.6.1 capture
+        if: steps.selection.outputs.mode != 'docs'
+        run: |
+          if ! python scripts/verification/runtime.py --profile 0.6.1 --check-cache "$RUNNER_TEMP/clafer-061"; then
+            if ! dpkg-query -W -f='${db:Status-Status}' libgmp-dev 2>/dev/null | grep -qx installed; then
+              sudo apt-get update
+              sudo apt-get install -y --no-install-recommends libgmp-dev
+            fi
+            # Both releases use the same pinned Stack and GHC. Stack separates snapshots by lock.
+            mkdir -p "$RUNNER_TEMP/clafer-061" "$RUNNER_TEMP/clafer-compiler/stack-root"
+            ln -s "$RUNNER_TEMP/clafer-compiler/stack-root" "$RUNNER_TEMP/clafer-061/stack-root"
+          fi
+          python scripts/verification/runtime.py --profile 0.6.1 --github-env "$RUNNER_TEMP/clafer-061"
       - name: Cache pinned Alloy download
         if: steps.selection.outputs.mode != 'docs'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -306,6 +329,10 @@ jobs:
             ${{ runner.temp }}/clafer-compiler/build.log
             ${{ runner.temp }}/clafer-legacy/build.json
             ${{ runner.temp }}/clafer-legacy/build.log
+            ${{ runner.temp }}/clafer-060/build.json
+            ${{ runner.temp }}/clafer-060/build.log
+            ${{ runner.temp }}/clafer-061/build.json
+            ${{ runner.temp }}/clafer-061/build.log
             ${{ runner.temp }}/clafer-comparison-evidence/
             ${{ runner.temp }}/clafer-candidate-evidence/
             ${{ runner.temp }}/python-tests/

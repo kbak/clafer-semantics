@@ -10,6 +10,29 @@ harness](bounded-comparison.md) supplies candidate pinning, scoped solver execut
 command replacement and replay; these remain outside the importer theorem. Broader Appendix 6
 realization does not enlarge the import whitelist.
 
+## 0.6.1 capture and replay
+
+Select `--profile 0.6.1` on `runtime.py` or `build.py` to build the exporter and
+metadata probe, and use the same selector on `capture.py capture` and
+`capture.py import`. The profile pairs the merged 0.6.1
+[compiler](https://github.com/gsdlab/clafer/tree/41563e6a3bfd61b89d6fbf603e4e7d89f8cea501)
+(`nightly-2026-12-04`, GHC 9.12.4) and
+[claferIG](https://github.com/gsdlab/claferIG/tree/7989bd0dba77056c7040ecdb409dc3653c2c2084).
+An explicitly configured 0.6.1 exporter uses `CLAFER_061_CAPTURE`.
+
+The profile reuses `Export060.hs`, `Metadata.hs` and `clafer-generation/3` under
+the separate export schema `generic-aeson-0.6.1/1`, because 0.6.1 adds `ILet`
+and `CapturedBind` to `Intclafer.hs` alongside `_modifiers._enum`. The guarded
+structural fragment remains unchanged: enum declarations, constraints (including
+`let` bindings) and temporal forms are excluded, `_enum` must be `false` on user
+declarations and registry entries, unused abstract leaves lower to `[0, 0]` only
+in the backend IR, and the rebuilt backend UID map is checked unconditionally.
+Unicode comments permitted by 0.6.1's lexer pass through the comment token audit
+while identifiers retain the ASCII and Latin-1 grammar. Cross-profile bundles
+between `0.6.1`, `0.6.0`, `0.6.0-candidate` and `0.5.8` are rejected in every
+direction. See the
+[pinned 0.6.1 generator](https://github.com/gsdlab/clafer/blob/41563e6a3bfd61b89d6fbf603e4e7d89f8cea501/src/Language/Clafer.hs#L634-L718).
+
 ## 0.6.0 capture and replay
 
 Select `--profile 0.6.0` on `runtime.py` or `build.py` to build the exporter and
@@ -213,6 +236,7 @@ the selected profile. Omitting the selector uses `0.5.8`.
 | `0.5.8` | `dbc06d37ef23eb9186d1016e3bf678858621e92d` | `generic-aeson-0.5.8/1` | `clafer-generation/2` |
 | `0.6.0` | `6ca00eae77186514f344f2317b45441d37b5b069` | `generic-aeson-0.6.0/1` | `clafer-generation/3` |
 | `0.6.0-candidate` | `a7c58d30a4c04c566e9a53b03d013cff19f192f0` | `generic-aeson-0.6.0/1` | `clafer-generation/3` |
+| `0.6.1` | `41563e6a3bfd61b89d6fbf603e4e7d89f8cea501` | `generic-aeson-0.6.1/1` | `clafer-generation/3` |
 
 Other revisions, including the earlier 0.5.8 prerelease
 `fca0deb9c766261f5c0d2ae57af4ba9b07e1279a`, 0.5.7 and 0.5.4, and mixed schemas

@@ -12,7 +12,7 @@ import json
 import re
 import copy
 import compiler_profile as current
-from build_profiles import IMPORT_PROFILES, STRUCTURAL_060
+from build_profiles import IMPORT_PROFILES, STRUCTURAL_06X
 from pathlib import Path
 
 SCHEMA = "clafer-import/1"
@@ -290,10 +290,10 @@ def decode_ir(document, *, profile=current):
             if not re.fullmatch(IDENTIFIER, name):
                 reject("name_syntax", uid)
             fields = {"_abstract", "_initial", "_final", "_finalReferences"}
-            if profile in STRUCTURAL_060:
+            if profile in STRUCTURAL_06X:
                 fields.add("_enum")
             mods = exact(c["_modifiers"], fields, uid)
-            if profile in STRUCTURAL_060 and boolean(mods["_enum"], uid):
+            if profile in STRUCTURAL_06X and boolean(mods["_enum"], uid):
                 unsupported("enum", uid)
             reference_modifiers(mods["_finalReferences"], uid)
             for key in ("_abstract", "_initial", "_final"):
@@ -399,8 +399,8 @@ def validate_generation(g, source, ir, alloy, *, profile=current):
     if g["status"] != "captured" or g["backend"] != "als":
         unsupported("backend")
     # JSON true == 1 in Python; byte-canonical comparison preserves scalar types.
-    release060 = profile in STRUCTURAL_060
-    options = dict(OPTIONS, core=False, record_provenance=False) if release060 else OPTIONS
+    release06x = profile in STRUCTURAL_06X
+    options = dict(OPTIONS, core=False, record_provenance=False) if release06x else OPTIONS
     if encoded(g["effective_options"]) != encoded(options):
         unsupported("options")
     if g["json"].encode() != ir or g["alloy"].encode() != alloy:
@@ -408,7 +408,7 @@ def validate_generation(g, source, ir, alloy, *, profile=current):
     parsed = loads(ir)
     nodes, metadata = decode_ir(parsed, profile=profile)
     solver_ir = parsed["iModule"]
-    if release060:
+    if release06x:
         # The rich JSON keeps the authored effective card. The static backend
         # zeros unused abstract leaves even when --keep_unused retains them.
         solver_ir = copy.deepcopy(solver_ir)
@@ -460,7 +460,7 @@ def validate_generation(g, source, ir, alloy, *, profile=current):
             _gcard=dict(_isKeyword=False, _interval=[0, -1]), _ident=uid, _uid=uid,
             _parentUID="", _super=None, _reference=None, _card=[1, 1], _glCard=[1, 1], _elements=[])
         expected["_modifiers"]["_finalReferences"] = []
-        if release060:
+        if release06x:
             expected["_modifiers"]["_enum"] = False
         sup = {"integer": "decimal", "int": "decimal", "decimal": "real", "double": "real"}.get(uid)
         if sup:
@@ -512,7 +512,7 @@ def validate_generation(g, source, ir, alloy, *, profile=current):
     inverse = {a: u for u, a in names.items()}
     backend_users = flatten_ir(g["backend_ir"])
     expected_consumed = consumed
-    if release060 or any(u != a for u, a in names.items()):
+    if release06x or any(u != a for u, a in names.items()):
         expected_consumed = copy.deepcopy(template) | backend_users
         expected_consumed["root"]["_elements"] = g["backend_ir"]["_mDecls"]
     if encoded(pairs_map(g["consumed_map"], "consumed_map_keys")) != encoded(expected_consumed):

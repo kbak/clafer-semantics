@@ -4,9 +4,11 @@ import candidate_profile
 import legacy_profile
 import release060_profile
 import candidate060_profile
+import release061_profile
 
 STRUCTURAL_060 = (release060_profile, candidate060_profile)
-IMPORT_PROFILES = (compiler_profile, *STRUCTURAL_060)
+STRUCTURAL_06X = (release061_profile, *STRUCTURAL_060)
+IMPORT_PROFILES = (compiler_profile, *STRUCTURAL_06X)
 PROFILES = {p.NAME: p for p in (*IMPORT_PROFILES, candidate_profile, legacy_profile)}
 
 
