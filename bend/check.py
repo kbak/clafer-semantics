@@ -725,6 +725,63 @@ def check_behavioral_verification(command, environment, out):
     run_slice(BEHAVIORAL_VERIFICATION_SPEC, command, environment, out)
 
 
+BEHAVIORAL_K_INDUCTION_SPEC = SliceSpec(
+    name='behavioral_k_induction',
+    label='Clafer/Behavioral/KInduction symbolic transition systems, k-induction, T1 scope latches, temporal testers and l2s',
+    directory='Clafer/Behavioral/KInduction',
+    modules=(
+        'TransitionSystem.bend',
+        'TraceSystem.bend',
+        'TemporalTester.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'counter_nonneg',
+        'counter_no_lasso',
+        'loop_simple_step2_sound',
+        'slot_obs_congruence_prop',
+        'buchi_trap_inv_implies_not_bad',
+        'prev_init_ne_succ',
+        'registered_latch_loop_outer_true',
+        'user_scope_primitive_unbounded',
+        'ever_count_monotone',
+        'always_tester_step_sound',
+        'safety_duality_next_prev',
+        'safety_duality_always_once',
+        'one_eventually_syntactic_relax_differs',
+        'registered_inner_latch_blocks_bogus_loop',
+        'observations',
+    ),
+    expected=[1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 1, 0],
+    mutated=[1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1],
+    mutation_file='Clafer/Behavioral/KInduction/Candidate.bend',
+    mutation_before='def register_inner_edge_latch() -> Bool:\n  True{}',
+    mutation_after='def register_inner_edge_latch() -> Bool:\n  False{}',
+    mutation_location='registered_inner_latch_blocks_bogus_loop',
+    lean_oracle='tests/bend_behavioral_k_induction_comparison.lean',
+    mutant_files=(
+        'TransitionSystem.bend',
+        'TraceSystem.bend',
+        'TemporalTester.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{TransitionSystem,TraceSystem,TemporalTester,ModelVerification,KInductionExamples}',
+)
+
+
+# [utest->req~behavioral-k-induction~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_k_induction(command, environment, out):
+    run_slice(BEHAVIORAL_K_INDUCTION_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
@@ -738,6 +795,7 @@ SLICES = (
     check_behavioral_patterns,
     check_behavioral_initializers,
     check_behavioral_verification,
+    check_behavioral_k_induction,
 )
 
 
