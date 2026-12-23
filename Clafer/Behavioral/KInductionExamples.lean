@@ -1449,4 +1449,1105 @@ theorem compiled_behavioral_primitive_root_asserts :
     PrimitiveExpressionExamples.pool (fun _ => ∅) scopes obs cs a spec hspec_imp
     (ts.obsCongruence_id P) hbase_k hstep_k
 
+/-! ## 11. Let-captured 1-step guarded safety assertions (`SafetySpec.ofOneStep`) -/
+
+section OneStepGuardedSafetyExamples
+
+open DPGraph.Predicates
+
+/-- Object carrier for the compiled ADS deceleration model (`#433`):
+- `Sum.inl 0`: synthetic root `Root`
+- `Sum.inl 1`: `Ego` (`1..1` under `Root`)
+- `Sum.inl 2`: `speed` (`1..1` under `Ego`, bag reference to `Int`)
+- `Sum.inl 3`: `mrmActive` (`0..1` under `Ego`, dedicated MRM flag)
+- `Sum.inl 4`: `braking` (`0..1` under `Ego`, dedicated braking actuator flag)
+- `Sum.inl 5`: `subsystem` (`0..1` under `Root`, dedicated parent for T2 lifetime tests)
+- `Sum.inl 6`: `subtask` (`0..1` under `subsystem`, dedicated child for T2 lifetime tests)
+- `Sum.inr z`: unbounded mathematical integers `z : Int`. -/
+abbrev AdsObject := Fin 7 ⊕ Int
+
+/-- Resolved `Structural.Core 8` ADS model with separate `mrmActive`, `braking`,
+and T2 `subsystem`/`subtask` declarations, plus unbounded primitive `Int`. -/
+def adsModel : Structural.Core 8 where
+  family := {
+    root := 0
+    parent := fun d => match d with
+      | ⟨0, _⟩ => none
+      | ⟨1, _⟩ => some 0
+      | ⟨2, _⟩ => some 1
+      | ⟨3, _⟩ => some 1
+      | ⟨4, _⟩ => some 1
+      | ⟨5, _⟩ => some 0
+      | ⟨6, _⟩ => some 5
+      | ⟨7, _⟩ => some 0
+    reference := fun d => if d = 2 then .bag 7 else .basic
+    super := fun _ => none
+    origin := fun d =>
+      if d = 0 then .syntheticRoot
+      else if d = 7 then .primitive .int
+      else .user
+    isAbstract := fun _ => false
+    name := fun _ => ""
+    multiplicity := fun d => match d with
+      | ⟨1, _⟩ | ⟨2, _⟩ => ⟨1, .finite 1⟩
+      | ⟨3, _⟩ | ⟨4, _⟩ | ⟨5, _⟩ | ⟨6, _⟩ => ⟨0, .finite 1⟩
+      | ⟨0, _⟩ | ⟨7, _⟩ => unrestricted }
+  id d := ⟨d.val⟩
+  group _ := unrestricted
+  authoredAbstract _ := false
+
+def adsPool : Identities (Fin 8) AdsObject where
+  root := Sum.inl 0
+  directType := fun x => match x with
+    | Sum.inl i => ⟨i.val, by omega⟩
+    | Sum.inr _ => 7
+  parent := fun x => match x with
+    | Sum.inl ⟨0, _⟩ => none
+    | Sum.inl ⟨1, _⟩ => some (Sum.inl 0)
+    | Sum.inl ⟨2, _⟩ => some (Sum.inl 1)
+    | Sum.inl ⟨3, _⟩ => some (Sum.inl 1)
+    | Sum.inl ⟨4, _⟩ => some (Sum.inl 1)
+    | Sum.inl ⟨5, _⟩ => some (Sum.inl 0)
+    | Sum.inl ⟨6, _⟩ => some (Sum.inl 5)
+    | Sum.inr _ => some (Sum.inl 0)
+
+def adsIntegers : Constraints.IntegerRealization AdsObject where
+  encode := ⟨Sum.inr, Sum.inr_injective⟩
+  decode := fun x => match x with | Sum.inr z => z | Sum.inl _ => 0
+  decode_encode _ := rfl
+
+/-- Real Clafer primitive partial observation (`StateLocalPartialObs.primitives`,
+proved identical to `PartialObservation.primitives` via `primitives_toPartial`). -/
+noncomputable def adsObs :
+    StateLocalPartialObs (PrimitiveExpression.Atom (Fin 8)) (CollectionExpr (Fin 8)) (Fin 8) AdsObject :=
+  StateLocalPartialObs.primitives adsModel adsPool adsIntegers
+
+/-- Primitive-unbounded T1 scopes: non-primitive declarations bounded to `1`,
+and primitive `Int` (`7`) automatically left unbounded (`none`). -/
+def adsScopes : Fin 8 → Option Nat :=
+  userScopes adsModel.toEffectiveCore (fun _ => 1)
+
+def adsEgoCtx : TraceState (Fin 8) AdsObject → Set AdsObject := fun _ => {Sum.inl 1}
+
+/-- Navigation expressions in context `this = Ego` (`Sum.inl 1`). -/
+def adsEgoSpeedExpr {n : Nat} : SetExpr (Fin 8) n := .step (.deref 2) (.thisStep (.child 2))
+def adsMrmExpr {n : Nat} : SetExpr (Fin 8) n := .thisStep (.child 3)
+def adsBrakingExpr {n : Nat} : SetExpr (Fin 8) n := .thisStep (.child 4)
+
+/-- Real `PrimitiveExpression.Atom` version of the ADS TOR/deceleration assertion (`#433`),
+using strict singleton extraction (`IntegerExpr.extract`):
+`let s = this.speed.dref in ((this.mrmActive && 0 < extract s) => X (extract this.speed.dref < extract s))`. -/
+def adsDecelAssertion : Formula (PrimitiveExpression.Atom (Fin 8)) (CollectionExpr (Fin 8)) 0 :=
+  .letSet (.set adsEgoSpeedExpr)
+    (.implies
+      (.and (.atom (.inhabited (.set adsMrmExpr)))
+        (.atom (.less (.literal 0) (.extract (.set (.var 0))))))
+      (.next (.atom (.less (.extract (.set adsEgoSpeedExpr)) (.extract (.set (.var 0)))))))
+
+theorem adsDecelAssertion_isOneStep : SafetyDuality.IsOneStep adsDecelAssertion := by
+  simp [adsDecelAssertion, SafetyDuality.IsOneStep, SafetyDuality.IsStateLocal]
+
+/-- Computable `Bool` checker witnesses (`SafetyDuality.isOneStep`): accepts
+`adsDecelAssertion` and rejects non-1-step temporal formulas (`always`). -/
+theorem adsDecelAssertion_bool_checker :
+    SafetyDuality.isOneStep adsDecelAssertion = true ∧
+    SafetyDuality.isOneStep (Formula.always adsDecelAssertion) = false :=
+  ⟨(SafetyDuality.isOneStep_iff _).mpr adsDecelAssertion_isOneStep,
+   Bool.eq_false_iff.mpr fun h => (SafetyDuality.isOneStep_iff _).mp h⟩
+
+/-- Two independent model constraints (neither states `mrmActive && s > 0 => X (speed < s)` directly):
+- `0` (policy): `this.mrmActive => this.braking`
+- `1` (actuator dynamics): `let s = this.speed.dref in (this.braking => X (extract this.speed.dref = extract s - 1))`. -/
+def adsConstraints : Fin 2 → StateLocalConstraint (Fin 8) (PrimitiveExpression.Atom (Fin 8)) (CollectionExpr (Fin 8)) AdsObject
+  | 0 => ⟨adsEgoCtx,
+      .implies (.atom (.inhabited (.set adsMrmExpr))) (.atom (.inhabited (.set adsBrakingExpr)))⟩
+  | 1 => ⟨adsEgoCtx,
+      .letSet (.set adsEgoSpeedExpr)
+        (.implies (.atom (.inhabited (.set adsBrakingExpr)))
+          (.next (.atom (.integerEqual
+            (.extract (.set adsEgoSpeedExpr))
+            (.binary .subtract (.extract (.set (.var 0))) (.literal 1))))))⟩
+
+private theorem ads_ancestor_iff (a b : Fin 8) :
+    adsModel.toEffectiveCore.Ancestor a b ↔ a = b := by
+  constructor
+  · intro h
+    induction h with
+    | refl => rfl
+    | tail _ edge _ => cases edge
+  · rintro rfl; exact .refl
+
+private theorem ads_owner_two_iff (o : Fin 8) :
+    InheritedReference.Owner adsModel.family 2 o ↔ o = 2 := by
+  constructor
+  · intro h
+    cases h with
+    | declared _ => rfl
+    | inherited _ hsup _ => cases hsup
+  · rintro rfl
+    exact .declared (by simp [adsModel])
+
+private theorem ads_directType_eq_inl (x : AdsObject) (i : Fin 7) :
+    adsPool.directType x = ⟨i.val, by omega⟩ ↔ x = Sum.inl i := by
+  cases x with
+  | inl j =>
+    constructor
+    · intro h
+      have hv : j.val = i.val := congrArg (@Fin.val 8) h
+      exact congrArg Sum.inl (Fin.ext hv)
+    · intro h
+      cases h
+      rfl
+  | inr z =>
+    constructor
+    · intro h
+      have hv : (7 : Nat) = i.val := congrArg Fin.val h
+      omega
+    · intro h; cases h
+
+private theorem ads_directType_eq_seven (x : AdsObject) :
+    adsPool.directType x = 7 ↔ ∃ z : Int, x = Sum.inr z := by
+  cases x with
+  | inl j =>
+    constructor
+    · intro h
+      have hv : j.val = 7 := congrArg Fin.val h
+      omega
+    · rintro ⟨_, h⟩; cases h
+  | inr z => exact ⟨fun _ => ⟨z, rfl⟩, fun _ => rfl⟩
+
+private theorem ads_eval_mrm (s : TraceState (Fin 8) AdsObject) (hego : Sum.inl 1 ∈ s.live)
+    {n : Nat} (ρ : Environment AdsObject n) (hthis : ρ.this = Sum.inl 1) :
+    (adsMrmExpr.eval adsModel.toEffectiveCore
+      (Structural.observed adsModel (toTrace adsPool (fun _ => s))) ρ 0).Nonempty ↔
+      Sum.inl 3 ∈ s.live := by
+  constructor
+  · rintro ⟨x, hx⟩
+    obtain ⟨p, hp, hrel⟩ := hx
+    have hp1 : p = Sum.inl 1 := hthis ▸ Set.mem_singleton_iff.mp hp
+    subst hp1
+    have htype : adsPool.directType x = 3 := (ads_ancestor_iff _ _).mp hrel.2.1
+    have hx3 : x = Sum.inl 3 := (ads_directType_eq_inl x 3).mp htype
+    subst hx3
+    exact hrel.1.2.1
+  · intro h3
+    refine ⟨Sum.inl 3, Sum.inl 1, Set.mem_singleton_iff.mpr hthis.symm, ?_⟩
+    refine ⟨⟨hego, h3, rfl⟩, .refl, by decide⟩
+
+private theorem ads_eval_braking (s : TraceState (Fin 8) AdsObject) (hego : Sum.inl 1 ∈ s.live)
+    {n : Nat} (ρ : Environment AdsObject n) (hthis : ρ.this = Sum.inl 1) :
+    (adsBrakingExpr.eval adsModel.toEffectiveCore
+      (Structural.observed adsModel (toTrace adsPool (fun _ => s))) ρ 0).Nonempty ↔
+      Sum.inl 4 ∈ s.live := by
+  constructor
+  · rintro ⟨x, hx⟩
+    obtain ⟨p, hp, hrel⟩ := hx
+    have hp1 : p = Sum.inl 1 := hthis ▸ Set.mem_singleton_iff.mp hp
+    subst hp1
+    have htype : adsPool.directType x = 4 := (ads_ancestor_iff _ _).mp hrel.2.1
+    have hx4 : x = Sum.inl 4 := (ads_directType_eq_inl x 4).mp htype
+    subst hx4
+    exact hrel.1.2.1
+  · intro h4
+    refine ⟨Sum.inl 4, Sum.inl 1, Set.mem_singleton_iff.mpr hthis.symm, ?_⟩
+    refine ⟨⟨hego, h4, rfl⟩, .refl, by decide⟩
+
+private theorem ads_eval_speed (s : TraceState (Fin 8) AdsObject)
+    {n : Nat} (ρ : Environment AdsObject n) (hthis : ρ.this = Sum.inl 1) :
+    adsEgoSpeedExpr.eval adsModel.toEffectiveCore
+      (Structural.observed adsModel (toTrace adsPool (fun _ => s))) ρ 0 =
+    {y | Sum.inl 1 ∈ s.live ∧ Sum.inl 2 ∈ s.live ∧ y ∈ s.live ∧ s.deref 2 (Sum.inl 2) y} := by
+  ext y
+  constructor
+  · rintro ⟨x, ⟨p, hp, hchild⟩, hx_live, hy_live, hobs_deref⟩
+    have hp1 : p = Sum.inl 1 := hthis ▸ Set.mem_singleton_iff.mp hp
+    subst hp1
+    have hx2 : x = Sum.inl 2 := (ads_directType_eq_inl x 2).mp ((ads_ancestor_iff _ _).mp hchild.2.1)
+    subst hx2
+    obtain ⟨o, hown, _, hlink⟩ := hobs_deref
+    have ho2 : o = 2 := (ads_owner_two_iff o).mp hown
+    subst ho2
+    exact ⟨hchild.1.1, hx_live, hy_live, hlink⟩
+  · rintro ⟨h1, h2, hy, hlink⟩
+    refine ⟨Sum.inl 2, ⟨Sum.inl 1, Set.mem_singleton_iff.mpr hthis.symm, ⟨⟨h1, h2, rfl⟩, .refl, by decide⟩⟩,
+      h2, hy, ⟨2, .declared (by simp [adsModel]), ⟨h2, .refl⟩, hlink⟩⟩
+
+/-- From `StructuralStateOk adsModel adsPool s`, mandatory `1..1` multiplicity and
+reference typing guarantee `Ego` and `speed` are live and `speed.dref` evaluates to
+a unique integer singleton `{Sum.inr v}`. -/
+private theorem ads_stateOk_has_speed (s : TraceState (Fin 8) AdsObject)
+    (hok : StructuralStateOk adsModel adsPool s) :
+    Sum.inl 1 ∈ s.live ∧ Sum.inl 2 ∈ s.live ∧
+    ∃ v : Int, ∀ {n : Nat} (ρ : Environment AdsObject n), ρ.this = Sum.inl 1 →
+      adsEgoSpeedExpr.eval adsModel.toEffectiveCore
+        (Structural.observed adsModel (toTrace adsPool (fun _ => s))) ρ 0 = {Sum.inr v} := by
+  have hroot : Sum.inl 0 ∈ s.live := hok.1
+  have hhead0 : Sum.inl 0 ∈ ((toTrace adsPool (fun _ => s)).raw adsModel.toEffectiveCore 0).head 0 :=
+    ⟨hroot, .refl⟩
+  have hego_range := hok.2.2.multiplicities 1 0 rfl (Sum.inl 0) hhead0
+  obtain ⟨f1⟩ := hego_range.1
+  have hf1_cont := (f1 ⟨0, by simp [adsModel]⟩).property
+  have hf1_eq : (f1 ⟨0, by simp [adsModel]⟩).val = Sum.inl 1 :=
+    (ads_directType_eq_inl _ 1).mp ((ads_ancestor_iff _ _).mp hf1_cont.2.1)
+  have hego : Sum.inl 1 ∈ s.live := hf1_eq ▸ hf1_cont.1.2.1
+  have hhead1 : Sum.inl 1 ∈ ((toTrace adsPool (fun _ => s)).raw adsModel.toEffectiveCore 0).head 1 :=
+    ⟨hego, .refl⟩
+  have hsp_range := hok.2.2.multiplicities 2 1 rfl (Sum.inl 1) hhead1
+  obtain ⟨f2⟩ := hsp_range.1
+  have hf2_cont := (f2 ⟨0, by simp [adsModel]⟩).property
+  have hf2_eq : (f2 ⟨0, by simp [adsModel]⟩).val = Sum.inl 2 :=
+    (ads_directType_eq_inl _ 2).mp ((ads_ancestor_iff _ _).mp hf2_cont.2.1)
+  have hsp : Sum.inl 2 ∈ s.live := hf2_eq ▸ hf2_cont.1.2.1
+  have hhead2 : Sum.inl 2 ∈ ((toTrace adsPool (fun _ => s)).raw adsModel.toEffectiveCore 0).head 2 :=
+    ⟨hsp, .refl⟩
+  obtain ⟨y, hy_link, hy_uniq⟩ := hok.2.2.references 2 7 rfl (Sum.inl 2) hhead2
+  obtain ⟨_, c, hc, hy_head⟩ := hok.2.2.typed.2 2 (Sum.inl 2) y hy_link
+  have hc7 : c = 7 := by
+    have : (some 7 : Option (Fin 8)) = some c := hc
+    exact (Option.some.inj this).symm
+  subst hc7
+  have hy_live : y ∈ s.live := hy_head.1
+  have hy_type : adsPool.directType y = 7 := (ads_ancestor_iff _ _).mp hy_head.2
+  obtain ⟨v, rfl⟩ := (ads_directType_eq_seven y).mp hy_type
+  refine ⟨hego, hsp, v, fun ρ hthis => ?_⟩
+  rw [ads_eval_speed s ρ hthis]
+  ext z
+  simp only [Set.mem_ofPred_eq, Set.mem_singleton_iff]
+  exact ⟨fun hz => hy_uniq z hz.2.2.2, fun hz => hz ▸ ⟨hego, hsp, hy_live, hy_link⟩⟩
+
+private theorem ads_extract_singleton (v : Int) :
+    adsIntegers.extract {Sum.inr v} = some v :=
+  adsIntegers.extract_encoded v
+
+private theorem ads_extract_empty :
+    adsIntegers.extract (∅ : Set AdsObject) = none :=
+  adsIntegers.extract_empty
+
+/-- `adsModel` is a well-formed `Structural.Core 8`. -/
+theorem adsModel_wellFormed : adsModel.WellFormed := by
+  constructor
+  · decide
+  · simp [adsModel]
+  · intro d p hp; fin_cases d <;> simp [adsModel] at hp ⊢
+  · intro d e p hd he; fin_cases d <;> fin_cases e <;> simp [adsModel] at hd he ⊢
+  · decide
+  · decide
+  · decide
+  · intro d s o a b hs; cases hs
+  · exact ⟨fun d => match d with
+      | ⟨0, _⟩ => 0 | ⟨1, _⟩ => 1 | ⟨2, _⟩ => 2 | ⟨3, _⟩ => 2
+      | ⟨4, _⟩ => 2 | ⟨5, _⟩ => 1 | ⟨6, _⟩ => 2 | ⟨7, _⟩ => 1, by decide⟩
+  · exact ⟨fun _ => 0, by decide⟩
+  · intro a b he; exact Fin.ext (congrArg Clafer.DeclId.value he)
+  · intro d; fin_cases d <;> simp [adsModel, ValidRange, unrestricted]
+  · intro d; trivial
+  · intro d; rfl
+
+/-- Concrete infinite decelerating trace (`speed(t) = 10 - t`) over unbounded `Int`,
+witnessing that `scopedBehavioralModel adsModel adsPool ...` is non-vacuous and has
+no finite lasso. -/
+def adsDecelTrace : Trace (Fin 8) AdsObject where
+  identities := adsPool
+  live _ := {Sum.inl 0, Sum.inl 1, Sum.inl 2, Sum.inl 3, Sum.inl 4} ∪ Set.range Sum.inr
+  deref t d x y := d = 2 ∧ x = Sum.inl 2 ∧ y = Sum.inr (10 - (t : Int))
+
+-- [utest->req~behavioral-k-induction~1]
+/-- Non-vacuity witness: `adsDecelTrace` satisfies the full `scopedBehavioralModel`
+(`Structural.Valid`, `Modifiers.Holds`, T1 `WithinScope` with unbounded `Int`, and
+both compiled constraints `cs 0` and `cs 1`). -/
+theorem adsDecelTrace_satisfies_model :
+    (scopedBehavioralModel adsModel adsPool (fun _ => ∅) adsScopes adsObs adsConstraints).Satisfies
+      adsDecelTrace := by
+  have hlive_inl : ∀ (t : Nat) (i : Fin 7),
+      Sum.inl i ∈ adsDecelTrace.live t ↔ i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 := by
+    intro t i
+    simp [adsDecelTrace]
+  have hlive_inr : ∀ (t : Nat) (z : Int), Sum.inr z ∈ adsDecelTrace.live t :=
+    fun _ z => Or.inr ⟨z, rfl⟩
+  have hhead_inl : ∀ (t : Nat) (i : Fin 7) (x : AdsObject),
+      x ∈ (adsDecelTrace.raw adsModel.toEffectiveCore t).head ⟨i.val, by omega⟩ ↔
+        x = Sum.inl i ∧ (i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4) := by
+    intro t i x
+    constructor
+    · rintro ⟨hx_live, hx_anc⟩
+      have hxeq : x = Sum.inl i := (ads_directType_eq_inl x i).mp ((ads_ancestor_iff _ _).mp hx_anc)
+      subst hxeq
+      exact ⟨rfl, (hlive_inl t i).mp hx_live⟩
+    · rintro ⟨rfl, hi⟩
+      exact ⟨(hlive_inl t i).mpr hi, .refl⟩
+  have hhead_seven : ∀ (t : Nat) (x : AdsObject),
+      x ∈ (adsDecelTrace.raw adsModel.toEffectiveCore t).head 7 ↔ ∃ z : Int, x = Sum.inr z := by
+    intro t x
+    constructor
+    · rintro ⟨_, hx_anc⟩
+      exact (ads_directType_eq_seven x).mp ((ads_ancestor_iff _ _).mp hx_anc)
+    · rintro ⟨z, rfl⟩
+      exact ⟨hlive_inr t z, .refl⟩
+  have hvalid : Structural.Valid adsModel adsDecelTrace := by
+    constructor
+    · constructor
+      · rfl
+      · intro x hx; exact (ads_directType_eq_inl x 0).mp hx
+      · intro x; rfl
+      · rfl
+      · intro x hx
+        cases x with
+        | inl i =>
+          fin_cases i
+          · exact (hx rfl).elim
+          · exact ⟨Sum.inl 0, rfl⟩
+          · exact ⟨Sum.inl 1, rfl⟩
+          · exact ⟨Sum.inl 1, rfl⟩
+          · exact ⟨Sum.inl 1, rfl⟩
+          · exact ⟨Sum.inl 0, rfl⟩
+          · exact ⟨Sum.inl 5, rfl⟩
+        | inr _ => exact ⟨Sum.inl 0, rfl⟩
+      · intro x p hp
+        cases x with
+        | inl i =>
+          fin_cases i <;> simp [adsDecelTrace, adsPool] at hp
+          · subst hp; exact ⟨0, rfl, .refl⟩
+          · subst hp; exact ⟨1, rfl, .refl⟩
+          · subst hp; exact ⟨1, rfl, .refl⟩
+          · subst hp; exact ⟨1, rfl, .refl⟩
+          · subst hp; exact ⟨0, rfl, .refl⟩
+          · subst hp; exact ⟨5, rfl, .refl⟩
+        | inr _ =>
+          simp [adsDecelTrace, adsPool] at hp
+          subst hp; exact ⟨0, rfl, .refl⟩
+    · intro t; exact (hlive_inl t 0).mpr (Or.inl rfl)
+    · intro t x p hx hp
+      cases x with
+      | inl i =>
+        fin_cases i <;> simp [adsDecelTrace, adsPool] at hx hp
+        · subst hp; exact (hlive_inl t 0).mpr (Or.inl rfl)
+        · subst hp; exact (hlive_inl t 1).mpr (Or.inr (Or.inl rfl))
+        · subst hp; exact (hlive_inl t 1).mpr (Or.inr (Or.inl rfl))
+        · subst hp; exact (hlive_inl t 1).mpr (Or.inr (Or.inl rfl))
+      | inr _ =>
+        simp [adsDecelTrace, adsPool] at hp
+        subst hp; exact (hlive_inl t 0).mpr (Or.inl rfl)
+    · intro t
+      have huniq_inl : ∀ (i : Fin 7) (p : AdsObject) (x : AdsObject),
+          (adsDecelTrace.raw adsModel.toEffectiveCore t).contains ⟨i.val, by omega⟩ p x → x = Sum.inl i :=
+        fun i _ x hc => (ads_directType_eq_inl x i).mp ((ads_ancestor_iff _ _).mp hc.2.1)
+      have hin_exactOne : ∀ (i : Fin 7) (p : AdsObject),
+          (adsDecelTrace.raw adsModel.toEffectiveCore t).contains ⟨i.val, by omega⟩ p (Sum.inl i) →
+          InRange ⟨1, .finite 1⟩ {x | (adsDecelTrace.raw adsModel.toEffectiveCore t).contains ⟨i.val, by omega⟩ p x} :=
+        fun i p hmem =>
+          ⟨⟨{ toFun := fun _ => ⟨Sum.inl i, hmem⟩, inj' := fun a b _ => Subsingleton.elim a b }⟩,
+           ⟨{ toFun := fun _ => 0,
+              inj' := fun a b _ => Subtype.ext ((huniq_inl i p a.val a.property).trans (huniq_inl i p b.val b.property).symm) }⟩⟩
+      have hin_opt : ∀ (i : Fin 7) (p : AdsObject),
+          InRange ⟨0, .finite 1⟩ {x | (adsDecelTrace.raw adsModel.toEffectiveCore t).contains ⟨i.val, by omega⟩ p x} :=
+        fun i p =>
+          ⟨⟨{ toFun := Fin.elim0, inj' := fun k => Fin.elim0 k }⟩,
+           ⟨{ toFun := fun _ => 0,
+              inj' := fun a b _ => Subtype.ext ((huniq_inl i p a.val a.property).trans (huniq_inl i p b.val b.property).symm) }⟩⟩
+      have hin_unr : ∀ (A : Type), InRange unrestricted A :=
+        fun _ => ⟨⟨{ toFun := Fin.elim0, inj' := fun k => Fin.elim0 k }⟩, trivial⟩
+      constructor
+      · constructor
+        · intro d p x hcont
+          refine ⟨⟨hcont.1.2.1, hcont.2.1⟩, ?_⟩
+          fin_cases d
+          · exact (hcont.2.2 rfl).elim
+          · have hx1 : x = Sum.inl 1 := huniq_inl 1 p x hcont
+            subst hx1
+            have hp0 : p = Sum.inl 0 := Option.some.inj hcont.1.2.2.symm
+            subst hp0
+            exact ⟨0, rfl, (hhead_inl t 0 _).mpr ⟨rfl, Or.inl rfl⟩⟩
+          · have hx2 : x = Sum.inl 2 := huniq_inl 2 p x hcont
+            subst hx2
+            have hp1 : p = Sum.inl 1 := Option.some.inj hcont.1.2.2.symm
+            subst hp1
+            exact ⟨1, rfl, (hhead_inl t 1 _).mpr ⟨rfl, Or.inr (Or.inl rfl)⟩⟩
+          · have hx3 : x = Sum.inl 3 := huniq_inl 3 p x hcont
+            subst hx3
+            have hp1 : p = Sum.inl 1 := Option.some.inj hcont.1.2.2.symm
+            subst hp1
+            exact ⟨1, rfl, (hhead_inl t 1 _).mpr ⟨rfl, Or.inr (Or.inl rfl)⟩⟩
+          · have hx4 : x = Sum.inl 4 := huniq_inl 4 p x hcont
+            subst hx4
+            have hp1 : p = Sum.inl 1 := Option.some.inj hcont.1.2.2.symm
+            subst hp1
+            exact ⟨1, rfl, (hhead_inl t 1 _).mpr ⟨rfl, Or.inr (Or.inl rfl)⟩⟩
+          · have hx5 : x = Sum.inl 5 := huniq_inl 5 p x hcont
+            subst hx5
+            have h5 : False := by simpa [adsDecelTrace] using hcont.1.2.1
+            exact h5.elim
+          · have hx6 : x = Sum.inl 6 := huniq_inl 6 p x hcont
+            subst hx6
+            have h6 : False := by simpa [adsDecelTrace] using hcont.1.2.1
+            exact h6.elim
+          · obtain ⟨z, rfl⟩ := (ads_directType_eq_seven x).mp ((ads_ancestor_iff _ _).mp hcont.2.1)
+            have hp0 : p = Sum.inl 0 := Option.some.inj hcont.1.2.2.symm
+            subst hp0
+            exact ⟨0, rfl, (hhead_inl t 0 _).mpr ⟨rfl, Or.inl rfl⟩⟩
+        · intro d x y hlink
+          rcases hlink with ⟨rfl, rfl, rfl⟩
+          exact ⟨(hhead_inl t 2 _).mpr ⟨rfl, Or.inr (Or.inr (Or.inl rfl))⟩, 7, rfl,
+            (hhead_seven t _).mpr ⟨_, rfl⟩⟩
+      · intro x
+        exact (hhead_inl t 0 x).trans ⟨And.left, fun hx => ⟨hx, Or.inl rfl⟩⟩
+      · intro d hd hx
+        exact hd ((ads_ancestor_iff 0 d).mp hx.2).symm
+      · intro d s hs; cases hs
+      · intro d hd; cases hd
+      · intro d p hd x hx
+        fin_cases d
+        · cases hd
+        · have hx1 : x = Sum.inl 1 := ((hhead_inl t 1 x).mp hx).1
+          subst hx1
+          refine ⟨Sum.inl 0, ⟨⟨(hlive_inl t 0).mpr (Or.inl rfl), hx.1, rfl⟩, .refl, by decide⟩,
+            fun y hy => Option.some.inj hy.1.2.2.symm⟩
+        · have hx2 : x = Sum.inl 2 := ((hhead_inl t 2 x).mp hx).1
+          subst hx2
+          refine ⟨Sum.inl 1, ⟨⟨(hlive_inl t 1).mpr (Or.inr (Or.inl rfl)), hx.1, rfl⟩, .refl, by decide⟩,
+            fun y hy => Option.some.inj hy.1.2.2.symm⟩
+        · have hx3 : x = Sum.inl 3 := ((hhead_inl t 3 x).mp hx).1
+          subst hx3
+          refine ⟨Sum.inl 1, ⟨⟨(hlive_inl t 1).mpr (Or.inr (Or.inl rfl)), hx.1, rfl⟩, .refl, by decide⟩,
+            fun y hy => Option.some.inj hy.1.2.2.symm⟩
+        · have hx4 : x = Sum.inl 4 := ((hhead_inl t 4 x).mp hx).1
+          subst hx4
+          refine ⟨Sum.inl 1, ⟨⟨(hlive_inl t 1).mpr (Or.inr (Or.inl rfl)), hx.1, rfl⟩, .refl, by decide⟩,
+            fun y hy => Option.some.inj hy.1.2.2.symm⟩
+        · have h5 := ((hhead_inl t 5 x).mp hx).2
+          rcases h5 with h | h | h | h | h <;> cases h
+        · have h6 := ((hhead_inl t 6 x).mp hx).2
+          rcases h6 with h | h | h | h | h <;> cases h
+        · obtain ⟨z, rfl⟩ := (hhead_seven t x).mp hx
+          refine ⟨Sum.inl 0, ⟨⟨(hlive_inl t 0).mpr (Or.inl rfl), hx.1, rfl⟩, .refl, by decide⟩,
+            fun y hy => Option.some.inj hy.1.2.2.symm⟩
+      · intro d c hd x hx
+        have hd2 : d = 2 := by
+          by_contra hne
+          simp [adsModel, hne, MCS.ReferenceTo.target] at hd
+        subst hd2
+        have hx2 : x = Sum.inl 2 := ((hhead_inl t 2 x).mp hx).1
+        subst hx2
+        exact ⟨Sum.inr (10 - (t : Int)), ⟨rfl, rfl, rfl⟩, fun y hy => hy.2.2⟩
+      · intro d e x y z hy hz
+        exact hy.2.2.trans hz.2.2.symm
+      · intro d o _ hk
+        have noSet : ∀ o : Fin 8, (adsModel.family.reference o).kind ≠ .referenceSet := by decide
+        exact (noSet o hk).elim
+      · intro d p hd x hx
+        fin_cases d
+        · cases hd
+        · have hp0 : p = 0 := Option.some.inj hd.symm
+          subst hp0
+          have hx0 : x = Sum.inl 0 := ((hhead_inl t 0 x).mp hx).1
+          subst hx0
+          exact hin_exactOne 1 (Sum.inl 0)
+            ⟨⟨(hlive_inl t 0).mpr (Or.inl rfl), (hlive_inl t 1).mpr (Or.inr (Or.inl rfl)), rfl⟩, .refl, by decide⟩
+        · have hp1 : p = 1 := Option.some.inj hd.symm
+          subst hp1
+          have hx1 : x = Sum.inl 1 := ((hhead_inl t 1 x).mp hx).1
+          subst hx1
+          exact hin_exactOne 2 (Sum.inl 1)
+            ⟨⟨(hlive_inl t 1).mpr (Or.inr (Or.inl rfl)), (hlive_inl t 2).mpr (Or.inr (Or.inr (Or.inl rfl))), rfl⟩, .refl, by decide⟩
+        · exact hin_opt 3 x
+        · exact hin_opt 4 x
+        · exact hin_opt 5 x
+        · exact hin_opt 6 x
+        · exact hin_unr _
+      · intro d _ x; exact hin_unr _
+      · intro d e x hd he
+        have h1 : adsPool.directType x = d := (ads_ancestor_iff _ _).mp hd.2
+        have h2 : adsPool.directType x = e := (ads_ancestor_iff _ _).mp he.2
+        exact Or.inl ((ads_ancestor_iff d e).mpr (h1.symm.trans h2))
+      · intro x hx
+        cases x with
+        | inl i =>
+          fin_cases i
+          · exact .refl
+          · exact .single ⟨1, ⟨⟨(hlive_inl t 0).mpr (Or.inl rfl), hx, rfl⟩, .refl, by decide⟩⟩
+          · exact .trans (.single ⟨1, ⟨⟨(hlive_inl t 0).mpr (Or.inl rfl), (hlive_inl t 1).mpr (Or.inr (Or.inl rfl)), rfl⟩, .refl, by decide⟩⟩)
+              (.single ⟨2, ⟨⟨(hlive_inl t 1).mpr (Or.inr (Or.inl rfl)), hx, rfl⟩, .refl, by decide⟩⟩)
+          · exact .trans (.single ⟨1, ⟨⟨(hlive_inl t 0).mpr (Or.inl rfl), (hlive_inl t 1).mpr (Or.inr (Or.inl rfl)), rfl⟩, .refl, by decide⟩⟩)
+              (.single ⟨3, ⟨⟨(hlive_inl t 1).mpr (Or.inr (Or.inl rfl)), hx, rfl⟩, .refl, by decide⟩⟩)
+          · exact .trans (.single ⟨1, ⟨⟨(hlive_inl t 0).mpr (Or.inl rfl), (hlive_inl t 1).mpr (Or.inr (Or.inl rfl)), rfl⟩, .refl, by decide⟩⟩)
+              (.single ⟨4, ⟨⟨(hlive_inl t 1).mpr (Or.inr (Or.inl rfl)), hx, rfl⟩, .refl, by decide⟩⟩)
+          · simp [adsDecelTrace] at hx
+          · simp [adsDecelTrace] at hx
+        | inr z =>
+          exact .single ⟨7, ⟨⟨(hlive_inl t 0).mpr (Or.inl rfl), hx, rfl⟩, .refl, by decide⟩⟩
+  have hscope : WithinScope adsModel.toEffectiveCore adsDecelTrace adsScopes := by
+    intro d n hdn
+    have hsub_singleton : ∀ (i : Fin 7),
+        EverLive adsModel.toEffectiveCore adsDecelTrace ⟨i.val, by omega⟩ ⊆ {Sum.inl i} := by
+      intro i x hx
+      exact Set.mem_singleton_iff.mpr ((ads_directType_eq_inl x i).mp ((ads_ancestor_iff _ _).mp hx.2))
+    fin_cases d
+    · have hn : n = 1 := Option.some.inj hdn.symm; subst hn
+      exact (Set.encard_le_encard (hsub_singleton 0)).trans (by simp)
+    · have hn : n = 1 := Option.some.inj hdn.symm; subst hn
+      exact (Set.encard_le_encard (hsub_singleton 1)).trans (by simp)
+    · have hn : n = 1 := Option.some.inj hdn.symm; subst hn
+      exact (Set.encard_le_encard (hsub_singleton 2)).trans (by simp)
+    · have hn : n = 1 := Option.some.inj hdn.symm; subst hn
+      exact (Set.encard_le_encard (hsub_singleton 3)).trans (by simp)
+    · have hn : n = 1 := Option.some.inj hdn.symm; subst hn
+      exact (Set.encard_le_encard (hsub_singleton 4)).trans (by simp)
+    · have hn : n = 1 := Option.some.inj hdn.symm; subst hn
+      exact (Set.encard_le_encard (hsub_singleton 5)).trans (by simp)
+    · have hn : n = 1 := Option.some.inj hdn.symm; subst hn
+      exact (Set.encard_le_encard (hsub_singleton 6)).trans (by simp)
+    · simp [adsScopes, userScopes, adsModel] at hdn
+  have hmod : Modifiers.Holds adsModel adsDecelTrace (fun _ => ∅) := by
+    intro d
+    have hno : ∀ m, ¬ Modifiers.Effective adsModel.family (fun _ => ∅) d m := by
+      intro m heff
+      obtain ⟨a, _, hm⟩ := heff
+      exact hm
+    exact ⟨fun h => (hno .initial h).elim, fun h => (hno .final h).elim,
+      fun h => (hno .finalref h).elim, fun h => (hno .finaltarget h).elim⟩
+  have hsp_trace : ∀ (t : Nat) {n : Nat} (ρ : Environment AdsObject n), ρ.this = Sum.inl 1 →
+      adsEgoSpeedExpr.eval adsModel.toEffectiveCore
+        (Structural.observed adsModel (toTrace adsPool (fun _ => ofTrace adsDecelTrace t))) ρ 0 =
+        {Sum.inr (10 - (t : Int))} := by
+    intro t n ρ hthis
+    rw [ads_eval_speed (ofTrace adsDecelTrace t) ρ hthis]
+    ext y
+    simp [ofTrace, adsDecelTrace]
+    rintro rfl
+    exact Or.inr ⟨_, rfl⟩
+  refine ⟨⟨rfl, adsModel_wellFormed, hvalid, hmod, hscope⟩, ?_⟩
+  rintro c ⟨i, rfl⟩ t x hx _
+  fin_cases i
+  · -- `cs 0`: `mrmActive => braking`
+    have hx1 : x = Sum.inl 1 := Set.mem_singleton_iff.mp hx
+    subst hx1
+    refine ⟨⟨⟨_, rfl⟩, ⟨_, rfl⟩⟩, Or.inr ?_⟩
+    exact (ads_eval_braking (ofTrace adsDecelTrace t)
+      ((hlive_inl t 1).mpr (Or.inr (Or.inl rfl))) (Environment.closed (Sum.inl 1)) rfl).mpr
+      ((hlive_inl t 4).mpr (Or.inr (Or.inr (Or.inr (Or.inr rfl)))))
+  · -- `cs 1`: `let s = speed.dref in (braking => X (speed.dref = s - 1))`
+    have hx1 : x = Sum.inl 1 := Set.mem_singleton_iff.mp hx
+    subst hx1
+    have hdom_t : (adsObs.toPartial adsDecelTrace).domain (.set adsEgoSpeedExpr) (Environment.closed (Sum.inl 1)) t =
+        some {Sum.inr (10 - (t : Int))} :=
+      congrArg some (hsp_trace t (Environment.closed (Sum.inl 1)) rfl)
+    have hsub_t1 : (adsObs.toPartial adsDecelTrace).atom
+        (.integerEqual (.extract (.set adsEgoSpeedExpr))
+          (.binary .subtract (.extract (.set (.var 0))) (.literal 1)))
+        ((Environment.closed (Sum.inl 1)).push {Sum.inr (10 - (t : Int))}) (t + 1) =
+        some ((10 - ((t + 1 : Nat) : Int)) = (10 - (t : Int)) - 1) := by
+      have hsp1 := hsp_trace (t + 1) ((Environment.closed (Sum.inl 1)).push {Sum.inr (10 - (t : Int))}) rfl
+      simp [StateLocalPartialObs.toPartial, adsObs, StateLocalPartialObs.primitives,
+        PrimitiveExpression.Atom.eval, PrimitiveExpression.integer, PrimitiveExpression.integerValue,
+        PrimitiveExpression.collection, hsp1, SetExpr.eval, ads_extract_singleton,
+        Arithmetic.Binary.eval, Arithmetic.Binary.apply, Constraints.lift₂]
+    refine ⟨⟨{Sum.inr (10 - (t : Int))}, hdom_t, ⟨_, rfl⟩, fun _ => ⟨_, hsub_t1⟩⟩, ?_⟩
+    simp only [scopedBehavioralModel, StateLocalConstraint.toConstraint, adsConstraints, Formula.denote,
+      PartialObservation.canonical, PartialObservation.complete, hdom_t, Option.getD_some,
+      Lifetime.next, polarity, ↓reduceIte]
+    right
+    intro _
+    rw [hsub_t1, Option.getD_some]
+    omega
+
+-- [utest->req~behavioral-k-induction~1]
+/-- End-to-end `Properties.Model.Asserts` proof over `scopedBehavioralModel` via
+`compiled_behavioral_oneStep_kInduction_asserts` (`depth = 2`) using real
+`StateLocalPartialObs.primitives` (`IntegerExpr.extract`), unbounded `Int` via
+`userScopes`, and two independent compiled model constraints (`mrmActive => braking`
+and `braking => X (speed = s - 1)`): neither constraint states the assertion directly. -/
+theorem compiled_adsDecel_oneStep_asserts :
+    (scopedBehavioralModel adsModel adsPool (fun _ => ∅) adsScopes adsObs adsConstraints).Asserts
+      ⟨fun τ' t => adsEgoCtx (ofTrace τ' t), adsDecelAssertion⟩ := by
+  let base := behavioralSystem adsModel adsPool (fun _ => ∅) adsScopes
+  let tsModel := compileModelSystem adsPool adsObs base BehavioralState.state adsConstraints
+  let spec := SafetySpec.ofOneStep adsEgoCtx adsDecelAssertion adsDecelAssertion_isOneStep
+  let mon := spec.compile adsPool adsObs.checked
+  let ts := tsModel.extendDet (fun p => mon.m0 p.1.state) (fun p q p' => mon.mStep p.1.state q p'.1.state)
+  let P := fun r : (BehavioralState (Fin 8) AdsObject ×
+      (compileConstraints adsPool adsObs adsConstraints).Aux) × mon.Aux =>
+    mon.out r.1.1.state r.2
+  -- Shared 1-step derivation: from `StructuralStateOk` at `s` and `s'`, constraint outputs at `s`,
+  -- and constraint tester transition `s → s'`, derive `evalCoreOneStep` for `adsDecelAssertion`.
+  have hstep_rel : ∀ (s s' : TraceState (Fin 8) AdsObject)
+      (q q' : (compileConstraints adsPool adsObs adsConstraints).Aux),
+      StructuralStateOk adsModel adsPool s →
+      StructuralStateOk adsModel adsPool s' →
+      (compileConstraints adsPool adsObs adsConstraints).out s q →
+      (compileConstraints adsPool adsObs adsConstraints).trans s q s' q' →
+      ∀ x, x ∈ adsEgoCtx s → x ∈ s.live →
+        SafetyDuality.evalCoreOneStep adsPool adsObs.checked
+          (adsDecelAssertion.checkedCore true)
+          (SafetyDuality.checkedCore_isOneStep adsDecelAssertion true adsDecelAssertion_isOneStep)
+          (.closed x) s s' := by
+    intro s s' q q' hok hok' hout htr x hx _
+    have hx1 : x = Sum.inl 1 := Set.mem_singleton_iff.mp hx
+    subst hx1
+    obtain ⟨hego, _, v, hv⟩ := ads_stateOk_has_speed s hok
+    obtain ⟨hego', _, v', hv'⟩ := ads_stateOk_has_speed s' hok'
+    have hsp0 : adsObs.domain (.set adsEgoSpeedExpr) (Environment.closed (Sum.inl 1)) s = some {Sum.inr v} :=
+      congrArg some (hv (Environment.closed (Sum.inl 1)) rfl)
+    have hint_var : PrimitiveExpression.integer adsModel.toEffectiveCore
+        (Structural.observed adsModel (toTrace adsPool (fun _ => s))) adsIntegers
+        ((Environment.closed (Sum.inl 1)).push {Sum.inr v}) 0 (.extract (.set (.var 0))) = some v := by
+      simp [PrimitiveExpression.integer, PrimitiveExpression.integerValue,
+        PrimitiveExpression.collection, SetExpr.eval, ads_extract_singleton]
+    have hint_var' : PrimitiveExpression.integer adsModel.toEffectiveCore
+        (Structural.observed adsModel (toTrace adsPool (fun _ => s'))) adsIntegers
+        ((Environment.closed (Sum.inl 1)).push {Sum.inr v}) 0 (.extract (.set (.var 0))) = some v := by
+      simp [PrimitiveExpression.integer, PrimitiveExpression.integerValue,
+        PrimitiveExpression.collection, SetExpr.eval, ads_extract_singleton]
+    have hint_sp' : PrimitiveExpression.integer adsModel.toEffectiveCore
+        (Structural.observed adsModel (toTrace adsPool (fun _ => s'))) adsIntegers
+        ((Environment.closed (Sum.inl 1)).push {Sum.inr v}) 0 (.extract (.set adsEgoSpeedExpr)) = some v' := by
+      have hsp' := hv' ((Environment.closed (Sum.inl 1)).push {Sum.inr v}) rfl
+      simp [PrimitiveExpression.integer, PrimitiveExpression.integerValue,
+        PrimitiveExpression.collection, hsp', ads_extract_singleton]
+    have hvar_pos_eval : adsObs.atom (.less (.literal 0) (.extract (.set (.var 0))))
+        ((Environment.closed (Sum.inl 1)).push {Sum.inr v}) s = some (0 < v) := by
+      change (PrimitiveExpression.Atom.less (.literal 0) (.extract (.set (.var 0)))).eval
+        adsModel.toEffectiveCore (Structural.observed adsModel (toTrace adsPool (fun _ => s)))
+        adsIntegers ((Environment.closed (Sum.inl 1)).push {Sum.inr v}) 0 = some (0 < v)
+      rw [PrimitiveExpression.Atom.eval, hint_var]
+      simp [PrimitiveExpression.integer, PrimitiveExpression.integerValue, Constraints.lift₂]
+    have hsp_lt_eval : adsObs.atom (.less (.extract (.set adsEgoSpeedExpr)) (.extract (.set (.var 0))))
+        ((Environment.closed (Sum.inl 1)).push {Sum.inr v}) s' = some (v' < v) := by
+      change (PrimitiveExpression.Atom.less (.extract (.set adsEgoSpeedExpr)) (.extract (.set (.var 0)))).eval
+        adsModel.toEffectiveCore (Structural.observed adsModel (toTrace adsPool (fun _ => s')))
+        adsIntegers ((Environment.closed (Sum.inl 1)).push {Sum.inr v}) 0 = some (v' < v)
+      rw [PrimitiveExpression.Atom.eval, hint_sp', hint_var']
+      rfl
+    have hsp_eq_sub_eval : adsObs.atom
+        (.integerEqual (.extract (.set adsEgoSpeedExpr))
+          (.binary .subtract (.extract (.set (.var 0))) (.literal 1)))
+        ((Environment.closed (Sum.inl 1)).push {Sum.inr v}) s' = some (v' = v - 1) := by
+      change (PrimitiveExpression.Atom.integerEqual (.extract (.set adsEgoSpeedExpr))
+          (.binary .subtract (.extract (.set (.var 0))) (.literal 1))).eval
+        adsModel.toEffectiveCore (Structural.observed adsModel (toTrace adsPool (fun _ => s')))
+        adsIntegers ((Environment.closed (Sum.inl 1)).push {Sum.inr v}) 0 = some (v' = v - 1)
+      rw [PrimitiveExpression.Atom.eval, hint_sp']
+      simp [PrimitiveExpression.integer, PrimitiveExpression.integerValue,
+        PrimitiveExpression.collection, SetExpr.eval, ads_extract_singleton,
+        Arithmetic.Binary.eval, Arithmetic.Binary.apply, Constraints.lift₂]
+    -- Rewrite to the direct surface 2-state evaluator `evalOneStepSatisfies`.
+    rw [SafetyDuality.evalCoreOneStep_checkedCore_iff (ha := adsDecelAssertion_isOneStep)]
+    constructor
+    · -- Strict `Defined`: `speed.dref` is `{Sum.inr v}` at `s` and `{Sum.inr v'}` at `s'`.
+      refine ⟨{Sum.inr v}, hsp0, ⟨⟨_, rfl⟩, ⟨0 < v, hvar_pos_eval⟩⟩, fun _ => ⟨v' < v, hsp_lt_eval⟩⟩
+    · -- Signed `Denote`: combine `cs 0` (`mrmActive => braking`) and `cs 1` (`braking => X (speed = s - 1)`).
+      simp only [adsDecelAssertion, SafetyDuality.evalOneStepDenote, hsp0, Option.getD_some,
+        Bool.false_eq_true, ↓reduceIte, polarity]
+      by_cases hmrm : Sum.inl 3 ∈ s.live
+      · -- From `cs 0` at `s`: `mrmActive` implies `braking`.
+        have hcs0 := (hout (0, Sum.inl 1) ⟨rfl, hego⟩).2
+        have hbraking : Sum.inl 4 ∈ s.live := by
+          rcases hcs0 with hnot_mrm | hbrk
+          · exfalso
+            exact hnot_mrm ((ads_eval_mrm s hego (Environment.closed (Sum.inl 1)) rfl).mpr hmrm)
+          · exact (ads_eval_braking s hego (Environment.closed (Sum.inl 1)) rfl).mp hbrk
+        -- From `cs 1` at `s` and its tester transition `s → s'`: `braking` implies `v' = v - 1`.
+        have hcs1_out := (hout (1, Sum.inl 1) ⟨rfl, hego⟩).2
+        have hcs1_tr := (htr (1, Sum.inl 1)).2 {Sum.inr v}
+        have hdom_eq : (adsObs.domain (.set adsEgoSpeedExpr) (Environment.closed (Sum.inl 1)) s).getD ∅ = {Sum.inr v} := by
+          rw [hsp0]; rfl
+        have hcs1_body : (¬ (adsObs.atom (.inhabited (.set adsBrakingExpr))
+            ((Environment.closed (Sum.inl 1)).push {Sum.inr v}) s).getD False) ∨
+            ((q (1, Sum.inl 1)).2 {Sum.inr v}).2.2.val := by
+          dsimp only [compileConstraints, adsConstraints, compileCore, Formula.checkedCore,
+            Formula.normalize, Formula.lower, Core.mapAtoms, CoreTester.forallFamily,
+            CoreTester.and, CoreTester.letSet, CoreTester.or, CoreTester.not,
+            CoreTester.ofPred, CoreTester.next, StateLocalPartialObs.checked] at hcs1_out
+          rw [hdom_eq] at hcs1_out
+          exact hcs1_out
+        have hnext_latch : ((q (1, Sum.inl 1)).2 {Sum.inr v}).2.2.val := by
+          rcases hcs1_body with hnot_brk | hlatch
+          · exfalso
+            exact hnot_brk ((ads_eval_braking s hego ((Environment.closed (Sum.inl 1)).push {Sum.inr v}) rfl).mpr hbraking)
+          · exact hlatch
+        have hnext_inner : ¬ stateParentPresent adsPool (Sum.inl 1) s' ∨
+            (adsObs.atom (.integerEqual (.extract (.set adsEgoSpeedExpr))
+              (.binary .subtract (.extract (.set (.var 0))) (.literal 1)))
+              ((Environment.closed (Sum.inl 1)).push {Sum.inr v}) s').getD False :=
+          hcs1_tr.2.2.mp hnext_latch
+        have hpar' : stateParentPresent adsPool (Sum.inl 1) s' :=
+          Or.inr ⟨Sum.inl 0, rfl, hok'.1⟩
+        have heq_sub : v' = v - 1 := by
+          have hraw := hnext_inner.resolve_left (not_not.mpr hpar')
+          rw [hsp_eq_sub_eval, Option.getD_some] at hraw
+          exact hraw
+        -- Arithmetic consequence: `v' = v - 1` implies `v' < v` (independent of `0 < v`).
+        right
+        intro _
+        rw [hsp_lt_eval, Option.getD_some]
+        omega
+      · left
+        left
+        intro hm
+        exact hmrm ((ads_eval_mrm s hego ((Environment.closed (Sum.inl 1)).push {Sum.inr v}) rfl).mp hm)
+  have hbase_k : ts.BaseHolds P 2 := by
+    intro p k hk hpath
+    have hk_cases : k = 0 ∨ k = 1 := by omega
+    rcases hk_cases with rfl | rfl
+    · have hq0 : (p 0).2 = PropBox.mk True := hpath.1.2
+      change (p 0).2.val
+      rw [hq0]
+      trivial
+    · have htr01 := hpath.2 0 (by omega)
+      have hq1 : (p 1).2 = mon.mStep (p 0).1.1.state (p 0).2 (p 1).1.1.state := htr01.2
+      change (p 1).2.val
+      rw [hq1]
+      exact hstep_rel (p 0).1.1.state (p 1).1.1.state (p 0).1.2 (p 1).1.2
+        htr01.1.1.1 htr01.1.1.2.1 hpath.1.1.2.2 htr01.1.2.1
+  have hstep_k : ts.SimpleStepObs id P 2 := by
+    intro p hp _ _
+    have htr01 := hp 0 (by omega)
+    have htr12 := hp 1 (by omega)
+    have hq2 : (p 2).2 = mon.mStep (p 1).1.1.state (p 1).2 (p 2).1.1.state := htr12.2
+    change (p 2).2.val
+    rw [hq2]
+    exact hstep_rel (p 1).1.1.state (p 2).1.1.state (p 1).1.2 (p 2).1.2
+      htr12.1.1.1 htr12.1.1.2.1 htr01.1.2.2 htr12.1.2.1
+  exact compiled_behavioral_oneStep_kInduction_asserts adsModel adsPool (fun _ => ∅) adsScopes
+    adsObs adsConstraints adsEgoCtx adsDecelAssertion adsDecelAssertion_isOneStep
+    (ts.obsCongruence_id P) hbase_k hstep_k
+
+/-- Concrete trace-state constructor for the `adsModel` 2-state witnesses:
+separate `mrm`, `braking`, and `subsystem`/`subtask` flags, plus optional integer `speed`. -/
+def mkAdsState (mrm braking subAlive taskAlive : Bool) (speed : Option Int) :
+    TraceState (Fin 8) AdsObject where
+  live :=
+    {Sum.inl 0, Sum.inl 1} ∪
+    (if mrm then {Sum.inl 3} else ∅) ∪
+    (if braking then {Sum.inl 4} else ∅) ∪
+    (if subAlive then {Sum.inl 5} else ∅) ∪
+    (if taskAlive then {Sum.inl 6} else ∅) ∪
+    (match speed with | none => ∅ | some v => {Sum.inl 2, Sum.inr v})
+  deref d x y :=
+    match speed with
+    | none => False
+    | some v => d = 2 ∧ x = Sum.inl 2 ∧ y = Sum.inr v
+
+private theorem mkAdsState_speed_some (mrm braking subAlive taskAlive : Bool) (v : Int)
+    {n : Nat} (ρ : Environment AdsObject n) (hthis : ρ.this = Sum.inl 1) :
+    adsEgoSpeedExpr.eval adsModel.toEffectiveCore
+      (Structural.observed adsModel (toTrace adsPool (fun _ => mkAdsState mrm braking subAlive taskAlive (some v))))
+      ρ 0 = {Sum.inr v} := by
+  rw [ads_eval_speed _ ρ hthis]
+  ext y
+  simp [mkAdsState]
+  tauto
+
+private theorem mkAdsState_speed_none (mrm braking subAlive taskAlive : Bool)
+    {n : Nat} (ρ : Environment AdsObject n) (hthis : ρ.this = Sum.inl 1) :
+    adsEgoSpeedExpr.eval adsModel.toEffectiveCore
+      (Structural.observed adsModel (toTrace adsPool (fun _ => mkAdsState mrm braking subAlive taskAlive none)))
+      ρ 0 = ∅ := by
+  rw [ads_eval_speed _ ρ hthis]
+  ext y
+  simp [mkAdsState]
+
+-- [utest->req~behavioral-k-induction~1]
+/-- Concrete 2-state ADS deceleration and strict-extraction definedness witnesses on
+`StateLocalPartialObs.primitives`:
+1. Valid braking step `15 → 14` (`mrm = true, braking = true`) satisfies `adsDecelAssertion`.
+2. Violating accelerating step `15 → 20` (`mrm = true`) fails `adsDecelAssertion`.
+3. Absent `speed` at `t` (even with `mrm = false`!) fails strict `evalOneStepDefined` because
+   `IntegerExpr.extract` returns `none` on `∅` (`#434` strict-extraction boundary).
+4. Present `speed = 15` at `t` with absent `speed` at `t + 1` (while `Ego`'s parent `Root`
+   stays live) fails strict `evalOneStepDefined`. -/
+theorem adsDecel_concrete_steps_and_absent_speed :
+    let s15 := mkAdsState true true true true (some 15)
+    let s14 := mkAdsState true true true true (some 14)
+    let s20 := mkAdsState true true true true (some 20)
+    let sAbsentQuiet := mkAdsState false false true true none
+    SafetyDuality.evalOneStepSatisfies adsPool adsObs adsDecelAssertion adsDecelAssertion_isOneStep
+      true (.closed (Sum.inl 1)) s15 s14 ∧
+    ¬ SafetyDuality.evalOneStepSatisfies adsPool adsObs adsDecelAssertion adsDecelAssertion_isOneStep
+      true (.closed (Sum.inl 1)) s15 s20 ∧
+    ¬ SafetyDuality.evalOneStepDefined adsPool adsObs adsDecelAssertion adsDecelAssertion_isOneStep
+      (.closed (Sum.inl 1)) sAbsentQuiet s14 ∧
+    ¬ SafetyDuality.evalOneStepDefined adsPool adsObs adsDecelAssertion adsDecelAssertion_isOneStep
+      (.closed (Sum.inl 1)) s15 sAbsentQuiet := by
+  dsimp only
+  have hs15 : adsObs.domain (.set adsEgoSpeedExpr) (Environment.closed (Sum.inl 1))
+      (mkAdsState true true true true (some 15)) = some {Sum.inr 15} :=
+    congrArg some (mkAdsState_speed_some true true true true 15 (Environment.closed (Sum.inl 1)) rfl)
+  have hsAbs : adsObs.domain (.set adsEgoSpeedExpr) (Environment.closed (Sum.inl 1))
+      (mkAdsState false false true true none) = some ∅ :=
+    congrArg some (mkAdsState_speed_none false false true true (Environment.closed (Sum.inl 1)) rfl)
+  have hvar15_pos : adsObs.atom (.less (.literal 0) (.extract (.set (.var 0))))
+      ((Environment.closed (Sum.inl 1)).push {Sum.inr 15})
+      (mkAdsState true true true true (some 15)) = some (0 < (15 : Int)) := by
+    simp [adsObs, StateLocalPartialObs.primitives, PrimitiveExpression.Atom.eval,
+      PrimitiveExpression.integer, PrimitiveExpression.integerValue, PrimitiveExpression.collection,
+      SetExpr.eval, ads_extract_singleton, Constraints.lift₂]
+  have h14_lt_15 : adsObs.atom (.less (.extract (.set adsEgoSpeedExpr)) (.extract (.set (.var 0))))
+      ((Environment.closed (Sum.inl 1)).push {Sum.inr 15})
+      (mkAdsState true true true true (some 14)) = some ((14 : Int) < 15) := by
+    have hsp := mkAdsState_speed_some true true true true 14 ((Environment.closed (Sum.inl 1)).push {Sum.inr 15}) rfl
+    simp [adsObs, StateLocalPartialObs.primitives, PrimitiveExpression.Atom.eval,
+      PrimitiveExpression.integer, PrimitiveExpression.integerValue, PrimitiveExpression.collection,
+      hsp, SetExpr.eval, ads_extract_singleton, Constraints.lift₂]
+  have h20_lt_15 : adsObs.atom (.less (.extract (.set adsEgoSpeedExpr)) (.extract (.set (.var 0))))
+      ((Environment.closed (Sum.inl 1)).push {Sum.inr 15})
+      (mkAdsState true true true true (some 20)) = some ((20 : Int) < 15) := by
+    have hsp := mkAdsState_speed_some true true true true 20 ((Environment.closed (Sum.inl 1)).push {Sum.inr 15}) rfl
+    simp [adsObs, StateLocalPartialObs.primitives, PrimitiveExpression.Atom.eval,
+      PrimitiveExpression.integer, PrimitiveExpression.integerValue, PrimitiveExpression.collection,
+      hsp, SetExpr.eval, ads_extract_singleton, Constraints.lift₂]
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · -- 1. Valid step 15 → 14
+    refine ⟨⟨{Sum.inr 15}, hs15, ⟨⟨_, rfl⟩, ⟨_, hvar15_pos⟩⟩, fun _ => ⟨_, h14_lt_15⟩⟩, ?_⟩
+    simp only [adsDecelAssertion, SafetyDuality.evalOneStepDenote, polarity, hs15, Option.getD_some,
+      Bool.false_eq_true, ↓reduceIte]
+    right
+    intro _
+    rw [h14_lt_15, Option.getD_some]
+    omega
+  · -- 2. Accelerating step 15 → 20 fails
+    rintro ⟨_, htr⟩
+    simp only [adsDecelAssertion, SafetyDuality.evalOneStepDenote, polarity, hs15, Option.getD_some,
+      Bool.false_eq_true, ↓reduceIte] at htr
+    rcases htr with (hmrm | hpos) | hnext
+    · exact hmrm ((ads_eval_mrm (mkAdsState true true true true (some 15)) (by simp [mkAdsState]) _ rfl).mpr (by simp [mkAdsState]))
+    · rw [hvar15_pos, Option.getD_some] at hpos
+      omega
+    · have hpar : stateParentPresent adsPool (Sum.inl 1) (mkAdsState true true true true (some 20)) :=
+        Or.inr ⟨Sum.inl 0, rfl, by simp [mkAdsState]⟩
+      have hlt := hnext hpar
+      rw [h20_lt_15, Option.getD_some] at hlt
+      omega
+  · -- 3. Absent speed at `t` (with `mrm = false`) fails strict `Defined`
+    rintro ⟨S, hS, ⟨_, ⟨p, hp⟩⟩, _⟩
+    have hSe : S = ∅ := Option.some.inj (hS.symm.trans hsAbs)
+    subst hSe
+    simp [adsObs, StateLocalPartialObs.primitives, PrimitiveExpression.Atom.eval,
+      PrimitiveExpression.integer, PrimitiveExpression.integerValue, PrimitiveExpression.collection,
+      SetExpr.eval, Constraints.lift₂] at hp
+  · -- 4. Present speed 15 at `t`, absent speed at `t + 1` fails strict `Defined`
+    rintro ⟨S, hS, _, hnext⟩
+    have hpar : stateParentPresent adsPool (Sum.inl 1) (mkAdsState false false true true none) :=
+      Or.inr ⟨Sum.inl 0, rfl, by simp [mkAdsState]⟩
+    obtain ⟨p, hp⟩ := hnext hpar
+    have hS15 : S = {Sum.inr 15} := Option.some.inj (hS.symm.trans hs15)
+    subst hS15
+    have hsp := mkAdsState_speed_none false false true true ((Environment.closed (Sum.inl 1)).push {Sum.inr 15}) rfl
+    simp [adsObs, StateLocalPartialObs.primitives, PrimitiveExpression.Atom.eval,
+      PrimitiveExpression.integer, PrimitiveExpression.integerValue, PrimitiveExpression.collection,
+      hsp, Constraints.lift₂] at hp
+
+/-- Real `PrimitiveExpression.Atom` witnesses for T2 parent-lifetime cancellation
+at dedicated child `subtask` (`Sum.inl 6`, parent = `subsystem` = `Sum.inl 5`),
+with completely separate predicates `p = extent 3` (`mrmActive`) and
+`q = extent 4` (`braking`), and strict undefined atom `0 < extract ∅`. -/
+def adsPAtom {n : Nat} : PrimitiveExpression.Atom (Fin 8) n := .inhabited (.set (.extent 3))
+def adsQAtom {n : Nat} : PrimitiveExpression.Atom (Fin 8) n := .inhabited (.set (.extent 4))
+def adsUndefAtom {n : Nat} : PrimitiveExpression.Atom (Fin 8) n :=
+  .less (.literal 0) (.extract (.set .empty))
+
+-- [utest->req~behavioral-k-induction~1]
+/-- Signed T2 parent-lifetime cancellation for `!(X p)`, `X undef => X undef`,
+and `X p => X q` (`gsdlab/chocosolver#186`) at dedicated child `subtask` (`Sum.inl 6`)
+whose parent is `subsystem` (`Sum.inl 5`), separate from `mrmActive`/`braking`:
+- When `subsystem` dies at `t + 1`, BOTH `!(X p)` and `X undef => X undef` are strictly
+  `Defined` and `Satisfies ... true` (unlike classical negation `¬ (X p)`).
+- When `subsystem` survives, `X undef => X undef` fails strict `Defined`, and
+  `X p => X q` holds iff `p(s') → q(s')`. -/
+theorem oneStep_t2_cancellation_and_next_imp :
+    let fNegNext : Formula (PrimitiveExpression.Atom (Fin 8)) (CollectionExpr (Fin 8)) 0 :=
+      .not (.next (.atom adsPAtom))
+    let fNextImp : Formula (PrimitiveExpression.Atom (Fin 8)) (CollectionExpr (Fin 8)) 0 :=
+      .implies (.next (.atom adsPAtom)) (.next (.atom adsQAtom))
+    let fNextUndef : Formula (PrimitiveExpression.Atom (Fin 8)) (CollectionExpr (Fin 8)) 0 :=
+      .implies (.next (.atom adsUndefAtom)) (.next (.atom adsUndefAtom))
+    let sParentAlivePQ := mkAdsState true true true true (some 15)
+    let sParentDead := mkAdsState true true false false (some 10)
+    let sParentAlivePOnly := mkAdsState true false true true (some 12)
+    SafetyDuality.evalOneStepSatisfies adsPool adsObs fNegNext trivial true (.closed (Sum.inl 6))
+      sParentAlivePQ sParentDead ∧
+    SafetyDuality.evalOneStepSatisfies adsPool adsObs fNextUndef ⟨trivial, trivial⟩ true (.closed (Sum.inl 6))
+      sParentAlivePQ sParentDead ∧
+    ¬ SafetyDuality.evalOneStepDefined adsPool adsObs fNextUndef ⟨trivial, trivial⟩ (.closed (Sum.inl 6))
+      sParentAlivePQ sParentAlivePQ ∧
+    ¬ SafetyDuality.evalOneStepSatisfies adsPool adsObs fNextImp ⟨trivial, trivial⟩ true (.closed (Sum.inl 6))
+      sParentAlivePQ sParentAlivePOnly ∧
+    SafetyDuality.evalOneStepSatisfies adsPool adsObs fNextImp ⟨trivial, trivial⟩ true (.closed (Sum.inl 6))
+      sParentAlivePQ sParentAlivePQ := by
+  let sParentAlivePQ := mkAdsState true true true true (some 15)
+  let sParentDead := mkAdsState true true false false (some 10)
+  let sParentAlivePOnly := mkAdsState true false true true (some 12)
+  have hdead : ¬ stateParentPresent adsPool (Sum.inl 6) sParentDead := by
+    rintro (hroot | ⟨p, hp, hlive⟩)
+    · cases hroot
+    · simp only [adsPool, Option.some.injEq] at hp
+      subst hp
+      simp [sParentDead, mkAdsState] at hlive
+  have halive : stateParentPresent adsPool (Sum.inl 6) sParentAlivePQ :=
+    Or.inr ⟨Sum.inl 5, rfl, by simp [sParentAlivePQ, mkAdsState]⟩
+  have hponly : stateParentPresent adsPool (Sum.inl 6) sParentAlivePOnly :=
+    Or.inr ⟨Sum.inl 5, rfl, by simp [sParentAlivePOnly, mkAdsState]⟩
+  refine ⟨⟨fun hp => absurd hp hdead, fun hp => absurd hp hdead⟩,
+    ⟨⟨fun hp => absurd hp hdead, fun hp => absurd hp hdead⟩, Or.inl (fun hp => absurd hp hdead)⟩,
+    ?_, ?_, ?_⟩
+  · rintro ⟨hd, _⟩
+    obtain ⟨p, hp⟩ := hd halive
+    simp [adsObs, StateLocalPartialObs.primitives, adsUndefAtom, PrimitiveExpression.Atom.eval,
+      PrimitiveExpression.integer, PrimitiveExpression.integerValue, PrimitiveExpression.collection,
+      SetExpr.eval, Constraints.lift₂] at hp
+  · rintro ⟨_, himp⟩
+    rcases himp with hnp | hq
+    · have hp := hnp hponly
+      simp only [SafetyDuality.evalOneStepDenote, polarity, adsObs, StateLocalPartialObs.primitives,
+        adsPAtom, PrimitiveExpression.Atom.eval, PrimitiveExpression.collection, SetExpr.eval,
+        Option.map_some, Option.getD_some, Bool.false_eq_true, ↓reduceIte] at hp
+      exact hp ⟨Sum.inl 3, ⟨by simp [Structural.observed, toTrace, mkAdsState], .refl⟩⟩
+    · have hq' := hq hponly
+      simp only [SafetyDuality.evalOneStepDenote, polarity, adsObs, StateLocalPartialObs.primitives,
+        adsQAtom, PrimitiveExpression.Atom.eval, PrimitiveExpression.collection, SetExpr.eval,
+        Option.map_some, Option.getD_some, ↓reduceIte] at hq'
+      obtain ⟨x, hx_live, hx_anc⟩ := hq'
+      have hx4 : x = Sum.inl 4 := (ads_directType_eq_inl x 4).mp ((ads_ancestor_iff _ _).mp hx_anc)
+      subst hx4
+      simp [Structural.observed, toTrace, mkAdsState] at hx_live
+  · refine ⟨⟨fun _ => ⟨_, rfl⟩, fun _ => ⟨_, rfl⟩⟩, Or.inr (fun _ => ?_)⟩
+    simp only [SafetyDuality.evalOneStepDenote, polarity, adsObs, StateLocalPartialObs.primitives,
+      adsQAtom, PrimitiveExpression.Atom.eval, PrimitiveExpression.collection, SetExpr.eval,
+      Option.map_some, Option.getD_some, ↓reduceIte]
+    exact ⟨Sum.inl 4, ⟨by simp [Structural.observed, toTrace, mkAdsState], .refl⟩⟩
+
+/-- Nested 2-element universal quantifier (`{15, 8}`) + nested state-local `let`
+(`s = speed.dref`, `lim = 10`) + `ite` over `X (stateLocal)`:
+for every `x ∈ {15, 8}`, if `10 < x` then `X (speed < s)` else `X (¬ (10 < speed))`. -/
+def adsNestedAllLetIte : Formula (PrimitiveExpression.Atom (Fin 8)) (CollectionExpr (Fin 8)) 0 :=
+  .quant .all (.union (.literal 15) (.literal 8))
+    (.letSet (.set adsEgoSpeedExpr)
+      (.letSet (.literal 10)
+        (.ite (.atom (.less (.extract (.set (.var 0))) (.extract (.set (.var 2)))))
+          (.next (.atom (.less (.extract (.set adsEgoSpeedExpr)) (.extract (.set (.var 1))))))
+          (.next (.not (.atom (.less (.extract (.set (.var 0))) (.extract (.set adsEgoSpeedExpr)))))))))
+
+theorem adsNestedAllLetIte_isOneStep : SafetyDuality.IsOneStep adsNestedAllLetIte := by
+  simp [adsNestedAllLetIte, SafetyDuality.IsOneStep, SafetyDuality.IsStateLocal]
+
+-- [utest->req~behavioral-k-induction~1]
+/-- Real 2-element `all` + nested `let` + `ite` over `X (stateLocal)` with strict `extract`:
+- Holds on `15 → 9` (exercises BOTH `then` for `x = 15` (`9 < 15`) and `else` for `x = 8` (`¬ (10 < 9)`)).
+- Fails on `15 → 12` (the `x = 8` element violates `¬ (10 < 12)`), proving both elements are checked. -/
+theorem oneStep_nested_all_let_ite_two_element :
+    let s15 := mkAdsState true true true true (some 15)
+    let s9 := mkAdsState true true true true (some 9)
+    let s12 := mkAdsState true true true true (some 12)
+    SafetyDuality.IsOneStep adsNestedAllLetIte ∧
+    SafetyDuality.evalOneStepSatisfies adsPool adsObs adsNestedAllLetIte adsNestedAllLetIte_isOneStep
+      true (.closed (Sum.inl 1)) s15 s9 ∧
+    ¬ SafetyDuality.evalOneStepSatisfies adsPool adsObs adsNestedAllLetIte adsNestedAllLetIte_isOneStep
+      true (.closed (Sum.inl 1)) s15 s12 := by
+  dsimp only
+  have hdom_all : adsObs.domain (.union (.literal 15) (.literal 8)) (Environment.closed (Sum.inl 1))
+      (mkAdsState true true true true (some 15)) = some ({Sum.inr 15} ∪ {Sum.inr 8}) := by
+    simp [adsObs, StateLocalPartialObs.primitives, PrimitiveExpression.collection, adsIntegers, Constraints.lift₂]
+  have hsp15 : ∀ x : AdsObject, adsObs.domain (.set adsEgoSpeedExpr) ((Environment.closed (Sum.inl 1)).push {x})
+      (mkAdsState true true true true (some 15)) = some {Sum.inr 15} :=
+    fun x => congrArg some (mkAdsState_speed_some true true true true 15 ((Environment.closed (Sum.inl 1)).push {x}) rfl)
+  have hlim : ∀ (x : AdsObject) (S : Set AdsObject),
+      adsObs.domain (.literal 10) (((Environment.closed (Sum.inl 1)).push {x}).push S)
+      (mkAdsState true true true true (some 15)) = some {Sum.inr 10} :=
+    fun _ _ => by simp [adsObs, StateLocalPartialObs.primitives, PrimitiveExpression.collection, adsIntegers]
+  have hlt_atom : ∀ (x : AdsObject) (z : Int),
+      adsObs.atom (.less (.extract (.set adsEgoSpeedExpr)) (.extract (.set (.var 1))))
+        ((((Environment.closed (Sum.inl 1)).push {x}).push {Sum.inr 15}).push {Sum.inr 10})
+        (mkAdsState true true true true (some z)) = some (z < 15) := by
+    intro x z
+    have hsp := mkAdsState_speed_some true true true true z
+      ((((Environment.closed (Sum.inl 1)).push {x}).push {Sum.inr 15}).push {Sum.inr 10}) rfl
+    have hlk : ((((Environment.closed (Sum.inl 1)).push {x}).push {Sum.inr 15}).push {Sum.inr 10}).lookup 1 =
+        {Sum.inr 15} := rfl
+    simp [adsObs, StateLocalPartialObs.primitives, PrimitiveExpression.Atom.eval,
+      PrimitiveExpression.integer, PrimitiveExpression.integerValue, PrimitiveExpression.collection,
+      hsp, SetExpr.eval, hlk, ads_extract_singleton, Constraints.lift₂]
+  have hlim_lt_atom : ∀ (x : AdsObject) (z : Int),
+      adsObs.atom (.less (.extract (.set (.var 0))) (.extract (.set adsEgoSpeedExpr)))
+        ((((Environment.closed (Sum.inl 1)).push {x}).push {Sum.inr 15}).push {Sum.inr 10})
+        (mkAdsState true true true true (some z)) = some (10 < z) := by
+    intro x z
+    have hsp := mkAdsState_speed_some true true true true z
+      ((((Environment.closed (Sum.inl 1)).push {x}).push {Sum.inr 15}).push {Sum.inr 10}) rfl
+    simp [adsObs, StateLocalPartialObs.primitives, PrimitiveExpression.Atom.eval,
+      PrimitiveExpression.integer, PrimitiveExpression.integerValue, PrimitiveExpression.collection,
+      hsp, SetExpr.eval, ads_extract_singleton, Constraints.lift₂]
+  have hcond_atom : ∀ (z : Int),
+      adsObs.atom (.less (.extract (.set (.var 0))) (.extract (.set (.var 2))))
+        ((((Environment.closed (Sum.inl 1)).push {Sum.inr z}).push {Sum.inr 15}).push {Sum.inr 10})
+        (mkAdsState true true true true (some 15)) = some (10 < z) := by
+    intro z
+    simp only [adsObs, StateLocalPartialObs.primitives, PrimitiveExpression.Atom.eval,
+      PrimitiveExpression.integer, PrimitiveExpression.integerValue, PrimitiveExpression.collection,
+      SetExpr.eval, Environment.push_zero, ads_extract_singleton, Constraints.lift₂,
+      Option.bind_some, Option.map_some]
+    change Option.map (fun x2 => 10 < x2)
+      (Option.map ULift.down (Option.map ULift.up (adsIntegers.extract {Sum.inr z}))) = some (10 < z)
+    rw [ads_extract_singleton]
+    rfl
+  refine ⟨adsNestedAllLetIte_isOneStep, ?_, ?_⟩
+  · -- Holds on `15 → 9` for both `x = 15` and `x = 8`.
+    constructor
+    · refine ⟨{Sum.inr 15} ∪ {Sum.inr 8}, hdom_all, fun x hx => ?_⟩
+      refine ⟨{Sum.inr 15}, hsp15 x, {Sum.inr 10}, hlim x _, ?_, ?_, ?_⟩
+      · rcases hx with hx15 | hx8
+        · have hx' : x = Sum.inr 15 := Set.mem_singleton_iff.mp hx15
+          subst hx'
+          exact ⟨_, hcond_atom 15⟩
+        · have hx' : x = Sum.inr 8 := Set.mem_singleton_iff.mp hx8
+          subst hx'
+          exact ⟨_, hcond_atom 8⟩
+      · intro _
+        exact ⟨_, hlt_atom x 9⟩
+      · intro _
+        exact ⟨_, hlim_lt_atom x 9⟩
+    · intro x hx
+      rw [hdom_all, Option.getD_some] at hx
+      simp only [SafetyDuality.evalOneStepDenote, polarity,
+        hsp15 x, hlim x _, Option.getD_some, Bool.false_eq_true, ↓reduceIte]
+      rcases hx with hx15 | hx8
+      · have hx' : x = Sum.inr 15 := Set.mem_singleton_iff.mp hx15
+        subst hx'
+        constructor
+        · right
+          intro _
+          rw [hlt_atom (Sum.inr 15) 9, Option.getD_some]
+          omega
+        · left
+          rw [hcond_atom 15, Option.getD_some]
+          omega
+      · have hx' : x = Sum.inr 8 := Set.mem_singleton_iff.mp hx8
+        subst hx'
+        constructor
+        · left
+          rw [hcond_atom 8, Option.getD_some]
+          omega
+        · right
+          intro _
+          rw [hlim_lt_atom (Sum.inr 8) 9, Option.getD_some]
+          simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+          omega
+  · -- Fails on `15 → 12` at `x = 8` (`¬ (10 < 12)` fails).
+    rintro ⟨_, hall⟩
+    have h8_mem : (Sum.inr 8 : AdsObject) ∈ (adsObs.domain (.union (.literal 15) (.literal 8))
+        (Environment.closed (Sum.inl 1)) (mkAdsState true true true true (some 15))).getD ∅ := by
+      rw [hdom_all, Option.getD_some]
+      exact Or.inr rfl
+    have h8 := (hall (Sum.inr 8) h8_mem).2
+    simp only [SafetyDuality.evalOneStepDenote, polarity,
+      hsp15 (Sum.inr 8), hlim (Sum.inr 8) _, Option.getD_some, ↓reduceIte] at h8
+    rcases h8 with hcond | helse
+    · rw [hcond_atom 8, Option.getD_some] at hcond
+      omega
+    · have hpar : stateParentPresent adsPool (Sum.inl 1) (mkAdsState true true true true (some 12)) :=
+        Or.inr ⟨Sum.inl 0, rfl, by simp [mkAdsState]⟩
+      have hbad := helse hpar
+      rw [hlim_lt_atom (Sum.inr 8) 12, Option.getD_some] at hbad
+      simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hbad
+      omega
+
+end OneStepGuardedSafetyExamples
+
 end Clafer.Behavioral.KInductionExamples

@@ -223,10 +223,36 @@ across [`TemporalTester.lean`](../Clafer/Behavioral/TemporalTester.lean) and
     `Core` formula into an exact deterministic `DetMonitor` (`extendDet`).
   - `SafetySpec.compile` and `SafetySpec.compile_exact` deterministically
     compile past, `lifetimeNext`, `lifetimeAlways`, `lifetimeWeakUntil`,
-    `finallySpec`, and conjunction assertions, with exact surface-formula bridges
-    `ofPast_holds_iff`, `ofNext_holds_iff`, `ofAlways_holds_iff`,
-    `ofWeakUntil_holds_iff`, and `ofFinally_holds_iff` covering strict `Defined`
-    and signed truth together.
+    `finallySpec`, `oneStep` (`DetMonitor.ofStep`), and conjunction assertions,
+    with exact surface-formula bridges `ofPast_holds_iff`, `ofNext_holds_iff`,
+    `ofAlways_holds_iff`, `ofWeakUntil_holds_iff`, `ofFinally_holds_iff`, and
+    `ofOneStep_holds_iff` covering strict `Defined` and signed truth together.
+  - **1-step relational guarded safety under `let` and quantifiers (`SafetyDuality.IsOneStep`, `CoreFragments.IsOneStep`):**
+    `SafetyDuality.IsOneStep` / `IsStateLocal` (with computable `Bool` decision
+    procedures `isOneStep` / `isStateLocal` and equivalences `isOneStep_iff` /
+    `isStateLocal_iff`) cover arbitrary Boolean connectives (`!`, `&&`, `||`,
+    `=>`, `iff`, `xor`, `ite`), nested state-local `let` bindings, and
+    quantifiers (`all`, `some`, `no`, `one`, `lone`) over state-local
+    subformulas at frame `t` and `X (stateLocal)` subformulas across `(t, t + 1)`
+    under the same captured environment and T2 `parentPresent(t + 1)` guard.
+    `checkedCore_isOneStep` lowers every `IsOneStep` surface formula into the
+    syntactic `CoreFragments.IsOneStep` fragment (also carrying computable
+    `isOneStep` / `isStateLocal` checkers). `SafetyDuality.evalCoreOneStep` and
+    the direct surface evaluators `evalOneStepDefined`, `evalOneStepRaw`,
+    `evalOneStepDenote`, and `evalOneStepSatisfies` (with `evalStateLocal*`
+    specialized at `s' := s`) are proved exact by `evalCoreOneStep_iff`,
+    `evalOneStepDefined_iff`, `evalOneStepRaw_iff`, `evalOneStepDenote_iff`,
+    `evalOneStepSatisfies_iff`, `evalCoreOneStep_checkedCore_iff`, and
+    `forall_oneStep_surface_iff_delayed`. Syntactic `SafetySpec.oneStep`
+    compiles into `DetMonitor.ofStep` (whose auxiliary state is a `PropBox`
+    initialized to `True` and updated to the adjacent-step verdict by `mStep`),
+    and `SafetySpec.ofOneStep` + `compiled_behavioral_oneStep_kInduction_asserts`
+    yield `Properties.Model.Asserts` on `scopedBehavioralModel` via
+    `kInduction_obs_sound` over arbitrary (possibly infinite, e.g., unbounded
+    `Int`) state spaces with no `[Fintype]` hypothesis (unlike
+    `compiled_behavioral_l2s_asserts`, which requires `[Fintype O]`).
+    `StateLocalPartialObs.primitives` (`primitives_toPartial`) connects
+    `PartialObservation.primitives` directly to this state-local pipeline.
 - **Composed model verification and fixed-pool `Properties.Model` bridges (`ModelVerification.lean`):**
   - `compileModel_soundAbstraction` derives `SoundAbstraction` for
     `compileModelSystem` on arbitrary Clafer model constraints;
@@ -342,7 +368,11 @@ kernel (verified instead via unit, differential, and corpus tests):
   (`buchiTrap_l2s_proves_fair_safety`) and infinite-state fair-lasso
   certification (`buchiReturnInf_l2s_certifies_fair_counterexample`),
   captured-`previous` history congruence and lasso regressions
-  (`prevRepro_*`, `prevDecrease_noInitPath2_and_no_lasso`), and captured-`next`
+  (`prevRepro_*`, `prevDecrease_noInitPath2_and_no_lasso`), captured-`next`
   registered 1-step edge latch loop-boundary regressions
   (`capturedNext_registered_prevents_bogus_lasso`,
-  `capturedNext_unregistered_admits_bogus_loop`).
+  `capturedNext_unregistered_admits_bogus_loop`), and end-to-end 1-step guarded
+  safety witnesses over `scopedBehavioralModel` and `StateLocalPartialObs.primitives`
+  (`compiled_adsDecel_oneStep_asserts`, `adsDecelTrace_satisfies_model`,
+  `adsDecel_concrete_steps_and_absent_speed`, `oneStep_t2_cancellation_and_next_imp`,
+  `oneStep_nested_all_let_ite_two_element`).

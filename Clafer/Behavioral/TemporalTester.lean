@@ -715,6 +715,168 @@ theorem StateLocalPartialObs.checked_toObservation {A D : Nat → Type} {C : Typ
   funext n a ρ t
   cases a <;> rfl
 
+-- [impl->req~behavioral-k-induction~1]
+/-- State-local partial observation for resolved Clafer primitive expressions
+(`PrimitiveExpression.Atom` and `CollectionExpr`) over a fixed identity pool `ids`. -/
+noncomputable def StateLocalPartialObs.primitives {k : Nat} {U : Type u}
+    (m : Structural.Core k) (ids : Identities (Fin k) U)
+    (R : Constraints.IntegerRealization U) :
+    StateLocalPartialObs (PrimitiveExpression.Atom (Fin k)) (CollectionExpr (Fin k)) (Fin k) U where
+  atom a ρ s :=
+    a.eval m.toEffectiveCore (Structural.observed m (toTrace ids (fun _ => s))) R ρ 0
+  domain d ρ s :=
+    PrimitiveExpression.collection m.toEffectiveCore
+      (Structural.observed m (toTrace ids (fun _ => s))) R ρ 0 d
+
+private theorem setExpr_eval_pointwise {k n : Nat} {U : Type u}
+    (m : Semantics.EffectiveCore k) (τ₁ τ₂ : Trace (Fin k) U) (t₁ t₂ : Nat)
+    (hids : τ₁.identities = τ₂.identities)
+    (hlive : τ₁.live t₁ = τ₂.live t₂)
+    (hderef : τ₁.deref t₁ = τ₂.deref t₂)
+    (ρ : Environment U n) (e : SetExpr (Fin k) n) :
+    e.eval m τ₁ ρ t₁ = e.eval m τ₂ ρ t₂ := by
+  have hraw : τ₁.raw m t₁ = τ₂.raw m t₂ := by
+    cases τ₁; cases τ₂
+    simp only at hids hlive hderef
+    subst hids
+    simp [Trace.raw, Trace.ParentAt, hlive, hderef]
+  have hstep : ∀ s : Step (Fin k), s.relation m τ₁ t₁ = s.relation m τ₂ t₂ := by
+    intro s
+    cases s with
+    | parent => funext x p; simp [Step.relation, hids, hlive]
+    | child d => funext p x; simp [Step.relation, hraw]
+    | deref d => funext x y; simp [Step.relation, hlive, hderef]
+  induction e with
+  | empty => rfl
+  | this => simp [SetExpr.eval, hlive]
+  | root => simp [SetExpr.eval, hids]
+  | var _ => rfl
+  | extent d => simp [SetExpr.eval, hraw]
+  | union _ _ iha ihb => simp [SetExpr.eval, iha, ihb]
+  | inter _ _ iha ihb => simp [SetExpr.eval, iha, ihb]
+  | diff _ _ iha ihb => simp [SetExpr.eval, iha, ihb]
+  | step s _ ih => simp [SetExpr.eval, Step.image, hstep s, ih]
+  | thisStep s => simp [SetExpr.eval, Step.image, hstep s]
+
+mutual
+private theorem primitiveCollection_pointwise {k n : Nat} {U : Type u}
+    (m : Semantics.EffectiveCore k) (τ₁ τ₂ : Trace (Fin k) U) (t₁ t₂ : Nat)
+    (hids : τ₁.identities = τ₂.identities)
+    (hlive : τ₁.live t₁ = τ₂.live t₂)
+    (hderef : τ₁.deref t₁ = τ₂.deref t₂)
+    (R : Constraints.IntegerRealization U) (ρ : Environment U n) :
+    ∀ e : CollectionExpr (Fin k) n,
+      PrimitiveExpression.collection m τ₁ R ρ t₁ e =
+        PrimitiveExpression.collection m τ₂ R ρ t₂ e
+  | .set a => congrArg some (setExpr_eval_pointwise m τ₁ τ₂ t₁ t₂ hids hlive hderef ρ a)
+  | .literal _ => rfl
+  | .integer a => by
+      simp only [PrimitiveExpression.collection,
+        primitiveIntegerValue_pointwise m τ₁ τ₂ t₁ t₂ hids hlive hderef R ρ a]
+  | .extreme op a => by
+      simp only [PrimitiveExpression.collection,
+        primitiveCollection_pointwise m τ₁ τ₂ t₁ t₂ hids hlive hderef R ρ a]
+  | .union a b => by
+      simp only [PrimitiveExpression.collection,
+        primitiveCollection_pointwise m τ₁ τ₂ t₁ t₂ hids hlive hderef R ρ a,
+        primitiveCollection_pointwise m τ₁ τ₂ t₁ t₂ hids hlive hderef R ρ b]
+  | .inter a b => by
+      simp only [PrimitiveExpression.collection,
+        primitiveCollection_pointwise m τ₁ τ₂ t₁ t₂ hids hlive hderef R ρ a,
+        primitiveCollection_pointwise m τ₁ τ₂ t₁ t₂ hids hlive hderef R ρ b]
+  | .diff a b => by
+      simp only [PrimitiveExpression.collection,
+        primitiveCollection_pointwise m τ₁ τ₂ t₁ t₂ hids hlive hderef R ρ a,
+        primitiveCollection_pointwise m τ₁ τ₂ t₁ t₂ hids hlive hderef R ρ b]
+
+private theorem primitiveIntegerValue_pointwise {k n : Nat} {U : Type u}
+    (m : Semantics.EffectiveCore k) (τ₁ τ₂ : Trace (Fin k) U) (t₁ t₂ : Nat)
+    (hids : τ₁.identities = τ₂.identities)
+    (hlive : τ₁.live t₁ = τ₂.live t₂)
+    (hderef : τ₁.deref t₁ = τ₂.deref t₂)
+    (R : Constraints.IntegerRealization U) (ρ : Environment U n) :
+    ∀ e : IntegerExpr (Fin k) n,
+      PrimitiveExpression.integerValue m τ₁ R ρ t₁ e =
+        PrimitiveExpression.integerValue m τ₂ R ρ t₂ e
+  | .literal _ => rfl
+  | .coerce a => by
+      simp only [PrimitiveExpression.integerValue,
+        primitiveCollection_pointwise m τ₁ τ₂ t₁ t₂ hids hlive hderef R ρ a]
+  | .extract a => by
+      simp only [PrimitiveExpression.integerValue,
+        primitiveCollection_pointwise m τ₁ τ₂ t₁ t₂ hids hlive hderef R ρ a]
+  | .cardinality a => by
+      simp only [PrimitiveExpression.integerValue,
+        primitiveCollection_pointwise m τ₁ τ₂ t₁ t₂ hids hlive hderef R ρ a]
+  | .binary op a b => by
+      simp only [PrimitiveExpression.integerValue,
+        primitiveIntegerValue_pointwise m τ₁ τ₂ t₁ t₂ hids hlive hderef R ρ a,
+        primitiveIntegerValue_pointwise m τ₁ τ₂ t₁ t₂ hids hlive hderef R ρ b]
+  | .negate a => by
+      simp only [PrimitiveExpression.integerValue,
+        primitiveIntegerValue_pointwise m τ₁ τ₂ t₁ t₂ hids hlive hderef R ρ a]
+  | .fold op domains body => by
+      simp only [PrimitiveExpression.integerValue,
+        primitiveCollections_pointwise m τ₁ τ₂ t₁ t₂ hids hlive hderef R ρ domains]
+      congr 1
+      funext sets
+      congr 1
+      congr 1
+      funext ix
+      rw [primitiveIntegerValue_pointwise m τ₁ τ₂ t₁ t₂ hids hlive hderef R (ρ.push {ix.2}) body]
+
+private theorem primitiveCollections_pointwise {k n : Nat} {U : Type u}
+    (m : Semantics.EffectiveCore k) (τ₁ τ₂ : Trace (Fin k) U) (t₁ t₂ : Nat)
+    (hids : τ₁.identities = τ₂.identities)
+    (hlive : τ₁.live t₁ = τ₂.live t₂)
+    (hderef : τ₁.deref t₁ = τ₂.deref t₂)
+    (R : Constraints.IntegerRealization U) (ρ : Environment U n) :
+    ∀ es : CollectionList (Fin k) n,
+      PrimitiveExpression.collections m τ₁ R ρ t₁ es =
+        PrimitiveExpression.collections m τ₂ R ρ t₂ es
+  | .nil => rfl
+  | .cons a rest => by
+      simp only [PrimitiveExpression.collections,
+        primitiveCollection_pointwise m τ₁ τ₂ t₁ t₂ hids hlive hderef R ρ a,
+        primitiveCollections_pointwise m τ₁ τ₂ t₁ t₂ hids hlive hderef R ρ rest]
+end
+
+-- [proof->req~behavioral-k-induction~1]
+/-- Exact bridge showing `StateLocalPartialObs.primitives` agrees identically
+with `PartialObservation.primitives` on every trace with identity pool `ids`. -/
+theorem StateLocalPartialObs.primitives_toPartial {k : Nat} {U : Type u}
+    (m : Structural.Core k) (ids : Identities (Fin k) U)
+    (R : Constraints.IntegerRealization U)
+    (τ : Trace (Fin k) U) (hids : τ.identities = ids) :
+    (StateLocalPartialObs.primitives m ids R).toPartial τ =
+      PartialObservation.primitives m τ R := by
+  subst hids
+  simp only [toPartial, primitives, PartialObservation.primitives]
+  congr 1
+  · funext n a ρ t
+    have hids' : (Structural.observed m (toTrace τ.identities (fun _ => ofTrace τ t))).identities =
+        (Structural.observed m τ).identities := rfl
+    have hlive' : (Structural.observed m (toTrace τ.identities (fun _ => ofTrace τ t))).live 0 =
+        (Structural.observed m τ).live t := rfl
+    have hderef' : (Structural.observed m (toTrace τ.identities (fun _ => ofTrace τ t))).deref 0 =
+        (Structural.observed m τ).deref t := rfl
+    cases a with
+    | inhabited e =>
+      simp only [PrimitiveExpression.Atom.eval,
+        primitiveCollection_pointwise m.toEffectiveCore _ _ 0 t hids' hlive' hderef' R ρ e]
+    | equal e₁ e₂ | subset e₁ e₂ =>
+      simp only [PrimitiveExpression.Atom.eval,
+        primitiveCollection_pointwise m.toEffectiveCore _ _ 0 t hids' hlive' hderef' R ρ e₁,
+        primitiveCollection_pointwise m.toEffectiveCore _ _ 0 t hids' hlive' hderef' R ρ e₂]
+    | integerEqual e₁ e₂ | less e₁ e₂ =>
+      simp only [PrimitiveExpression.Atom.eval, PrimitiveExpression.integer,
+        primitiveIntegerValue_pointwise m.toEffectiveCore _ _ 0 t hids' hlive' hderef' R ρ e₁,
+        primitiveIntegerValue_pointwise m.toEffectiveCore _ _ 0 t hids' hlive' hderef' R ρ e₂]
+  · funext n d ρ t
+    exact primitiveCollection_pointwise m.toEffectiveCore
+      (Structural.observed m (toTrace τ.identities (fun _ => ofTrace τ t)))
+      (Structural.observed m τ) 0 t rfl rfl rfl R ρ d
+
 /-- State-local parent presence predicate matching `Trace.ParentPresent`. -/
 def stateParentPresent {C : Type} {U : Type u} (ids : Identities C U)
     (c : U) (s : TraceState C U) : Prop :=
@@ -751,6 +913,196 @@ noncomputable def compileCore {A D : Nat → Type} {C : Type} {U : Type u}
 
 namespace CoreFragments
 variable {A D : Nat → Type}
+
+/-- Pure current-state `Core` formulas (no past/future temporal operators or
+`starts`/`ends` anchors). -/
+noncomputable def IsStateLocal : ∀ {n}, Core A D n → Prop
+  | _, .truth => True
+  | _, .atom (.source _) => True
+  | _, .atom .parentPresent => True
+  | _, .atom .contextPresent => True
+  | _, .not a => IsStateLocal a
+  | _, .and a b | _, .or a b => IsStateLocal a ∧ IsStateLocal b
+  | _, .quant _ _ a => IsStateLocal a
+  | _, .letSet _ a => IsStateLocal a
+  | _, .atom .starts | _, .atom .ends | _, .next _ | _, .always _
+  | _, .weakUntil _ _ | _, .eventually _ | _, .strongUntil _ _
+  | _, .previous _ | _, .since _ _ => False
+
+def isStateLocalStep (go : ∀ {n}, Core A D n → Bool) {n : Nat} : Core A D n → Bool
+  | .truth => true
+  | .atom (.source _) => true
+  | .atom .parentPresent => true
+  | .atom .contextPresent => true
+  | .not a => go a
+  | .and a b | .or a b => go a && go b
+  | .quant _ _ a => go a
+  | .letSet _ a => go a
+  | .atom .starts | .atom .ends | .next _ | .always _
+  | .weakUntil _ _ | .eventually _ | .strongUntil _ _
+  | .previous _ | .since _ _ => false
+
+/-- Computable `Bool` decision procedure for `CoreFragments.IsStateLocal`
+(implemented via `WellFounded.fix` so it compiles safely with zero `_unsafe_rec`). -/
+def isStateLocal {n : Nat} (a : Core A D n) : Bool :=
+  (measure (fun p : (n : Nat) × Core A D n => sizeOf p.2)).wf.fix
+    (C := fun _ => Bool)
+    (fun p go => match p with
+      | ⟨_, .truth⟩ => true
+      | ⟨_, .atom (.source _)⟩ => true
+      | ⟨_, .atom .parentPresent⟩ => true
+      | ⟨_, .atom .contextPresent⟩ => true
+      | ⟨_, .not a⟩ => go ⟨_, a⟩ (by change sizeOf _ < sizeOf _; simp +arith)
+      | ⟨_, .and a b⟩ =>
+          go ⟨_, a⟩ (by change sizeOf _ < sizeOf _; simp +arith) &&
+          go ⟨_, b⟩ (by change sizeOf _ < sizeOf _; simp +arith)
+      | ⟨_, .or a b⟩ =>
+          go ⟨_, a⟩ (by change sizeOf _ < sizeOf _; simp +arith) &&
+          go ⟨_, b⟩ (by change sizeOf _ < sizeOf _; simp +arith)
+      | ⟨_, .quant _ _ a⟩ => go ⟨_, a⟩ (by change sizeOf _ < sizeOf _; simp +arith)
+      | ⟨_, .letSet _ a⟩ => go ⟨_, a⟩ (by change sizeOf _ < sizeOf _; simp +arith)
+      | ⟨_, .atom .starts⟩ | ⟨_, .atom .ends⟩ | ⟨_, .next _⟩ | ⟨_, .always _⟩
+      | ⟨_, .weakUntil _ _⟩ | ⟨_, .eventually _⟩ | ⟨_, .strongUntil _ _⟩
+      | ⟨_, .previous _⟩ | ⟨_, .since _ _⟩ => false)
+    ⟨n, a⟩
+
+theorem isStateLocal_eq {n : Nat} (a : Core A D n) :
+    isStateLocal a = isStateLocalStep isStateLocal a := by
+  unfold isStateLocal
+  rw [WellFounded.fix_eq]
+  cases a with
+  | atom atAtom => cases atAtom <;> rfl
+  | _ => rfl
+
+theorem isStateLocal_iff {n : Nat} (a : Core A D n) :
+    isStateLocal a = true ↔ IsStateLocal a := by
+  induction a with
+  | truth => rw [isStateLocal_eq]; simp [isStateLocalStep, IsStateLocal]
+  | atom atAtom => rw [isStateLocal_eq]; cases atAtom <;> simp [isStateLocalStep, IsStateLocal]
+  | not _ ih | quant _ _ _ ih | letSet _ _ ih =>
+    rw [isStateLocal_eq]; exact ih
+  | and _ _ iha ihb | or _ _ iha ihb =>
+    rw [isStateLocal_eq]; simp [isStateLocalStep, IsStateLocal, iha, ihb]
+  | next _ | always _ | weakUntil _ _ | eventually _ | strongUntil _ _
+  | previous _ | since _ _ =>
+    rw [isStateLocal_eq]; simp [isStateLocalStep, IsStateLocal]
+
+instance instDecidableIsStateLocal {n : Nat} (a : Core A D n) : Decidable (IsStateLocal a) :=
+  decidable_of_iff (isStateLocal a = true) (isStateLocal_iff a)
+
+/-- 1-step `Core` formulas: arbitrary Boolean, quantifier, and `letSet` closure
+over current-state `IsStateLocal` formulas, `ends` (`live(t) ∧ ¬ live(t + 1)`),
+and `next` of `IsStateLocal` formulas. -/
+noncomputable def IsOneStep : ∀ {n}, Core A D n → Prop
+  | _, .truth => True
+  | _, .atom (.source _) => True
+  | _, .atom .parentPresent => True
+  | _, .atom .contextPresent => True
+  | _, .atom .ends => True
+  | _, .not a => IsOneStep a
+  | _, .and a b | _, .or a b => IsOneStep a ∧ IsOneStep b
+  | _, .next a => IsStateLocal a
+  | _, .quant _ _ a => IsOneStep a
+  | _, .letSet _ a => IsOneStep a
+  | _, .atom .starts | _, .always _ | _, .weakUntil _ _ | _, .eventually _
+  | _, .strongUntil _ _ | _, .previous _ | _, .since _ _ => False
+
+def isOneStepStep (go : ∀ {n}, Core A D n → Bool) {n : Nat} : Core A D n → Bool
+  | .truth => true
+  | .atom (.source _) => true
+  | .atom .parentPresent => true
+  | .atom .contextPresent => true
+  | .atom .ends => true
+  | .not a => go a
+  | .and a b | .or a b => go a && go b
+  | .next a => isStateLocal a
+  | .quant _ _ a => go a
+  | .letSet _ a => go a
+  | .atom .starts | .always _ | .weakUntil _ _ | .eventually _
+  | .strongUntil _ _ | .previous _ | .since _ _ => false
+
+/-- Computable `Bool` decision procedure for `CoreFragments.IsOneStep`
+(implemented via `WellFounded.fix` so it compiles safely with zero `_unsafe_rec`). -/
+def isOneStep {n : Nat} (a : Core A D n) : Bool :=
+  (measure (fun p : (n : Nat) × Core A D n => sizeOf p.2)).wf.fix
+    (C := fun _ => Bool)
+    (fun p go => match p with
+      | ⟨_, .truth⟩ => true
+      | ⟨_, .atom (.source _)⟩ => true
+      | ⟨_, .atom .parentPresent⟩ => true
+      | ⟨_, .atom .contextPresent⟩ => true
+      | ⟨_, .atom .ends⟩ => true
+      | ⟨_, .not a⟩ => go ⟨_, a⟩ (by change sizeOf _ < sizeOf _; simp +arith)
+      | ⟨_, .and a b⟩ =>
+          go ⟨_, a⟩ (by change sizeOf _ < sizeOf _; simp +arith) &&
+          go ⟨_, b⟩ (by change sizeOf _ < sizeOf _; simp +arith)
+      | ⟨_, .or a b⟩ =>
+          go ⟨_, a⟩ (by change sizeOf _ < sizeOf _; simp +arith) &&
+          go ⟨_, b⟩ (by change sizeOf _ < sizeOf _; simp +arith)
+      | ⟨_, .next a⟩ => isStateLocal a
+      | ⟨_, .quant _ _ a⟩ => go ⟨_, a⟩ (by change sizeOf _ < sizeOf _; simp +arith)
+      | ⟨_, .letSet _ a⟩ => go ⟨_, a⟩ (by change sizeOf _ < sizeOf _; simp +arith)
+      | ⟨_, .atom .starts⟩ | ⟨_, .always _⟩ | ⟨_, .weakUntil _ _⟩ | ⟨_, .eventually _⟩
+      | ⟨_, .strongUntil _ _⟩ | ⟨_, .previous _⟩ | ⟨_, .since _ _⟩ => false)
+    ⟨n, a⟩
+
+theorem isOneStep_eq {n : Nat} (a : Core A D n) :
+    isOneStep a = isOneStepStep isOneStep a := by
+  unfold isOneStep
+  rw [WellFounded.fix_eq]
+  cases a with
+  | atom atAtom => cases atAtom <;> rfl
+  | _ => rfl
+
+theorem isOneStep_iff {n : Nat} (a : Core A D n) :
+    isOneStep a = true ↔ IsOneStep a := by
+  induction a with
+  | truth => rw [isOneStep_eq]; simp [isOneStepStep, IsOneStep]
+  | atom atAtom => rw [isOneStep_eq]; cases atAtom <;> simp [isOneStepStep, IsOneStep]
+  | not _ ih | quant _ _ _ ih | letSet _ _ ih =>
+    rw [isOneStep_eq]; exact ih
+  | and _ _ iha ihb | or _ _ iha ihb =>
+    rw [isOneStep_eq]; simp [isOneStepStep, IsOneStep, iha, ihb]
+  | next a => rw [isOneStep_eq]; exact isStateLocal_iff a
+  | always _ | weakUntil _ _ | eventually _ | strongUntil _ _
+  | previous _ | since _ _ =>
+    rw [isOneStep_eq]; simp [isOneStepStep, IsOneStep]
+
+instance instDecidableIsOneStep {n : Nat} (a : Core A D n) : Decidable (IsOneStep a) :=
+  decidable_of_iff (isOneStep a = true) (isOneStep_iff a)
+
+theorem isOneStep_of_isStateLocal {n : Nat} {a : Core A D n} (h : IsStateLocal a) :
+    IsOneStep a := by
+  induction a with
+  | truth => trivial
+  | atom atAtom => cases atAtom <;> first | exact h | trivial
+  | not _ ih | quant _ _ _ ih | letSet _ _ ih => exact ih h
+  | and _ _ iha ihb | or _ _ iha ihb => exact ⟨iha h.1, ihb h.2⟩
+  | next _ | always _ | weakUntil _ _ | eventually _ | strongUntil _ _
+  | previous _ | since _ _ => exact h.elim
+
+theorem isStateLocal_mapAtoms {B : Nat → Type} (f : ∀ {n}, A n → B n)
+    {n : Nat} (a : Core A D n) (h : IsStateLocal a) :
+    IsStateLocal (a.mapAtoms f) := by
+  induction a with
+  | truth => trivial
+  | atom atAtom => cases atAtom <;> exact h
+  | not _ ih | quant _ _ _ ih | letSet _ _ ih => exact ih h
+  | and _ _ iha ihb | or _ _ iha ihb => exact ⟨iha h.1, ihb h.2⟩
+  | next _ | always _ | weakUntil _ _ | eventually _ | strongUntil _ _
+  | previous _ | since _ _ => exact h.elim
+
+theorem isOneStep_mapAtoms {B : Nat → Type} (f : ∀ {n}, A n → B n)
+    {n : Nat} (a : Core A D n) (h : IsOneStep a) :
+    IsOneStep (a.mapAtoms f) := by
+  induction a with
+  | truth => trivial
+  | atom atAtom => cases atAtom <;> exact h
+  | not _ ih | quant _ _ _ ih | letSet _ _ ih => exact ih h
+  | and _ _ iha ihb | or _ _ iha ihb => exact ⟨iha h.1, ihb h.2⟩
+  | next a => exact isStateLocal_mapAtoms f a h
+  | always _ | weakUntil _ _ | eventually _ | strongUntil _ _
+  | previous _ | since _ _ => exact h.elim
 
 /-- Pure past + current-state `Core` formulas (deterministic, zero prophecy). -/
 noncomputable def IsPastOnly : ∀ {n}, Core A D n → Prop
@@ -1329,5 +1681,841 @@ theorem compileCore_positiveSafety_sound {A D : Nat → Type} {C : Type} {U : Ty
       ⟨hrun.1 _, fun j => hrun.2 j _⟩
     exact ih hs (ρ.push (O.domain d ρ (σ t))) hrx t hout
   | eventually _ | strongUntil _ _ => exact hs.elim
+
+/-! ## 4. 1-step relational safety duality under `let`, quantifiers, and Boolean connectives -/
+
+namespace SafetyDuality
+variable {A D : Nat → Type} {C : Type} {U : Type u}
+
+-- [impl->req~behavioral-k-induction~1]
+/-- Surface `Formula` fragment containing only state-local observations
+(Boolean connectives, quantifiers, and `letSet` over atoms, with no temporal
+operators or birth/death anchors). -/
+noncomputable def IsStateLocal : ∀ {n : Nat}, Formula A D n → Prop
+  | _, .truth => True
+  | _, .atom _ => True
+  | _, .not a => IsStateLocal a
+  | _, .and a b => IsStateLocal a ∧ IsStateLocal b
+  | _, .or a b => IsStateLocal a ∧ IsStateLocal b
+  | _, .implies a b => IsStateLocal a ∧ IsStateLocal b
+  | _, .iff a b => IsStateLocal a ∧ IsStateLocal b
+  | _, .xor a b => IsStateLocal a ∧ IsStateLocal b
+  | _, .ite c a b => IsStateLocal c ∧ IsStateLocal a ∧ IsStateLocal b
+  | _, .quant _ _ a => IsStateLocal a
+  | _, .letSet _ a => IsStateLocal a
+  | _, .next _ | _, .eventually _ | _, .always _ | _, .strongUntil _ _
+  | _, .weakUntil _ _ | _, .previous _ | _, .weakPrevious _ | _, .once _
+  | _, .historically _ | _, .since _ _ | _, .triggered _ _
+  | _, .initially _ | _, .finally _ => False
+
+def isStateLocalStep (go : ∀ {n : Nat}, Formula A D n → Bool) {n : Nat} : Formula A D n → Bool
+  | .truth => true
+  | .atom _ => true
+  | .not a => go a
+  | .and a b | .or a b | .implies a b | .iff a b | .xor a b => go a && go b
+  | .ite c a b => go c && go a && go b
+  | .quant _ _ a => go a
+  | .letSet _ a => go a
+  | .next _ | .eventually _ | .always _ | .strongUntil _ _
+  | .weakUntil _ _ | .previous _ | .weakPrevious _ | .once _
+  | .historically _ | .since _ _ | .triggered _ _
+  | .initially _ | .finally _ => false
+
+/-- Computable `Bool` decision procedure for `SafetyDuality.IsStateLocal`
+(implemented via `WellFounded.fix` so it compiles safely with zero `_unsafe_rec`). -/
+def isStateLocal {n : Nat} (a : Formula A D n) : Bool :=
+  (measure (fun p : (n : Nat) × Formula A D n => sizeOf p.2)).wf.fix
+    (C := fun _ => Bool)
+    (fun p go => match p with
+      | ⟨_, .truth⟩ => true
+      | ⟨_, .atom _⟩ => true
+      | ⟨_, .not a⟩ => go ⟨_, a⟩ (by change sizeOf _ < sizeOf _; simp +arith)
+      | ⟨_, .and a b⟩ | ⟨_, .or a b⟩ | ⟨_, .implies a b⟩ | ⟨_, .iff a b⟩ | ⟨_, .xor a b⟩ =>
+          go ⟨_, a⟩ (by change sizeOf _ < sizeOf _; simp +arith) &&
+          go ⟨_, b⟩ (by change sizeOf _ < sizeOf _; simp +arith)
+      | ⟨_, .ite c a b⟩ =>
+          go ⟨_, c⟩ (by change sizeOf _ < sizeOf _; simp +arith) &&
+          go ⟨_, a⟩ (by change sizeOf _ < sizeOf _; simp +arith) &&
+          go ⟨_, b⟩ (by change sizeOf _ < sizeOf _; simp +arith)
+      | ⟨_, .quant _ _ a⟩ => go ⟨_, a⟩ (by change sizeOf _ < sizeOf _; simp +arith)
+      | ⟨_, .letSet _ a⟩ => go ⟨_, a⟩ (by change sizeOf _ < sizeOf _; simp +arith)
+      | ⟨_, .next _⟩ | ⟨_, .eventually _⟩ | ⟨_, .always _⟩ | ⟨_, .strongUntil _ _⟩
+      | ⟨_, .weakUntil _ _⟩ | ⟨_, .previous _⟩ | ⟨_, .weakPrevious _⟩ | ⟨_, .once _⟩
+      | ⟨_, .historically _⟩ | ⟨_, .since _ _⟩ | ⟨_, .triggered _ _⟩
+      | ⟨_, .initially _⟩ | ⟨_, .finally _⟩ => false)
+    ⟨n, a⟩
+
+theorem isStateLocal_eq {n : Nat} (a : Formula A D n) :
+    isStateLocal a = isStateLocalStep isStateLocal a := by
+  unfold isStateLocal
+  rw [WellFounded.fix_eq]
+  cases a <;> rfl
+
+-- [proof->req~behavioral-k-induction~1]
+theorem isStateLocal_iff {n : Nat} (a : Formula A D n) :
+    isStateLocal a = true ↔ IsStateLocal a := by
+  induction a with
+  | truth | atom _ => rw [isStateLocal_eq]; simp [isStateLocalStep, IsStateLocal]
+  | not _ ih | quant _ _ _ ih | letSet _ _ ih =>
+    rw [isStateLocal_eq]; exact ih
+  | and _ _ iha ihb | or _ _ iha ihb | implies _ _ iha ihb | iff _ _ iha ihb | xor _ _ iha ihb =>
+    rw [isStateLocal_eq]; simp [isStateLocalStep, IsStateLocal, iha, ihb]
+  | ite _ _ _ ihc iha ihb =>
+    rw [isStateLocal_eq]; simp [isStateLocalStep, IsStateLocal, ihc, iha, ihb, and_assoc]
+  | next _ | eventually _ | always _ | strongUntil _ _ | weakUntil _ _
+  | previous _ | weakPrevious _ | once _ | historically _ | since _ _
+  | triggered _ _ | initially _ | «finally» _ =>
+    rw [isStateLocal_eq]; simp [isStateLocalStep, IsStateLocal]
+
+instance instDecidableIsStateLocal {n : Nat} (a : Formula A D n) : Decidable (IsStateLocal a) :=
+  decidable_of_iff (isStateLocal a = true) (isStateLocal_iff a)
+
+-- [impl->req~behavioral-k-induction~1]
+/-- Surface 1-step relational safety fragment: arbitrary Boolean connectives
+(`!`, `&&`, `||`, `=>`, `iff`, `xor`, `ite`), nested `letSet` bindings, and
+quantifiers (`all`, `some`, `no`, `one`, `lone`) over state-local subformulas
+at frame `t` and `next (stateLocal)` subformulas across `(t, t + 1)` under the
+same captured environment and T2 `parentPresent(t + 1)` guard. -/
+noncomputable def IsOneStep : ∀ {n : Nat}, Formula A D n → Prop
+  | _, .truth => True
+  | _, .atom _ => True
+  | _, .not a => IsOneStep a
+  | _, .and a b => IsOneStep a ∧ IsOneStep b
+  | _, .or a b => IsOneStep a ∧ IsOneStep b
+  | _, .implies a b => IsOneStep a ∧ IsOneStep b
+  | _, .iff a b => IsOneStep a ∧ IsOneStep b
+  | _, .xor a b => IsOneStep a ∧ IsOneStep b
+  | _, .ite c a b => IsOneStep c ∧ IsOneStep a ∧ IsOneStep b
+  | _, .next a => IsStateLocal a
+  | _, .quant _ _ a => IsOneStep a
+  | _, .letSet _ a => IsOneStep a
+  | _, .eventually _ | _, .always _ | _, .strongUntil _ _
+  | _, .weakUntil _ _ | _, .previous _ | _, .weakPrevious _ | _, .once _
+  | _, .historically _ | _, .since _ _ | _, .triggered _ _
+  | _, .initially _ | _, .finally _ => False
+
+def isOneStepStep (go : ∀ {n : Nat}, Formula A D n → Bool) {n : Nat} : Formula A D n → Bool
+  | .truth => true
+  | .atom _ => true
+  | .not a => go a
+  | .and a b | .or a b | .implies a b | .iff a b | .xor a b => go a && go b
+  | .ite c a b => go c && go a && go b
+  | .next a => isStateLocal a
+  | .quant _ _ a => go a
+  | .letSet _ a => go a
+  | .eventually _ | .always _ | .strongUntil _ _
+  | .weakUntil _ _ | .previous _ | .weakPrevious _ | .once _
+  | .historically _ | .since _ _ | .triggered _ _
+  | .initially _ | .finally _ => false
+
+/-- Computable `Bool` decision procedure for `SafetyDuality.IsOneStep`
+(sound and complete via `isOneStep_iff`, directly usable by compiler adapters,
+and implemented via `WellFounded.fix` with zero `_unsafe_rec`). -/
+def isOneStep {n : Nat} (a : Formula A D n) : Bool :=
+  (measure (fun p : (n : Nat) × Formula A D n => sizeOf p.2)).wf.fix
+    (C := fun _ => Bool)
+    (fun p go => match p with
+      | ⟨_, .truth⟩ => true
+      | ⟨_, .atom _⟩ => true
+      | ⟨_, .not a⟩ => go ⟨_, a⟩ (by change sizeOf _ < sizeOf _; simp +arith)
+      | ⟨_, .and a b⟩ | ⟨_, .or a b⟩ | ⟨_, .implies a b⟩ | ⟨_, .iff a b⟩ | ⟨_, .xor a b⟩ =>
+          go ⟨_, a⟩ (by change sizeOf _ < sizeOf _; simp +arith) &&
+          go ⟨_, b⟩ (by change sizeOf _ < sizeOf _; simp +arith)
+      | ⟨_, .ite c a b⟩ =>
+          go ⟨_, c⟩ (by change sizeOf _ < sizeOf _; simp +arith) &&
+          go ⟨_, a⟩ (by change sizeOf _ < sizeOf _; simp +arith) &&
+          go ⟨_, b⟩ (by change sizeOf _ < sizeOf _; simp +arith)
+      | ⟨_, .next a⟩ => isStateLocal a
+      | ⟨_, .quant _ _ a⟩ => go ⟨_, a⟩ (by change sizeOf _ < sizeOf _; simp +arith)
+      | ⟨_, .letSet _ a⟩ => go ⟨_, a⟩ (by change sizeOf _ < sizeOf _; simp +arith)
+      | ⟨_, .eventually _⟩ | ⟨_, .always _⟩ | ⟨_, .strongUntil _ _⟩
+      | ⟨_, .weakUntil _ _⟩ | ⟨_, .previous _⟩ | ⟨_, .weakPrevious _⟩ | ⟨_, .once _⟩
+      | ⟨_, .historically _⟩ | ⟨_, .since _ _⟩ | ⟨_, .triggered _ _⟩
+      | ⟨_, .initially _⟩ | ⟨_, .finally _⟩ => false)
+    ⟨n, a⟩
+
+theorem isOneStep_eq {n : Nat} (a : Formula A D n) :
+    isOneStep a = isOneStepStep isOneStep a := by
+  unfold isOneStep
+  rw [WellFounded.fix_eq]
+  cases a <;> rfl
+
+-- [proof->req~behavioral-k-induction~1]
+theorem isOneStep_iff {n : Nat} (a : Formula A D n) :
+    isOneStep a = true ↔ IsOneStep a := by
+  induction a with
+  | truth | atom _ => rw [isOneStep_eq]; simp [isOneStepStep, IsOneStep]
+  | not _ ih | quant _ _ _ ih | letSet _ _ ih =>
+    rw [isOneStep_eq]; exact ih
+  | and _ _ iha ihb | or _ _ iha ihb | implies _ _ iha ihb | iff _ _ iha ihb | xor _ _ iha ihb =>
+    rw [isOneStep_eq]; simp [isOneStepStep, IsOneStep, iha, ihb]
+  | ite _ _ _ ihc iha ihb =>
+    rw [isOneStep_eq]; simp [isOneStepStep, IsOneStep, ihc, iha, ihb, and_assoc]
+  | next a => rw [isOneStep_eq]; exact isStateLocal_iff a
+  | eventually _ | always _ | strongUntil _ _ | weakUntil _ _
+  | previous _ | weakPrevious _ | once _ | historically _ | since _ _
+  | triggered _ _ | initially _ | «finally» _ =>
+    rw [isOneStep_eq]; simp [isOneStepStep, IsOneStep]
+
+instance instDecidableIsOneStep {n : Nat} (a : Formula A D n) : Decidable (IsOneStep a) :=
+  decidable_of_iff (isOneStep a = true) (isOneStep_iff a)
+
+-- [proof->req~behavioral-k-induction~1]
+theorem isOneStep_of_isStateLocal {n : Nat} {a : Formula A D n} (h : IsStateLocal a) :
+    IsOneStep a := by
+  induction a with
+  | truth | atom _ => trivial
+  | not _ ih => exact ih h
+  | and _ _ iha ihb | or _ _ iha ihb | implies _ _ iha ihb | iff _ _ iha ihb | xor _ _ iha ihb =>
+    exact ⟨iha h.1, ihb h.2⟩
+  | ite _ _ _ ihc iha ihb => exact ⟨ihc h.1, iha h.2.1, ihb h.2.2⟩
+  | quant _ _ _ ih | letSet _ _ ih => exact ih h
+  | next _ | eventually _ | always _ | strongUntil _ _ | weakUntil _ _
+  | previous _ | weakPrevious _ | once _ | historically _ | since _ _
+  | triggered _ _ | initially _ | «finally» _ => exact h.elim
+
+/-! #### Syntactic lowering preservation into `CoreFragments.IsOneStep` -/
+
+theorem domainFormula_isStateLocal {n : Nat} (a : Formula A D n) (h : IsStateLocal a) :
+    IsStateLocal a.domainFormula := by
+  induction a with
+  | truth | atom _ => trivial
+  | not _ ih => exact ih h
+  | and _ _ iha ihb | or _ _ iha ihb | implies _ _ iha ihb | iff _ _ iha ihb | xor _ _ iha ihb =>
+    exact ⟨iha h.1, ihb h.2⟩
+  | ite _ _ _ ihc iha ihb => exact ⟨ihc h.1, iha h.2.1, ihb h.2.2⟩
+  | quant _ _ _ ih | letSet _ _ ih => exact ⟨trivial, ih h⟩
+  | next _ | eventually _ | always _ | strongUntil _ _ | weakUntil _ _
+  | previous _ | weakPrevious _ | once _ | historically _ | since _ _
+  | triggered _ _ | initially _ | «finally» _ => exact h.elim
+
+theorem domainFormula_isOneStep {n : Nat} (a : Formula A D n) (h : IsOneStep a) :
+    IsOneStep a.domainFormula := by
+  induction a with
+  | truth | atom _ => trivial
+  | not _ ih => exact ih h
+  | and _ _ iha ihb | or _ _ iha ihb | implies _ _ iha ihb | iff _ _ iha ihb | xor _ _ iha ihb =>
+    exact ⟨iha h.1, ihb h.2⟩
+  | ite _ _ _ ihc iha ihb => exact ⟨ihc h.1, iha h.2.1, ihb h.2.2⟩
+  | next inner => exact domainFormula_isStateLocal inner h
+  | quant _ _ _ ih | letSet _ _ ih => exact ⟨trivial, ih h⟩
+  | eventually _ | always _ | strongUntil _ _ | weakUntil _ _
+  | previous _ | weakPrevious _ | once _ | historically _ | since _ _
+  | triggered _ _ | initially _ | «finally» _ => exact h.elim
+
+theorem normalize_isStateLocal {n : Nat} (a : Formula A D n) (pos : Bool) (h : IsStateLocal a) :
+    IsStateLocal (a.normalize pos) := by
+  induction a generalizing pos with
+  | truth | atom _ => cases pos <;> trivial
+  | not _ ih => exact ih (!pos) h
+  | and _ _ iha ihb | or _ _ iha ihb | implies _ _ iha ihb =>
+    cases pos <;> exact ⟨iha _ h.1, ihb _ h.2⟩
+  | iff _ _ iha ihb =>
+    cases pos <;> exact ⟨⟨iha _ h.1, ihb _ h.2⟩, ⟨ihb _ h.2, iha _ h.1⟩⟩
+  | xor _ _ iha ihb =>
+    cases pos <;> exact ⟨⟨iha _ h.1, ihb _ h.2⟩, ⟨iha _ h.1, ihb _ h.2⟩⟩
+  | ite _ _ _ ihc iha ihb =>
+    cases pos <;> exact ⟨⟨ihc _ h.1, iha _ h.2.1⟩, ⟨ihc _ h.1, ihb _ h.2.2⟩⟩
+  | quant q _ _ ih =>
+    cases q <;> cases pos <;> first | exact ih _ h | exact h
+  | letSet _ _ ih => exact ih pos h
+  | next _ | eventually _ | always _ | strongUntil _ _ | weakUntil _ _
+  | previous _ | weakPrevious _ | once _ | historically _ | since _ _
+  | triggered _ _ | initially _ | «finally» _ => exact h.elim
+
+theorem normalize_isOneStep {n : Nat} (a : Formula A D n) (pos : Bool) (h : IsOneStep a) :
+    IsOneStep (a.normalize pos) := by
+  induction a generalizing pos with
+  | truth | atom _ => cases pos <;> trivial
+  | not _ ih => exact ih (!pos) h
+  | and _ _ iha ihb | or _ _ iha ihb | implies _ _ iha ihb =>
+    cases pos <;> exact ⟨iha _ h.1, ihb _ h.2⟩
+  | iff _ _ iha ihb =>
+    cases pos <;> exact ⟨⟨iha _ h.1, ihb _ h.2⟩, ⟨ihb _ h.2, iha _ h.1⟩⟩
+  | xor _ _ iha ihb =>
+    cases pos <;> exact ⟨⟨iha _ h.1, ihb _ h.2⟩, ⟨iha _ h.1, ihb _ h.2⟩⟩
+  | ite _ _ _ ihc iha ihb =>
+    cases pos <;> exact ⟨⟨ihc _ h.1, iha _ h.2.1⟩, ⟨ihc _ h.1, ihb _ h.2.2⟩⟩
+  | next inner => exact normalize_isStateLocal inner pos h
+  | quant q _ _ ih =>
+    cases q <;> cases pos <;> first | exact ih _ h | exact h
+  | letSet _ _ ih => exact ih pos h
+  | eventually _ | always _ | strongUntil _ _ | weakUntil _ _
+  | previous _ | weakPrevious _ | once _ | historically _ | since _ _
+  | triggered _ _ | initially _ | «finally» _ => exact h.elim
+
+theorem lower_isStateLocal {n : Nat} (a : Formula A D n) (h : IsStateLocal a) :
+    CoreFragments.IsStateLocal a.lower := by
+  induction a with
+  | truth | atom _ => trivial
+  | not _ ih | quant _ _ _ ih | letSet _ _ ih => exact ih h
+  | and _ _ iha ihb | or _ _ iha ihb | implies _ _ iha ihb => exact ⟨iha h.1, ihb h.2⟩
+  | iff _ _ iha ihb | xor _ _ iha ihb => exact ⟨⟨iha h.1, ihb h.2⟩, ⟨ihb h.2, iha h.1⟩⟩
+  | ite _ _ _ ihc iha ihb => exact ⟨⟨ihc h.1, iha h.2.1⟩, ⟨ihc h.1, ihb h.2.2⟩⟩
+  | next _ | eventually _ | always _ | strongUntil _ _ | weakUntil _ _
+  | previous _ | weakPrevious _ | once _ | historically _ | since _ _
+  | triggered _ _ | initially _ | «finally» _ => exact h.elim
+
+theorem lower_isOneStep {n : Nat} (a : Formula A D n) (h : IsOneStep a) :
+    CoreFragments.IsOneStep a.lower := by
+  induction a with
+  | truth | atom _ => trivial
+  | not _ ih | quant _ _ _ ih | letSet _ _ ih => exact ih h
+  | and _ _ iha ihb | or _ _ iha ihb | implies _ _ iha ihb => exact ⟨iha h.1, ihb h.2⟩
+  | iff _ _ iha ihb | xor _ _ iha ihb => exact ⟨⟨iha h.1, ihb h.2⟩, ⟨ihb h.2, iha h.1⟩⟩
+  | ite _ _ _ ihc iha ihb => exact ⟨⟨ihc h.1, iha h.2.1⟩, ⟨ihc h.1, ihb h.2.2⟩⟩
+  | next inner => exact ⟨trivial, lower_isStateLocal inner h⟩
+  | eventually _ | always _ | strongUntil _ _ | weakUntil _ _
+  | previous _ | weakPrevious _ | once _ | historically _ | since _ _
+  | triggered _ _ | initially _ | «finally» _ => exact h.elim
+
+-- [proof->req~behavioral-k-induction~1]
+/-- Every `IsOneStep` surface formula lowers via `Formula.checkedCore` into the
+syntactic `CoreFragments.IsOneStep` fragment. -/
+theorem checkedCore_isOneStep {n : Nat} (a : Formula A D n) (pos : Bool) (h : IsOneStep a) :
+    CoreFragments.IsOneStep (a.checkedCore pos) :=
+  ⟨lower_isOneStep a.domainFormula (domainFormula_isOneStep a h),
+   CoreFragments.isOneStep_mapAtoms CheckedAtom.value (a.normalize pos).lower
+     (lower_isOneStep (a.normalize pos) (normalize_isOneStep a pos h))⟩
+
+/-! #### Exact 2-state evaluator for `CoreFragments.IsOneStep` -/
+
+-- [impl->req~behavioral-k-induction~1]
+/-- Exact 2-state relational evaluator for syntactic `CoreFragments.IsOneStep`
+formulas across adjacent trace states `(s, s')`. -/
+noncomputable def evalCoreOneStep (ids : Identities C U) (O : StateLocalObs A D C U) :
+    ∀ {n : Nat} (a : Core A D n), CoreFragments.IsOneStep a →
+      Environment U n → TraceState C U → TraceState C U → Prop
+  | _, .truth, _, _, _, _ => True
+  | _, .atom (.source a), _, ρ, s, _ => O.atom a ρ s
+  | _, .atom .parentPresent, _, ρ, s, _ => stateParentPresent ids ρ.this s
+  | _, .atom .contextPresent, _, ρ, s, _ => ρ.this ∈ s.live
+  | _, .atom .ends, _, ρ, s, s' => ρ.this ∈ s.live ∧ ρ.this ∉ s'.live
+  | _, .not a, h, ρ, s, s' => ¬ evalCoreOneStep ids O a h ρ s s'
+  | _, .and a b, h, ρ, s, s' =>
+      evalCoreOneStep ids O a h.1 ρ s s' ∧ evalCoreOneStep ids O b h.2 ρ s s'
+  | _, .or a b, h, ρ, s, s' =>
+      evalCoreOneStep ids O a h.1 ρ s s' ∨ evalCoreOneStep ids O b h.2 ρ s s'
+  | _, .next a, h, ρ, _, s' =>
+      evalCoreOneStep ids O a (CoreFragments.isOneStep_of_isStateLocal h) ρ s' s'
+  | _, .quant q d a, h, ρ, s, s' =>
+      q.eval (O.domain d ρ s) (fun x => evalCoreOneStep ids O a h (ρ.push {x}) s s')
+  | _, .letSet d a, h, ρ, s, s' =>
+      evalCoreOneStep ids O a h (ρ.push (O.domain d ρ s)) s s'
+  | _, .atom .starts, h, _, _, _ | _, .always _, h, _, _, _
+  | _, .weakUntil _ _, h, _, _, _ | _, .eventually _, h, _, _, _
+  | _, .strongUntil _ _, h, _, _, _ | _, .previous _, h, _, _, _
+  | _, .since _ _, h, _, _, _ => h.elim
+
+private theorem evalCoreOneStep_stateLocal_irrel (ids : Identities C U) (O : StateLocalObs A D C U)
+    {n : Nat} (a : Core A D n) (ha : CoreFragments.IsStateLocal a)
+    (ρ : Environment U n) (s s₁ s₂ : TraceState C U) :
+    evalCoreOneStep ids O a (CoreFragments.isOneStep_of_isStateLocal ha) ρ s s₁ ↔
+      evalCoreOneStep ids O a (CoreFragments.isOneStep_of_isStateLocal ha) ρ s s₂ := by
+  induction a with
+  | truth => rfl
+  | atom atAtom => cases atAtom <;> first | rfl | exact ha.elim
+  | not _ ih => exact not_congr (ih ha ρ)
+  | and _ _ iha ihb => exact and_congr (iha ha.1 ρ) (ihb ha.2 ρ)
+  | or _ _ iha ihb => exact or_congr (iha ha.1 ρ) (ihb ha.2 ρ)
+  | quant q d _ ih => exact Quantifier.congr q (O.domain d ρ s) (fun x _ => ih ha (ρ.push {x}))
+  | letSet d _ ih => exact ih ha (ρ.push (O.domain d ρ s))
+  | next _ | always _ | weakUntil _ _ | eventually _ | strongUntil _ _
+  | previous _ | since _ _ => exact ha.elim
+
+-- [proof->req~behavioral-k-induction~1]
+/-- Exact equivalence between 2-state `evalCoreOneStep` and `Core.eval` on any trace. -/
+theorem evalCoreOneStep_iff (ids : Identities C U) (O : StateLocalObs A D C U)
+    (σ : Nat → TraceState C U) {n : Nat} (a : Core A D n) (ha : CoreFragments.IsOneStep a)
+    (ρ : Environment U n) (t : Nat) :
+    evalCoreOneStep ids O a ha ρ (σ t) (σ (t + 1)) ↔
+      a.eval (toTrace ids σ) (O.toObservation (toTrace ids σ)) ρ t := by
+  induction a generalizing t with
+  | truth => rfl
+  | atom atAtom =>
+    cases atAtom with
+    | source _ | parentPresent | contextPresent | ends => rfl
+    | starts => exact ha.elim
+  | not _ ih => exact not_congr (ih ha ρ t)
+  | and _ _ iha ihb => exact and_congr (iha ha.1 ρ t) (ihb ha.2 ρ t)
+  | or _ _ iha ihb => exact or_congr (iha ha.1 ρ t) (ihb ha.2 ρ t)
+  | next inner ih =>
+    exact (evalCoreOneStep_stateLocal_irrel ids O inner ha ρ (σ (t + 1)) (σ (t + 1)) (σ (t + 2))).trans
+      (ih (CoreFragments.isOneStep_of_isStateLocal ha) ρ (t + 1))
+  | quant q d _ ih =>
+    exact Quantifier.congr q (O.domain d ρ (σ t)) (fun x _ => ih ha (ρ.push {x}) t)
+  | letSet d _ ih => exact ih ha (ρ.push (O.domain d ρ (σ t))) t
+  | always _ | weakUntil _ _ | eventually _ | strongUntil _ _
+  | previous _ | since _ _ => exact ha.elim
+
+/-! #### Direct 2-state surface evaluators for `SafetyDuality.IsOneStep` -/
+
+-- [impl->req~behavioral-k-induction~1]
+/-- 2-state strict definedness evaluator for `IsOneStep` formulas across `(s, s')`,
+preserving T2 `parentPresent(s')` cancellation on `next` subformulas. -/
+noncomputable def evalOneStepDefined (ids : Identities C U) (obs : StateLocalPartialObs A D C U) :
+    ∀ {n : Nat} (a : Formula A D n), IsOneStep a → Environment U n →
+      TraceState C U → TraceState C U → Prop
+  | _, .truth, _, _, _, _ => True
+  | _, .atom a, _, ρ, s, _ => ∃ p, obs.atom a ρ s = some p
+  | _, .not a, h, ρ, s, s' => evalOneStepDefined ids obs a h ρ s s'
+  | _, .and a b, h, ρ, s, s' | _, .or a b, h, ρ, s, s' | _, .implies a b, h, ρ, s, s'
+  | _, .iff a b, h, ρ, s, s' | _, .xor a b, h, ρ, s, s' =>
+      evalOneStepDefined ids obs a h.1 ρ s s' ∧ evalOneStepDefined ids obs b h.2 ρ s s'
+  | _, .ite c a b, h, ρ, s, s' =>
+      evalOneStepDefined ids obs c h.1 ρ s s' ∧
+      evalOneStepDefined ids obs a h.2.1 ρ s s' ∧
+      evalOneStepDefined ids obs b h.2.2 ρ s s'
+  | _, .next a, h, ρ, _, s' =>
+      stateParentPresent ids ρ.this s' →
+        evalOneStepDefined ids obs a (isOneStep_of_isStateLocal h) ρ s' s'
+  | _, .quant _ d a, h, ρ, s, s' =>
+      ∃ S, obs.domain d ρ s = some S ∧ ∀ x ∈ S, evalOneStepDefined ids obs a h (ρ.push {x}) s s'
+  | _, .letSet d a, h, ρ, s, s' =>
+      ∃ S, obs.domain d ρ s = some S ∧ evalOneStepDefined ids obs a h (ρ.push S) s s'
+  | _, .eventually _, h, _, _, _ | _, .always _, h, _, _, _
+  | _, .strongUntil _ _, h, _, _, _ | _, .weakUntil _ _, h, _, _, _ | _, .previous _, h, _, _, _
+  | _, .weakPrevious _, h, _, _, _ | _, .once _, h, _, _, _ | _, .historically _, h, _, _, _
+  | _, .since _ _, h, _, _, _ | _, .triggered _ _, h, _, _, _
+  | _, .initially _, h, _, _, _ | _, .finally _, h, _, _, _ => h.elim
+
+/-- 2-state classical `raw` evaluator for `IsOneStep` formulas across `(s, s')`
+(used inside `one`/`lone` counting barriers). -/
+noncomputable def evalOneStepRaw (ids : Identities C U) (obs : StateLocalPartialObs A D C U) :
+    ∀ {n : Nat} (a : Formula A D n), IsOneStep a → Environment U n →
+      TraceState C U → TraceState C U → Prop
+  | _, .truth, _, _, _, _ => True
+  | _, .atom a, _, ρ, s, _ => (obs.atom a ρ s).getD False
+  | _, .not a, h, ρ, s, s' => ¬ evalOneStepRaw ids obs a h ρ s s'
+  | _, .and a b, h, ρ, s, s' =>
+      evalOneStepRaw ids obs a h.1 ρ s s' ∧ evalOneStepRaw ids obs b h.2 ρ s s'
+  | _, .or a b, h, ρ, s, s' =>
+      evalOneStepRaw ids obs a h.1 ρ s s' ∨ evalOneStepRaw ids obs b h.2 ρ s s'
+  | _, .implies a b, h, ρ, s, s' =>
+      evalOneStepRaw ids obs a h.1 ρ s s' → evalOneStepRaw ids obs b h.2 ρ s s'
+  | _, .iff a b, h, ρ, s, s' =>
+      evalOneStepRaw ids obs a h.1 ρ s s' ↔ evalOneStepRaw ids obs b h.2 ρ s s'
+  | _, .xor a b, h, ρ, s, s' =>
+      ¬ (evalOneStepRaw ids obs a h.1 ρ s s' ↔ evalOneStepRaw ids obs b h.2 ρ s s')
+  | _, .ite c a b, h, ρ, s, s' =>
+      (evalOneStepRaw ids obs c h.1 ρ s s' → evalOneStepRaw ids obs a h.2.1 ρ s s') ∧
+      (¬ evalOneStepRaw ids obs c h.1 ρ s s' → evalOneStepRaw ids obs b h.2.2 ρ s s')
+  | _, .next a, h, ρ, _, s' =>
+      stateParentPresent ids ρ.this s' →
+        evalOneStepRaw ids obs a (isOneStep_of_isStateLocal h) ρ s' s'
+  | _, .quant q d a, h, ρ, s, s' =>
+      q.eval ((obs.domain d ρ s).getD ∅) (fun x => evalOneStepRaw ids obs a h (ρ.push {x}) s s')
+  | _, .letSet d a, h, ρ, s, s' =>
+      evalOneStepRaw ids obs a h (ρ.push ((obs.domain d ρ s).getD ∅)) s s'
+  | _, .eventually _, h, _, _, _ | _, .always _, h, _, _, _
+  | _, .strongUntil _ _, h, _, _, _ | _, .weakUntil _ _, h, _, _, _ | _, .previous _, h, _, _, _
+  | _, .weakPrevious _, h, _, _, _ | _, .once _, h, _, _, _ | _, .historically _, h, _, _, _
+  | _, .since _ _, h, _, _, _ | _, .triggered _ _, h, _, _, _
+  | _, .initially _, h, _, _, _ | _, .finally _, h, _, _, _ => h.elim
+
+-- [impl->req~behavioral-k-induction~1]
+/-- 2-state signed `denote` evaluator for `IsOneStep` formulas across `(s, s')`,
+preserving T2 `parentPresent(s')` cancellation in BOTH positive and negative signs. -/
+noncomputable def evalOneStepDenote (ids : Identities C U) (obs : StateLocalPartialObs A D C U) :
+    ∀ {n : Nat} (a : Formula A D n), IsOneStep a → Bool → Environment U n →
+      TraceState C U → TraceState C U → Prop
+  | _, .truth, _, pos, _, _, _ => polarity pos True
+  | _, .atom a, _, pos, ρ, s, _ => polarity pos ((obs.atom a ρ s).getD False)
+  | _, .not a, h, pos, ρ, s, s' => evalOneStepDenote ids obs a h (!pos) ρ s s'
+  | _, .and a b, h, pos, ρ, s, s' => if pos then
+      evalOneStepDenote ids obs a h.1 true ρ s s' ∧ evalOneStepDenote ids obs b h.2 true ρ s s' else
+      evalOneStepDenote ids obs a h.1 false ρ s s' ∨ evalOneStepDenote ids obs b h.2 false ρ s s'
+  | _, .or a b, h, pos, ρ, s, s' => if pos then
+      evalOneStepDenote ids obs a h.1 true ρ s s' ∨ evalOneStepDenote ids obs b h.2 true ρ s s' else
+      evalOneStepDenote ids obs a h.1 false ρ s s' ∧ evalOneStepDenote ids obs b h.2 false ρ s s'
+  | _, .implies a b, h, pos, ρ, s, s' => if pos then
+      evalOneStepDenote ids obs a h.1 false ρ s s' ∨ evalOneStepDenote ids obs b h.2 true ρ s s' else
+      evalOneStepDenote ids obs a h.1 true ρ s s' ∧ evalOneStepDenote ids obs b h.2 false ρ s s'
+  | _, .iff a b, h, pos, ρ, s, s' => if pos then
+      (evalOneStepDenote ids obs a h.1 false ρ s s' ∨ evalOneStepDenote ids obs b h.2 true ρ s s') ∧
+      (evalOneStepDenote ids obs b h.2 false ρ s s' ∨ evalOneStepDenote ids obs a h.1 true ρ s s') else
+      (evalOneStepDenote ids obs a h.1 true ρ s s' ∧ evalOneStepDenote ids obs b h.2 false ρ s s') ∨
+      (evalOneStepDenote ids obs b h.2 true ρ s s' ∧ evalOneStepDenote ids obs a h.1 false ρ s s')
+  | _, .xor a b, h, pos, ρ, s, s' => if pos then
+      (evalOneStepDenote ids obs a h.1 true ρ s s' ∧ evalOneStepDenote ids obs b h.2 false ρ s s') ∨
+      (evalOneStepDenote ids obs a h.1 false ρ s s' ∧ evalOneStepDenote ids obs b h.2 true ρ s s') else
+      (evalOneStepDenote ids obs a h.1 false ρ s s' ∨ evalOneStepDenote ids obs b h.2 true ρ s s') ∧
+      (evalOneStepDenote ids obs a h.1 true ρ s s' ∨ evalOneStepDenote ids obs b h.2 false ρ s s')
+  | _, .ite c a b, h, pos, ρ, s, s' => if pos then
+      (evalOneStepDenote ids obs c h.1 false ρ s s' ∨ evalOneStepDenote ids obs a h.2.1 true ρ s s') ∧
+      (evalOneStepDenote ids obs c h.1 true ρ s s' ∨ evalOneStepDenote ids obs b h.2.2 true ρ s s') else
+      (evalOneStepDenote ids obs c h.1 true ρ s s' ∧ evalOneStepDenote ids obs a h.2.1 false ρ s s') ∨
+      (evalOneStepDenote ids obs c h.1 false ρ s s' ∧ evalOneStepDenote ids obs b h.2.2 false ρ s s')
+  | _, .next a, h, pos, ρ, _, s' =>
+      stateParentPresent ids ρ.this s' →
+        evalOneStepDenote ids obs a (isOneStep_of_isStateLocal h) pos ρ s' s'
+  | _, .quant .all d a, h, pos, ρ, s, s' => if pos then
+      ∀ x ∈ (obs.domain d ρ s).getD ∅, evalOneStepDenote ids obs a h true (ρ.push {x}) s s' else
+      ∃ x ∈ (obs.domain d ρ s).getD ∅, evalOneStepDenote ids obs a h false (ρ.push {x}) s s'
+  | _, .quant .some d a, h, pos, ρ, s, s' => if pos then
+      ∃ x ∈ (obs.domain d ρ s).getD ∅, evalOneStepDenote ids obs a h true (ρ.push {x}) s s' else
+      ∀ x ∈ (obs.domain d ρ s).getD ∅, evalOneStepDenote ids obs a h false (ρ.push {x}) s s'
+  | _, .quant .no d a, h, pos, ρ, s, s' => if pos then
+      ∀ x ∈ (obs.domain d ρ s).getD ∅, evalOneStepDenote ids obs a h false (ρ.push {x}) s s' else
+      ∃ x ∈ (obs.domain d ρ s).getD ∅, evalOneStepDenote ids obs a h true (ρ.push {x}) s s'
+  | _, .quant .one d a, h, pos, ρ, s, s' =>
+      polarity pos (Quantifier.one.eval ((obs.domain d ρ s).getD ∅)
+        (fun x => evalOneStepRaw ids obs a h (ρ.push {x}) s s'))
+  | _, .quant .lone d a, h, pos, ρ, s, s' =>
+      polarity pos (Quantifier.lone.eval ((obs.domain d ρ s).getD ∅)
+        (fun x => evalOneStepRaw ids obs a h (ρ.push {x}) s s'))
+  | _, .letSet d a, h, pos, ρ, s, s' =>
+      evalOneStepDenote ids obs a h pos (ρ.push ((obs.domain d ρ s).getD ∅)) s s'
+  | _, .eventually _, h, _, _, _, _ | _, .always _, h, _, _, _, _
+  | _, .strongUntil _ _, h, _, _, _, _ | _, .weakUntil _ _, h, _, _, _, _ | _, .previous _, h, _, _, _, _
+  | _, .weakPrevious _, h, _, _, _, _ | _, .once _, h, _, _, _, _ | _, .historically _, h, _, _, _, _
+  | _, .since _ _, h, _, _, _, _ | _, .triggered _ _, h, _, _, _, _
+  | _, .initially _, h, _, _, _, _ | _, .finally _, h, _, _, _, _ => h.elim
+
+/-- Single-state strict definedness evaluator (specialized from `evalOneStepDefined` with `s' := s`). -/
+noncomputable def evalStateLocalDefined (ids : Identities C U) (obs : StateLocalPartialObs A D C U)
+    {n : Nat} (a : Formula A D n) (ha : IsStateLocal a) (ρ : Environment U n)
+    (s : TraceState C U) : Prop :=
+  evalOneStepDefined ids obs a (isOneStep_of_isStateLocal ha) ρ s s
+
+/-- Single-state classical `raw` evaluator (specialized from `evalOneStepRaw` with `s' := s`). -/
+noncomputable def evalStateLocalRaw (ids : Identities C U) (obs : StateLocalPartialObs A D C U)
+    {n : Nat} (a : Formula A D n) (ha : IsStateLocal a) (ρ : Environment U n)
+    (s : TraceState C U) : Prop :=
+  evalOneStepRaw ids obs a (isOneStep_of_isStateLocal ha) ρ s s
+
+/-- Single-state signed `denote` evaluator (specialized from `evalOneStepDenote` with `s' := s`). -/
+noncomputable def evalStateLocalDenote (ids : Identities C U) (obs : StateLocalPartialObs A D C U)
+    {n : Nat} (a : Formula A D n) (ha : IsStateLocal a) (pos : Bool) (ρ : Environment U n)
+    (s : TraceState C U) : Prop :=
+  evalOneStepDenote ids obs a (isOneStep_of_isStateLocal ha) pos ρ s s
+
+/-- Combined 2-state strict satisfaction (`Defined ∧ denote`) for `IsOneStep` formulas. -/
+noncomputable def evalOneStepSatisfies (ids : Identities C U) (obs : StateLocalPartialObs A D C U)
+    {n : Nat} (a : Formula A D n) (ha : IsOneStep a) (pos : Bool) (ρ : Environment U n)
+    (s s' : TraceState C U) : Prop :=
+  evalOneStepDefined ids obs a ha ρ s s' ∧ evalOneStepDenote ids obs a ha pos ρ s s'
+
+private theorem evalOneStepDefined_stateLocal_irrel (ids : Identities C U)
+    (obs : StateLocalPartialObs A D C U) {n : Nat} (a : Formula A D n) (ha : IsStateLocal a)
+    (ρ : Environment U n) (s s₁ s₂ : TraceState C U) :
+    evalOneStepDefined ids obs a (isOneStep_of_isStateLocal ha) ρ s s₁ ↔
+      evalOneStepDefined ids obs a (isOneStep_of_isStateLocal ha) ρ s s₂ := by
+  induction a with
+  | truth | atom _ => rfl
+  | not _ ih => exact ih ha ρ
+  | and _ _ iha ihb | or _ _ iha ihb | implies _ _ iha ihb | iff _ _ iha ihb | xor _ _ iha ihb =>
+    exact and_congr (iha ha.1 ρ) (ihb ha.2 ρ)
+  | ite _ _ _ ihc iha ihb =>
+    exact and_congr (ihc ha.1 ρ) (and_congr (iha ha.2.1 ρ) (ihb ha.2.2 ρ))
+  | quant _ _ _ ih =>
+    exact exists_congr fun S => and_congr_right fun _ => forall₂_congr fun x _ => ih ha (ρ.push {x})
+  | letSet _ _ ih =>
+    exact exists_congr fun S => and_congr_right fun _ => ih ha (ρ.push S)
+  | next _ | eventually _ | always _ | strongUntil _ _ | weakUntil _ _
+  | previous _ | weakPrevious _ | once _ | historically _ | since _ _
+  | triggered _ _ | initially _ | «finally» _ => exact ha.elim
+
+private theorem evalOneStepRaw_stateLocal_irrel (ids : Identities C U)
+    (obs : StateLocalPartialObs A D C U) {n : Nat} (a : Formula A D n) (ha : IsStateLocal a)
+    (ρ : Environment U n) (s s₁ s₂ : TraceState C U) :
+    evalOneStepRaw ids obs a (isOneStep_of_isStateLocal ha) ρ s s₁ ↔
+      evalOneStepRaw ids obs a (isOneStep_of_isStateLocal ha) ρ s s₂ := by
+  induction a with
+  | truth | atom _ => rfl
+  | not _ ih => exact not_congr (ih ha ρ)
+  | and _ _ iha ihb => exact and_congr (iha ha.1 ρ) (ihb ha.2 ρ)
+  | or _ _ iha ihb => exact or_congr (iha ha.1 ρ) (ihb ha.2 ρ)
+  | implies _ _ iha ihb => exact imp_congr (iha ha.1 ρ) (ihb ha.2 ρ)
+  | iff _ _ iha ihb => exact iff_congr (iha ha.1 ρ) (ihb ha.2 ρ)
+  | xor _ _ iha ihb => exact not_congr (iff_congr (iha ha.1 ρ) (ihb ha.2 ρ))
+  | ite _ _ _ ihc iha ihb =>
+    exact and_congr (imp_congr (ihc ha.1 ρ) (iha ha.2.1 ρ))
+      (imp_congr (not_congr (ihc ha.1 ρ)) (ihb ha.2.2 ρ))
+  | quant q d _ ih =>
+    exact Quantifier.congr q ((obs.domain d ρ s).getD ∅) (fun x _ => ih ha (ρ.push {x}))
+  | letSet d _ ih => exact ih ha (ρ.push ((obs.domain d ρ s).getD ∅))
+  | next _ | eventually _ | always _ | strongUntil _ _ | weakUntil _ _
+  | previous _ | weakPrevious _ | once _ | historically _ | since _ _
+  | triggered _ _ | initially _ | «finally» _ => exact ha.elim
+
+private theorem evalOneStepDenote_stateLocal_irrel (ids : Identities C U)
+    (obs : StateLocalPartialObs A D C U) {n : Nat} (a : Formula A D n) (ha : IsStateLocal a)
+    (pos : Bool) (ρ : Environment U n) (s s₁ s₂ : TraceState C U) :
+    evalOneStepDenote ids obs a (isOneStep_of_isStateLocal ha) pos ρ s s₁ ↔
+      evalOneStepDenote ids obs a (isOneStep_of_isStateLocal ha) pos ρ s s₂ := by
+  induction a generalizing pos with
+  | truth | atom _ => rfl
+  | not _ ih => exact ih ha (!pos) ρ
+  | and _ _ iha ihb =>
+    cases pos
+    · exact or_congr (iha ha.1 false ρ) (ihb ha.2 false ρ)
+    · exact and_congr (iha ha.1 true ρ) (ihb ha.2 true ρ)
+  | or _ _ iha ihb =>
+    cases pos
+    · exact and_congr (iha ha.1 false ρ) (ihb ha.2 false ρ)
+    · exact or_congr (iha ha.1 true ρ) (ihb ha.2 true ρ)
+  | implies _ _ iha ihb =>
+    cases pos
+    · exact and_congr (iha ha.1 true ρ) (ihb ha.2 false ρ)
+    · exact or_congr (iha ha.1 false ρ) (ihb ha.2 true ρ)
+  | iff _ _ iha ihb =>
+    cases pos
+    · exact or_congr (and_congr (iha ha.1 true ρ) (ihb ha.2 false ρ))
+        (and_congr (ihb ha.2 true ρ) (iha ha.1 false ρ))
+    · exact and_congr (or_congr (iha ha.1 false ρ) (ihb ha.2 true ρ))
+        (or_congr (ihb ha.2 false ρ) (iha ha.1 true ρ))
+  | xor _ _ iha ihb =>
+    cases pos
+    · exact and_congr (or_congr (iha ha.1 false ρ) (ihb ha.2 true ρ))
+        (or_congr (iha ha.1 true ρ) (ihb ha.2 false ρ))
+    · exact or_congr (and_congr (iha ha.1 true ρ) (ihb ha.2 false ρ))
+        (and_congr (iha ha.1 false ρ) (ihb ha.2 true ρ))
+  | ite _ _ _ ihc iha ihb =>
+    cases pos
+    · exact or_congr (and_congr (ihc ha.1 true ρ) (iha ha.2.1 false ρ))
+        (and_congr (ihc ha.1 false ρ) (ihb ha.2.2 false ρ))
+    · exact and_congr (or_congr (ihc ha.1 false ρ) (iha ha.2.1 true ρ))
+        (or_congr (ihc ha.1 true ρ) (ihb ha.2.2 true ρ))
+  | quant q d body ih =>
+    cases q with
+    | all =>
+      cases pos
+      · exact exists_congr fun x => and_congr_right fun _ => ih ha false (ρ.push {x})
+      · exact forall₂_congr fun x _ => ih ha true (ρ.push {x})
+    | some =>
+      cases pos
+      · exact forall₂_congr fun x _ => ih ha false (ρ.push {x})
+      · exact exists_congr fun x => and_congr_right fun _ => ih ha true (ρ.push {x})
+    | no =>
+      cases pos
+      · exact exists_congr fun x => and_congr_right fun _ => ih ha true (ρ.push {x})
+      · exact forall₂_congr fun x _ => ih ha false (ρ.push {x})
+    | one =>
+      have hq := Quantifier.congr .one ((obs.domain d ρ s).getD ∅)
+        (fun x _ => evalOneStepRaw_stateLocal_irrel ids obs body ha (ρ.push {x}) s s₁ s₂)
+      cases pos <;> simp [evalOneStepDenote, polarity, hq]
+    | lone =>
+      have hq := Quantifier.congr .lone ((obs.domain d ρ s).getD ∅)
+        (fun x _ => evalOneStepRaw_stateLocal_irrel ids obs body ha (ρ.push {x}) s s₁ s₂)
+      cases pos <;> simp [evalOneStepDenote, polarity, hq]
+  | letSet d _ ih => exact ih ha pos (ρ.push ((obs.domain d ρ s).getD ∅))
+  | next _ | eventually _ | always _ | strongUntil _ _ | weakUntil _ _
+  | previous _ | weakPrevious _ | once _ | historically _ | since _ _
+  | triggered _ _ | initially _ | «finally» _ => exact ha.elim
+
+-- [proof->req~behavioral-k-induction~1]
+theorem evalOneStepDefined_iff (ids : Identities C U) (obs : StateLocalPartialObs A D C U)
+    (σ : Nat → TraceState C U) {n : Nat} (a : Formula A D n) (ha : IsOneStep a)
+    (ρ : Environment U n) (t : Nat) :
+    evalOneStepDefined ids obs a ha ρ (σ t) (σ (t + 1)) ↔
+      a.Defined (toTrace ids σ) (obs.toPartial (toTrace ids σ)) ρ t := by
+  induction a generalizing t with
+  | truth | atom _ => rfl
+  | not _ ih => exact ih ha ρ t
+  | and _ _ iha ihb | or _ _ iha ihb | implies _ _ iha ihb | iff _ _ iha ihb | xor _ _ iha ihb =>
+    exact and_congr (iha ha.1 ρ t) (ihb ha.2 ρ t)
+  | ite _ _ _ ihc iha ihb =>
+    exact and_congr (ihc ha.1 ρ t) (and_congr (iha ha.2.1 ρ t) (ihb ha.2.2 ρ t))
+  | next inner ih =>
+    exact imp_congr Iff.rfl
+      ((evalOneStepDefined_stateLocal_irrel ids obs inner ha ρ (σ (t + 1)) (σ (t + 1)) (σ (t + 2))).trans
+        (ih (isOneStep_of_isStateLocal ha) ρ (t + 1)))
+  | quant _ _ _ ih =>
+    exact exists_congr fun S => and_congr_right fun _ => forall₂_congr fun x _ => ih ha (ρ.push {x}) t
+  | letSet _ _ ih =>
+    exact exists_congr fun S => and_congr_right fun _ => ih ha (ρ.push S) t
+  | eventually _ | always _ | strongUntil _ _ | weakUntil _ _
+  | previous _ | weakPrevious _ | once _ | historically _ | since _ _
+  | triggered _ _ | initially _ | «finally» _ => exact ha.elim
+
+theorem evalOneStepRaw_iff (ids : Identities C U) (obs : StateLocalPartialObs A D C U)
+    (σ : Nat → TraceState C U) {n : Nat} (a : Formula A D n) (ha : IsOneStep a)
+    (ρ : Environment U n) (t : Nat) :
+    evalOneStepRaw ids obs a ha ρ (σ t) (σ (t + 1)) ↔
+      a.raw (toTrace ids σ) (obs.toPartial (toTrace ids σ)).canonical ρ t := by
+  induction a generalizing t with
+  | truth | atom _ => rfl
+  | not _ ih => exact not_congr (ih ha ρ t)
+  | and _ _ iha ihb => exact and_congr (iha ha.1 ρ t) (ihb ha.2 ρ t)
+  | or _ _ iha ihb => exact or_congr (iha ha.1 ρ t) (ihb ha.2 ρ t)
+  | implies _ _ iha ihb => exact imp_congr (iha ha.1 ρ t) (ihb ha.2 ρ t)
+  | iff _ _ iha ihb => exact iff_congr (iha ha.1 ρ t) (ihb ha.2 ρ t)
+  | xor _ _ iha ihb => exact not_congr (iff_congr (iha ha.1 ρ t) (ihb ha.2 ρ t))
+  | ite _ _ _ ihc iha ihb =>
+    exact and_congr (imp_congr (ihc ha.1 ρ t) (iha ha.2.1 ρ t))
+      (imp_congr (not_congr (ihc ha.1 ρ t)) (ihb ha.2.2 ρ t))
+  | next inner ih =>
+    exact imp_congr Iff.rfl
+      ((evalOneStepRaw_stateLocal_irrel ids obs inner ha ρ (σ (t + 1)) (σ (t + 1)) (σ (t + 2))).trans
+        (ih (isOneStep_of_isStateLocal ha) ρ (t + 1)))
+  | quant q d _ ih =>
+    exact Quantifier.congr q ((obs.domain d ρ (σ t)).getD ∅) (fun x _ => ih ha (ρ.push {x}) t)
+  | letSet d _ ih => exact ih ha (ρ.push ((obs.domain d ρ (σ t)).getD ∅)) t
+  | eventually _ | always _ | strongUntil _ _ | weakUntil _ _
+  | previous _ | weakPrevious _ | once _ | historically _ | since _ _
+  | triggered _ _ | initially _ | «finally» _ => exact ha.elim
+
+-- [proof->req~behavioral-k-induction~1]
+theorem evalOneStepDenote_iff (ids : Identities C U) (obs : StateLocalPartialObs A D C U)
+    (σ : Nat → TraceState C U) {n : Nat} (a : Formula A D n) (ha : IsOneStep a)
+    (pos : Bool) (ρ : Environment U n) (t : Nat) :
+    evalOneStepDenote ids obs a ha pos ρ (σ t) (σ (t + 1)) ↔
+      a.denote (toTrace ids σ) (obs.toPartial (toTrace ids σ)).canonical pos ρ t := by
+  induction a generalizing pos t with
+  | truth | atom _ => rfl
+  | not _ ih => exact ih ha (!pos) ρ t
+  | and _ _ iha ihb =>
+    cases pos
+    · exact or_congr (iha ha.1 false ρ t) (ihb ha.2 false ρ t)
+    · exact and_congr (iha ha.1 true ρ t) (ihb ha.2 true ρ t)
+  | or _ _ iha ihb =>
+    cases pos
+    · exact and_congr (iha ha.1 false ρ t) (ihb ha.2 false ρ t)
+    · exact or_congr (iha ha.1 true ρ t) (ihb ha.2 true ρ t)
+  | implies _ _ iha ihb =>
+    cases pos
+    · exact and_congr (iha ha.1 true ρ t) (ihb ha.2 false ρ t)
+    · exact or_congr (iha ha.1 false ρ t) (ihb ha.2 true ρ t)
+  | iff _ _ iha ihb =>
+    cases pos
+    · exact or_congr (and_congr (iha ha.1 true ρ t) (ihb ha.2 false ρ t))
+        (and_congr (ihb ha.2 true ρ t) (iha ha.1 false ρ t))
+    · exact and_congr (or_congr (iha ha.1 false ρ t) (ihb ha.2 true ρ t))
+        (or_congr (ihb ha.2 false ρ t) (iha ha.1 true ρ t))
+  | xor _ _ iha ihb =>
+    cases pos
+    · exact and_congr (or_congr (iha ha.1 false ρ t) (ihb ha.2 true ρ t))
+        (or_congr (iha ha.1 true ρ t) (ihb ha.2 false ρ t))
+    · exact or_congr (and_congr (iha ha.1 true ρ t) (ihb ha.2 false ρ t))
+        (and_congr (iha ha.1 false ρ t) (ihb ha.2 true ρ t))
+  | ite _ _ _ ihc iha ihb =>
+    cases pos
+    · exact or_congr (and_congr (ihc ha.1 true ρ t) (iha ha.2.1 false ρ t))
+        (and_congr (ihc ha.1 false ρ t) (ihb ha.2.2 false ρ t))
+    · exact and_congr (or_congr (ihc ha.1 false ρ t) (iha ha.2.1 true ρ t))
+        (or_congr (ihc ha.1 true ρ t) (ihb ha.2.2 true ρ t))
+  | next inner ih =>
+    exact imp_congr Iff.rfl
+      ((evalOneStepDenote_stateLocal_irrel ids obs inner ha pos ρ (σ (t + 1)) (σ (t + 1)) (σ (t + 2))).trans
+        (ih (isOneStep_of_isStateLocal ha) pos ρ (t + 1)))
+  | quant q d body ih =>
+    cases q with
+    | all =>
+      cases pos
+      · exact exists_congr fun x => and_congr_right fun _ => ih ha false (ρ.push {x}) t
+      · exact forall₂_congr fun x _ => ih ha true (ρ.push {x}) t
+    | some =>
+      cases pos
+      · exact forall₂_congr fun x _ => ih ha false (ρ.push {x}) t
+      · exact exists_congr fun x => and_congr_right fun _ => ih ha true (ρ.push {x}) t
+    | no =>
+      cases pos
+      · exact exists_congr fun x => and_congr_right fun _ => ih ha true (ρ.push {x}) t
+      · exact forall₂_congr fun x _ => ih ha false (ρ.push {x}) t
+    | one =>
+      have hq := Quantifier.congr .one ((obs.domain d ρ (σ t)).getD ∅)
+        (fun x _ => evalOneStepRaw_iff ids obs σ body ha (ρ.push {x}) t)
+      cases pos <;> simp [evalOneStepDenote, Formula.denote, polarity,
+        PartialObservation.canonical, PartialObservation.complete, StateLocalPartialObs.toPartial, hq]
+    | lone =>
+      have hq := Quantifier.congr .lone ((obs.domain d ρ (σ t)).getD ∅)
+        (fun x _ => evalOneStepRaw_iff ids obs σ body ha (ρ.push {x}) t)
+      cases pos <;> simp [evalOneStepDenote, Formula.denote, polarity,
+        PartialObservation.canonical, PartialObservation.complete, StateLocalPartialObs.toPartial, hq]
+  | letSet d _ ih => exact ih ha pos (ρ.push ((obs.domain d ρ (σ t)).getD ∅)) t
+  | eventually _ | always _ | strongUntil _ _ | weakUntil _ _
+  | previous _ | weakPrevious _ | once _ | historically _ | since _ _
+  | triggered _ _ | initially _ | «finally» _ => exact ha.elim
+
+theorem evalStateLocalDefined_iff (ids : Identities C U) (obs : StateLocalPartialObs A D C U)
+    (σ : Nat → TraceState C U) {n : Nat} (a : Formula A D n) (ha : IsStateLocal a)
+    (ρ : Environment U n) (t : Nat) :
+    evalStateLocalDefined ids obs a ha ρ (σ t) ↔
+      a.Defined (toTrace ids σ) (obs.toPartial (toTrace ids σ)) ρ t :=
+  (evalOneStepDefined_stateLocal_irrel ids obs a ha ρ (σ t) (σ t) (σ (t + 1))).trans
+    (evalOneStepDefined_iff ids obs σ a (isOneStep_of_isStateLocal ha) ρ t)
+
+theorem evalStateLocalRaw_iff (ids : Identities C U) (obs : StateLocalPartialObs A D C U)
+    (σ : Nat → TraceState C U) {n : Nat} (a : Formula A D n) (ha : IsStateLocal a)
+    (ρ : Environment U n) (t : Nat) :
+    evalStateLocalRaw ids obs a ha ρ (σ t) ↔
+      a.raw (toTrace ids σ) (obs.toPartial (toTrace ids σ)).canonical ρ t :=
+  (evalOneStepRaw_stateLocal_irrel ids obs a ha ρ (σ t) (σ t) (σ (t + 1))).trans
+    (evalOneStepRaw_iff ids obs σ a (isOneStep_of_isStateLocal ha) ρ t)
+
+theorem evalStateLocalDenote_iff (ids : Identities C U) (obs : StateLocalPartialObs A D C U)
+    (σ : Nat → TraceState C U) {n : Nat} (a : Formula A D n) (ha : IsStateLocal a)
+    (pos : Bool) (ρ : Environment U n) (t : Nat) :
+    evalStateLocalDenote ids obs a ha pos ρ (σ t) ↔
+      a.denote (toTrace ids σ) (obs.toPartial (toTrace ids σ)).canonical pos ρ t :=
+  (evalOneStepDenote_stateLocal_irrel ids obs a ha pos ρ (σ t) (σ t) (σ (t + 1))).trans
+    (evalOneStepDenote_iff ids obs σ a (isOneStep_of_isStateLocal ha) pos ρ t)
+
+-- [proof->req~behavioral-k-induction~1]
+/-- Exact 2-state strict satisfaction equivalence (`Defined ∧ denote`, preserving T2
+parent-lifetime cancellation in both signs) for every `IsOneStep` surface formula. -/
+theorem evalOneStepSatisfies_iff (ids : Identities C U) (obs : StateLocalPartialObs A D C U)
+    (σ : Nat → TraceState C U) {n : Nat} (a : Formula A D n) (ha : IsOneStep a)
+    (pos : Bool) (ρ : Environment U n) (t : Nat) :
+    evalOneStepSatisfies ids obs a ha pos ρ (σ t) (σ (t + 1)) ↔
+      a.Satisfies (toTrace ids σ) (obs.toPartial (toTrace ids σ)) pos ρ t :=
+  and_congr (evalOneStepDefined_iff ids obs σ a ha ρ t)
+    (evalOneStepDenote_iff ids obs σ a ha pos ρ t)
+
+-- [proof->req~behavioral-k-induction~1]
+/-- Pointwise agreement between the syntactic `Core` 2-state evaluator on
+`a.checkedCore pos` and the direct surface 2-state evaluator `evalOneStepSatisfies`. -/
+theorem evalCoreOneStep_checkedCore_iff (ids : Identities C U)
+    (obs : StateLocalPartialObs A D C U) {n : Nat} (a : Formula A D n)
+    (ha : IsOneStep a) (pos : Bool) (ρ : Environment U n)
+    (s s' : TraceState C U) :
+    evalCoreOneStep ids obs.checked (a.checkedCore pos)
+        (checkedCore_isOneStep a pos ha) ρ s s' ↔
+      evalOneStepSatisfies ids obs a ha pos ρ s s' := by
+  let σ : Nat → TraceState C U := fun
+    | 0 => s
+    | _ + 1 => s'
+  have hcore := evalCoreOneStep_iff ids obs.checked σ (a.checkedCore pos)
+    (checkedCore_isOneStep a pos ha) ρ 0
+  rw [obs.checked_toObservation (toTrace ids σ),
+    Formula.checkedCore_agrees (toTrace ids σ) (obs.toPartial (toTrace ids σ)) a pos ρ 0] at hcore
+  exact hcore.trans (evalOneStepSatisfies_iff ids obs σ a ha pos ρ 0).symm
+
+-- [proof->req~behavioral-k-induction~1]
+/-- Exact 1-step relational past-future safety duality: an adjacent-step property
+`rel (σ t) (σ (t + 1))` holds for every `t : Nat` iff its 1-step delayed deterministic
+verdict (`True` at `t = 0`, `rel (σ t) (σ (t + 1))` at `t + 1`) holds invariantly. -/
+theorem forall_oneStep_iff_delayed {S : Type u} (rel : S → S → Prop) (σ : Nat → S) :
+    (∀ t, rel (σ t) (σ (t + 1))) ↔
+      (∀ t, match t with | 0 => True | t + 1 => rel (σ t) (σ (t + 1))) := by
+  constructor
+  · intro h t
+    cases t with
+    | zero => trivial
+    | succ t => exact h t
+  · intro h t
+    exact h (t + 1)
+
+/-- Surface 1-step safety duality for attached `IsOneStep` assertions (covering
+`let`-captured guarded `X`, `X p => X q`, nested `let`, quantifiers, and all
+Boolean connectives with strict `Defined` and T2 parent-lifetime cancellation). -/
+theorem forall_oneStep_surface_iff_delayed (ids : Identities C U)
+    (obs : StateLocalPartialObs A D C U) (ctx : TraceState C U → Set U)
+    (body : Formula A D 0) (hb : IsOneStep body) (σ : Nat → TraceState C U) :
+    (∀ t x, x ∈ ctx (σ t) → x ∈ (σ t).live →
+      body.Satisfies (toTrace ids σ) (obs.toPartial (toTrace ids σ)) true (.closed x) t) ↔
+    (∀ t, match t with
+      | 0 => True
+      | t + 1 => ∀ x, x ∈ ctx (σ t) → x ∈ (σ t).live →
+          evalOneStepSatisfies ids obs body hb true (.closed x) (σ t) (σ (t + 1))) := by
+  exact (forall_congr' fun t => forall_congr' fun x =>
+    imp_congr Iff.rfl (imp_congr Iff.rfl
+      (evalOneStepSatisfies_iff ids obs σ body hb true (.closed x) t).symm)).trans
+    (forall_oneStep_iff_delayed
+      (fun s s' => ∀ x, x ∈ ctx s → x ∈ s.live →
+        evalOneStepSatisfies ids obs body hb true (.closed x) s s') σ)
+
+end SafetyDuality
 
 end Clafer.Behavioral.TemporalTester
