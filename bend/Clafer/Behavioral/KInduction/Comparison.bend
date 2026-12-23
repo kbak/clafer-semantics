@@ -22,4 +22,6 @@ def main() -> List<&2, Nat>:
     bit(Ex.obs_buchi_trap_l2s_safe()),
     bit(Ex.obs_buchi_return_l2s_bad()),
     bit(Ex.obs_prev_history_distinguishes()),
-    bit(Candidate.check_bogus_nested_loop_accepted()) ]
+    bit(Candidate.check_bogus_nested_loop_accepted()),
+    bit(Ex.obs_t2_parent_death_cancels()),
+    bit(Ex.obs_positive_monotone_relax()) ]

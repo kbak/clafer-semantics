@@ -36,7 +36,11 @@ def observations : List Nat :=
     -- 10. Captured-`previous` history restores `ObsCongruence` and blocks `loop = 0`
     accept (And.intro prevRepro_prevObs_obsCongruence prevDecrease_noInitPath2_and_no_lasso),
     -- 11. Registered captured-`next` inner edge latch blocks bogus 1-state loop
-    reject capturedNext_registered_prevents_bogus_lasso.2
+    reject capturedNext_registered_prevents_bogus_lasso.2,
+    -- 12. T2 parent-lifetime cancellation proves nested `X` assertion on parent death
+    accept compiled_cancelModel_t2_cancellation,
+    -- 13. Positive-monotone syntactic liveness relaxation (`U -> W` under `all`) is sound
+    accept positive_monotone_relax_sound
   ]
 
 def main : IO Unit :=
