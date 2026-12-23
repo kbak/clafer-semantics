@@ -1278,16 +1278,19 @@ meanings:
   `IsPositiveMonotone`. Formalize past-future safety duality (including T2
   parent lifetimes, strict `Formula.Defined`, and 1-step relational safety
   assertions under `let`, quantifiers, and arbitrary Boolean connectives over
-  state-local and `X (stateLocal)` subformulas), deterministic `SafetySpec`
-  monitors (`ofOneStep` / `DetMonitor.ofStep`), and end-to-end fixed-pool
-  verification theorems yielding `Properties.Model.Asserts`, `Counterexample`,
-  and `¬ Possible`.
+  state-local and `X (stateLocal)` subformulas, with computable `Bool` fragment
+  checkers and `StateLocalPartialObs.primitives`), syntactic deterministic
+  `SafetySpec` monitors (`oneStep` / `ofOneStep` / `DetMonitor.ofStep`), and
+  end-to-end fixed-pool verification theorems yielding `Properties.Model.Asserts`,
+  `Counterexample`, and `¬ Possible`.
 - **Kernel-checked witnesses:** cover unbounded counters, simple-path and
   absent-slot congruence, T1 replacement vs. reappearance, unbounded primitive
   `Int` scopes, dead-end BMC prefixes, relaxed until stuttering, syntactic
   `F → True` unsoundness under `one`, finite vs. infinite `l2s`, captured
-  `previous`/`next` regressions, multi-step scenario impossibility, and the
-  infinite-state countdown boundary.
+  `previous`/`next` regressions, multi-step scenario impossibility, compiled
+  1-step guarded safety over `scopedBehavioralModel` with strict `extract`
+  definedness and T2 signed cancellation, and the infinite-state countdown
+  boundary.
 
 Follow the [k-induction contract](behavioral-k-induction.md).
 
