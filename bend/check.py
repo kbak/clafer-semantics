@@ -882,6 +882,89 @@ def check_behavioral_capacity_bounds(command, environment, out):
     run_slice(BEHAVIORAL_CAPACITY_BOUNDS_SPEC, command, environment, out)
 
 
+BEHAVIORAL_K_INDUCTION_SPEC = SliceSpec(
+    name='behavioral_k_induction',
+    label='Clafer/Behavioral/KInduction symbolic transition systems, k-induction, T1 scope latches, temporal testers and l2s',
+    directory='Clafer/Behavioral/KInduction',
+    modules=(
+        'TransitionSystem.bend',
+        'TraceSystem.bend',
+        'TemporalTester.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'k_induction_sound',
+        'k_induction_strengthened',
+        'counter_step_nonneg',
+        'counter_path_nonneg',
+        'counter_nonneg',
+        'counter_no_lasso',
+        'loop_simple_step2_sound',
+        'slot_obs_congruence_prop',
+        'slot_obs_congruence_trans',
+        'slot_obs_simple_step2_sound',
+        'buchi_return_inf_fair_obs_congruence',
+        'buchi_trap_inv_init',
+        'buchi_trap_inv_step',
+        'buchi_trap_inv_implies_not_bad',
+        'buchi_trap_l2s_never_bad',
+        'prev_init_ne_succ',
+        'prev_repro_obs_congruence_trans',
+        'prev_dec_no_init_path_2',
+        'registered_latch_loop_outer_true',
+        'user_scope_primitive_unbounded',
+        'ever_count_monotone',
+        'ever_count_run_monotone',
+        'final_adjacent_implies_stable',
+        'initial_birth_enforces_child',
+        'always_tester_trace_sound',
+        'weak_until_tester_trace_sound',
+        'strong_until_relax_trace_sound',
+        'prev_tester_trace_exact',
+        'since_tester_trace_exact',
+        'next_tester_trace_exact',
+        'liveness_testers_stutter_rejected_by_fairness',
+        'safety_duality_next_prev',
+        'safety_duality_always_once',
+        'safety_duality_weak_until_since',
+        'safety_duality_lifetime_next',
+        'safety_duality_lifetime_always',
+        't2_parent_death_cancels_next',
+        'relax_liveness_sound_monotone',
+        'one_eventually_syntactic_relax_unsound',
+        'registered_inner_latch_blocks_bogus_loop',
+        'observations',
+    ),
+    expected=[1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1],
+    mutated=[1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1],
+    mutation_file='Clafer/Behavioral/KInduction/Candidate.bend',
+    mutation_before='def register_inner_edge_latch() -> Bool:\n  True{}',
+    mutation_after='def register_inner_edge_latch() -> Bool:\n  False{}',
+    mutation_location='registered_inner_latch_blocks_bogus_loop',
+    lean_oracle='tests/bend_behavioral_k_induction_comparison.lean',
+    mutant_files=(
+        'TransitionSystem.bend',
+        'TraceSystem.bend',
+        'TemporalTester.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{TransitionSystem,TraceSystem,TemporalTester,ModelVerification,KInductionExamples}',
+)
+
+
+# [utest->req~behavioral-k-induction~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_k_induction(command, environment, out):
+    run_slice(BEHAVIORAL_K_INDUCTION_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
@@ -898,6 +981,7 @@ SLICES = (
     check_behavioral_let_rewrite,
     check_behavioral_guarded_safety,
     check_behavioral_capacity_bounds,
+    check_behavioral_k_induction,
 )
 
 
