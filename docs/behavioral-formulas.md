@@ -123,6 +123,87 @@ It does not license moving a partial binding past a cancelled next: the original
 binding still has a definedness obligation at t. `letSet_truth_defined` and
 `letSet_undefined_neither` retain that obligation even for an unused binding.
 
+[LetCapture](../Clafer/Behavioral/LetCapture.lean) also formalizes sufficient
+equivalence conditions, one-way compiler-soundness preservation, and strict-D3
+definedness boundaries (together with separating counterexamples) for rewriting
+equality-guarded primitive quantifiers (`all v : integer | x = v => body(v)`,
+guarded conjunctions `(x = v && g) => body(v)`, and `Transitions.Chain` sugar
+`x = v -[ g ]-> body(v)` / `x = v -[ g ]->> body(v)`) to value-capturing `let`.
+
+What `x = v` means when `x` (such as `this.dref`) is absent or multi-valued
+depends on which resolved equality mode the frontend chooses, since
+[the behavioral integer-coercion contract](spec.md#behavioral-integer-set-conversion)
+leaves choosing and inserting coercions to the caller. For compiler
+implementers, the safe rewrite target per mode (modulo strict D3 body
+definedness below) is:
+
+| Mode | Absent `x` (`no x`) | Multi-valued `x` (`\|x\| ≥ 2`) | Safe rewrite target |
+| --- | --- | --- | --- |
+| Set equality (`relEqAtom`) | `x = v` is `False` (`all` vacuous) | `x = v` is `False` (`all` vacuous) | `let v = x`, only when `x` is a single integer (`some x => let v = x` for `0..1` integer if `body(∅)` is defined) |
+| Coerce (`coerceEqAtom`) | `x` coerces to `0` (`v = 0` matches; not vacuous) | `x` coerces to sum (`v = ∑ x` matches) | `let v = .integer (.coerce x)` (any finite integer set), never `some x => let` |
+| Extract (`extractEqAtom`) | `extract x` is undefined (`¬ Defined`) | `extract x` is undefined (`¬ Defined`) | Either `let v = .integer (.extract x)` or `some x => let v = .integer (.extract x)`; both are undefined unless `x` is a single integer |
+
+- **Equality and extraction mode:** Under relational set equality
+  (`relEqAtom`), both empty (`no x`) and multi-valued (`|x| ≥ 2`) LHS values
+  make `x = v` defined and false (vacuously true `all`,
+  `prim_relEq_nonSingleton_vacuous_denote`), so bare `let v = x` matches on a
+  singleton integer when `body` is defined across `R.domain`
+  (`prim_relEq_singleton_satisfies_iff_letSet`), while `some x => let v = x`
+  matches on a subsingleton (`0..1`) integer when `body(∅)` is also defined
+  (`prim_relEq_subsingleton_satisfies_iff_inhabited_letSet`, still diverging on
+  multi-valued `x`). Under coerced integer equality (`coerceEqAtom`), empty `x`
+  coerces to `0` (`prim_coerceEq_empty_binds_zero`, NOT vacuous) and finite
+  multi-valued sets coerce to their sum, matching
+  `let v = .integer (.coerce x)` across every finite integer subset
+  (`prim_coerceEq_finite_satisfies_iff_letSet_coerce`). Under strict singleton
+  extraction (`extractEqAtom`), singleton `x` matches `let v = x`,
+  `let v = .integer (.extract x)`, and `some x => let v = .integer (.extract x)`
+  (`prim_extractEq_singleton_satisfies_iff_letSet`,
+  `prim_extractEq_singleton_satisfies_iff_inhabited_letSet`), while empty and
+  multi-valued `x` make `all`, `let v = .integer (.extract x)`, and
+  `some x => let v = .integer (.extract x)` all undefined
+  (`prim_extractEq_nonSingleton_undefined`).
+- **Transition sugar:** For immediate arrows (`-->` / `-[ g ]->`), `x = v`
+  eliminates cleanly into `let v = lhs in X body(v)` or `let v = lhs in (g => X body(v))`
+  (`quant_all_transition_immediate_iff_letSet`,
+  `quant_all_transition_immediate_satisfies_iff_letSet`, and one-way
+  `quant_all_transition_immediate_satisfies_implies_letSet`). For eventual arrows
+  (`->>` / `-[ g ]->>`), the entry test eliminates while `x = v` must remain in
+  the `strongUntil` persistence LHS `(ctx && x = v) U body(v)`
+  (`quant_all_transition_eventual_iff_letSet`,
+  `quant_all_transition_eventual_satisfies_iff_letSet`, and one-way
+  `quant_all_transition_eventual_satisfies_implies_letSet`).
+- **Strict `Defined` gap for bare `let` (one-way preservation):** Under strict
+  D3 definedness, `all v : integer | x = v => body(v)` demands `body(v)` be
+  defined for every `v ∈ R.domain`, whereas `let v = lhs in body(v)` demands
+  definedness only at the captured value. Whenever `lhs` evaluates to a unique
+  matching singleton `{w}` in `Dom`, `all` implies `let` in both source signs
+  without assuming universal definedness of `body`
+  (`quant_all_implies_defined_implies_letSet_defined`,
+  `quant_all_implies_satisfies_implies_letSet`,
+  `quant_all_implies_and_satisfies_implies_letSet`, and mode specializations
+  `prim_relEq_singleton_satisfies_implies_letSet`,
+  `prim_coerceEq_finite_satisfies_implies_letSet_coerce`,
+  `prim_extractEq_singleton_satisfies_implies_letSet`): rewriting never changes a
+  defined truth verdict, and can only turn an undefined quantifier into a
+  defined `let` result (witnessed by `10 / v > 0` at `x = {5}`). Two-way
+  `Satisfies` equivalence holds under the sufficient condition that `body` is
+  defined across `Dom` (`quant_all_implies_satisfies_iff_letSet`,
+  `quant_all_implies_and_satisfies_iff_letSet`). In the special case where the
+  attachment's parent is absent at `t + 1` (T2 cancellation), `X body(v)` is
+  trivially defined for every `v ∈ Dom`, so `all` and `let` agree under `next`
+  without needing `body` defined elsewhere
+  (`quant_all_implies_next_cancelled_satisfies_iff_letSet`); in the normal case
+  where the parent survives at `t + 1`, the definedness gap remains.
+- **Reverse strict `Defined` gap for `some x => let`:** In the opposite
+  direction, strict D3 implication in `some x => let v = x in body(v)` still
+  requires the consequent to be defined when `no x` (`x = ∅`), demanding
+  `body(∅)` be defined even though `all v : integer | x = v => body(v)` only
+  checks singleton members `v ∈ R.domain`.
+  [LetCaptureExamples](../Clafer/Behavioral/LetCaptureExamples.lean) kernel-checks
+  witnesses for all cases, including both definedness counterexamples
+  (`10 / v > 0` at `x = {5}` and `extract(v) = extract(v)` at `x = ∅`).
+
 [LetCaptureExamples](../Clafer/Behavioral/LetCaptureExamples.lean) uses the
 independently admitted cycling trace to prove that target capture before X
 succeeds while capture inside X fails, with a surviving parent and distinct
