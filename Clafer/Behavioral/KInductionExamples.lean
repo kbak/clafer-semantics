@@ -1,6 +1,6 @@
 module
 
-public import Clafer.Behavioral.TemporalTester
+public import Clafer.Behavioral.ModelVerification
 public import Clafer.Behavioral.PrimitiveExpressionExamples
 public import Mathlib.Data.Int.Basic
 
@@ -8,7 +8,8 @@ public import Mathlib.Data.Int.Basic
 # Kernel-checked witnesses for k-induction, T1 scopes, temporal testers and boundaries
 
 Exercises positive proofs, negative countermodels and explicit soundness
-boundaries for `TransitionSystem`, `TraceSystem` and `TemporalTester`:
+boundaries for `TransitionSystem`, `TraceSystem`, `TemporalTester`, and
+`ModelVerification`:
 
 1. Infinite-state non-lasso counter (`x₀ = 0, x' = x + 1`): 1-induction proof of
    `x ≥ 0`, proof that no lasso exists, and certified non-lasso counterexample
@@ -26,18 +27,17 @@ boundaries for `TransitionSystem`, `TraceSystem` and `TemporalTester`:
 6. Finite-state `l2s` soundness vs. infinite-state `l2s` countermodel
    (`x₀ = 0, x' = x + 1, F (x < 0)`).
 7. End-to-end compiled `Properties.Model` verification via `compileModelSystem`
-   and `SafetySpec` (zero manual `SoundAbstraction`/`SoundAssertionMonitor`):
-   compiled `G` safety proof, compiled T2 parent-lifetime cancellation, compiled
-   `IsPositiveSafety` certified lasso counterexample, multi-step compiled
-   scenario impossibility (`NoInitPath 2` with satisfiable `k = 0, 1`), and the
-   infinite-state countdown boundary.
+   and `SafetySpec`: compiled `G` safety proof, compiled T2 parent-lifetime
+   cancellation, compiled `IsPositiveSafety` certified lasso counterexample,
+   multi-step compiled scenario impossibility (`NoInitPath 2` with satisfiable
+   `k = 0, 1`), and the infinite-state countdown boundary.
 8. Generalized Büchi `l2s` product: finite-state proof of safety under `GF`
    fairness (`finite_l2sSystem_proves_fair_safety`) and fair-lasso certification
    on both finite and infinite state spaces (`l2sSystem_bad_certifies_fair_counterexample`).
-9. Captured-`previous` history extension: Phase 1 P1 regressions proving naive
-   `cur`-only projection breaks `ObsCongruence` while `prevObs` restores it,
-   and `prevHistorySystem_lasso_loop_ge_one` + `NoInitPath 2` block bogus loops.
-10. Captured-`next` registered 1-step edge latch: Phase 3 P1 regression proving
+9. Captured-`previous` history extension: naive `cur`-only projection breaks
+   `ObsCongruence` while `prevObs` restores it, and
+   `prevHistorySystem_lasso_loop_ge_one` + `NoInitPath 2` block invalid loops.
+10. Captured-`next` registered 1-step edge latch:
     `edgeLatchSystem_nestedNext_lasso_boundary` fixes the terminal latch across
     loop closure, contrasted with an unregistered terminal bit admitting a bogus
     single-state loop.
@@ -50,6 +50,7 @@ open Clafer.Behavioral
 open Clafer.Behavioral.TransitionSystem
 open Clafer.Behavioral.TraceSystem
 open Clafer.Behavioral.TemporalTester
+open Clafer.Behavioral.ModelVerification
 
 /-! ## 1. Infinite-state non-lasso counter -/
 
@@ -632,10 +633,9 @@ def toyConstraints : Fin 2 → StateLocalConstraint Unit toyAtom toyDomain Bool
   | 1 => ⟨fun _ => {true}, .next (.atom ())⟩
 
 /-- End-to-end compiled k-induction proof of `G (atom ())` at root `false`:
-compiles BOTH model constraints via `compileModelSystem` and the assertion
-(both strict `Defined` and signed truth) via `SafetySpec.lifetimeAlways` +
-`SafetySpec.ofAlways_holds_iff` + `compiled_kInduction_proves_safety`, with ZERO
-manual `SoundAbstraction` or `SoundAssertionMonitor` hypotheses. -/
+compiles both model constraints via `compileModelSystem` and the assertion
+(strict `Defined` and signed truth) via `SafetySpec.lifetimeAlways` +
+`SafetySpec.ofAlways_holds_iff` + `compiled_kInduction_proves_safety`. -/
 -- [utest->req~behavioral-k-induction~1]
 theorem compiled_toyModel_proves_assertion :
     let m : Properties.Model Unit toyAtom toyDomain Bool :=
@@ -926,12 +926,12 @@ theorem compiled_cancelModel_certified_lasso_counterexample :
     (fun _ h => h) cancelRootBase id hbase cancelConstraints hsafe falseRootAssertion spec hspec_only
     (fun _ => badFull) hp hbad (ts.hasSuffix_of_lassoSuffix lasso)
 
-/-- Multi-step compiled scenario impossibility witness (P2 regression):
+/-- Multi-step compiled scenario impossibility witness:
 root `0` is always live, `cs 0` enforces `initially (live 1)`, `cs 1` enforces
 `1 => X (live 2)`, and scenario `sc 0` enforces `2 => X (¬ live 0)`.
-The contradiction arises ONLY after 2 transitions: both `init` (`k = 0`) and
+The contradiction arises only after 2 transitions: both `init` (`k = 0`) and
 1-step initial paths (`k = 1`) are satisfiable, yet `NoInitPath 2` holds and
-proves `¬ m.Possible scenario` via `compiled_scenario_impossible`. -/
+proves impossibility via `compiled_scenario_impossible`. -/
 def stepIds : Identities Unit (Fin 3) where
   root := 0
   directType _ := ()
@@ -1260,7 +1260,7 @@ theorem buchiReturnInf_l2s_certifies_fair_counterexample :
 
 /-! ## 9. Captured-`previous` history extension and observational congruence -/
 
-/-- Phase 1 P1 Repro 1A: `x ∈ {0, 1, 2, 3}`, `initially x = 3`, and
+/-- History-dependent transition relation over `Fin 4`: `initially x = 3`, and
 `if x = 0 then (if previous (x = 3) then X (x = 1) else X (x = 2))
  else X (x = if x = 3 || x = 1 then 0 else 2)`. -/
 def prevReproR : Option (Fin 4) → Fin 4 → Fin 4 → Prop
@@ -1274,7 +1274,7 @@ def prevReproTS : System (System.PrevState (Fin 4) (Fin 4)) :=
 
 -- [utest->req~behavioral-k-induction~1]
 /-- Dropping predecessor history from the observable state (`fun st => st.cur`) breaks
-`ObsCongruence` on `prevReproTS` (the root cause of the Phase 1 P1 false `PROVED` at `k = 3`). -/
+`ObsCongruence` on `prevReproTS` (allowing unsound simple-path pruning at `k = 3`). -/
 theorem prevRepro_curOnly_fails_obsCongruence :
     ¬ prevReproTS.ObsCongruence (fun st => st.cur ≠ 2) (fun st => st.cur) := by
   intro hcong
@@ -1309,9 +1309,9 @@ theorem prevRepro_valid_run_reaches_2 :
     (System.prevHistorySystem_isRun_iff).mp ⟨rfl, fun t => ?_⟩, rfl⟩
   rcases t with _ | _ | _ | _ | t <;> simp [τ, System.tracePrevObs, prevReproR]
 
-/-- Phase 1 P1 Repro 1B: `x ∈ {0, 1}` with `!(previous (x <= now))` (strictly decreasing
-after `t = 0`): `NoInitPath 2` proves no infinite run exists, and `prevObs` blocks
-bogus single-state constant loops (`prevHistorySystem_lasso_loop_ge_one`). -/
+/-- Strictly decreasing `x ∈ {0, 1}` under `!(previous (x <= now))`: `NoInitPath 2`
+proves no infinite run exists, and `prevObs` blocks constant single-state loops
+via `prevHistorySystem_lasso_loop_ge_one`. -/
 def prevDecreaseR (prev : Option (Fin 2)) (cur next : Fin 2) : Prop :=
   (match prev with | none => True | some p => cur < p) ∧ next < cur
 
@@ -1337,8 +1337,8 @@ theorem prevDecrease_noInitPath2_and_no_lasso :
 
 /-! ## 10. Captured-`next` registered 1-step edge latch and loop-boundary consistency -/
 
-/-- Phase 3 P1 Repro: `x = 0` everywhere, inner captured-`next` `edge s s' := s' = s`
-(`let old = x.dref in X (x = old)`), composed under an outer `X` latch (`w = true ↔ v' = true`). -/
+/-- Constant `x = 0` system extended with an inner captured-`next` latch `edge s s' := s' = s`
+(`let old = x.dref in X (x = old)`) under an outer `X` latch (`w = true ↔ v' = true`). -/
 def constZeroTS : System Int where
   init x := x = 0
   trans x x' := x = 0 ∧ x' = 0
@@ -1347,9 +1347,9 @@ def constZeroNestedTS : System ((Int × Bool) × Bool) :=
   (constZeroTS.edgeLatchSystem (fun x x' => x' = x)).edgeLatchSystem (fun _ q => q.2 = true)
 
 -- [utest->req~behavioral-k-induction~1]
-/-- With registered 1-step edge latches (`edgeLatchObs`), NO closed lasso of
+/-- With registered 1-step edge latches (`edgeLatchObs`), no closed lasso of
 `constZeroNestedTS` can set the outer `X` latch `w = false` across the loop cycle
-(preventing the Phase 3 P1 false counterexample to `F (X (let old = x.dref in X (x = old)))`). -/
+(preventing a false counterexample to `F (X (let old = x.dref in X (x = old)))`). -/
 theorem capturedNext_registered_prevents_bogus_lasso :
     (∀ σ, constZeroNestedTS.IsRun σ → ∀ t, (σ t).2 = true) ∧
     ¬ ∃ (loop cycleLen : Nat) (p : Nat → (Int × Bool) × Bool),
@@ -1375,9 +1375,9 @@ theorem capturedNext_registered_prevents_bogus_lasso :
     cases htrue
 
 /-- Contrast: omitting the inner captured-`next` latch from loop-closure equality
-(the exact Phase 3 P1 unconstrained terminal `bndXT` bug) DOES admit a bogus
-single-state loop `p 0 = ((0, true), false) → p 1 = ((0, false), false)` closing
-on the base state `0 = 0` and outer latch `false = false`. -/
+(leaving the terminal boundary value unconstrained) admits a bogus single-state
+loop `p 0 = ((0, true), false) → p 1 = ((0, false), false)` closing on the base
+state `0 = 0` and outer latch `false = false`. -/
 theorem capturedNext_unregistered_admits_bogus_loop :
     ∃ p : Nat → (Int × Bool) × Bool,
       constZeroNestedTS.IsInitPath 1 p ∧
@@ -1390,5 +1390,63 @@ theorem capturedNext_unregistered_admits_bogus_loop :
   have hi0 : i = 0 := by omega
   subst hi0
   refine ⟨⟨⟨rfl, rfl⟩, by simp [p]⟩, by simp [p]⟩
+
+/-- Concrete end-to-end `Properties.Model.Asserts` witness over `scopedBehavioralModel`
+using `behavioralSystem` (no manual `SoundBase`/`ExactBase` hypothesis): on the
+`PrimitiveExpressionExamples` structural model with unbounded primitive `Int` scopes,
+root presence (`G (atom ())` when root is live) is proved directly as `Model.Asserts`. -/
+-- [utest->req~behavioral-k-induction~1]
+theorem compiled_behavioral_primitive_root_asserts :
+    let scopes := userScopes PrimitiveExpressionExamples.model.toEffectiveCore (fun _ => 2)
+    let obs : StateLocalPartialObs toyAtom toyDomain (Fin 3) PrimitiveExpressionExamples.Object :=
+      ⟨fun _ _ s => by classical exact if PrimitiveExpressionExamples.pool.root ∈ s.live then some True else none,
+       fun d _ _ => Empty.elim d⟩
+    let cs : Empty → StateLocalConstraint (Fin 3) toyAtom toyDomain PrimitiveExpressionExamples.Object := Empty.elim
+    let a : Properties.Constraint (Fin 3) toyAtom toyDomain PrimitiveExpressionExamples.Object :=
+      ⟨fun _ _ => {PrimitiveExpressionExamples.pool.root}, .always (.atom ())⟩
+    (scopedBehavioralModel PrimitiveExpressionExamples.model PrimitiveExpressionExamples.pool
+      (fun _ => ∅) scopes obs cs).Asserts a := by
+  classical
+  let scopes := userScopes PrimitiveExpressionExamples.model.toEffectiveCore (fun _ => 2)
+  let obs : StateLocalPartialObs toyAtom toyDomain (Fin 3) PrimitiveExpressionExamples.Object :=
+    ⟨fun _ _ s => if PrimitiveExpressionExamples.pool.root ∈ s.live then some True else none,
+     fun d _ _ => Empty.elim d⟩
+  let cs : Empty → StateLocalConstraint (Fin 3) toyAtom toyDomain PrimitiveExpressionExamples.Object := Empty.elim
+  let a : Properties.Constraint (Fin 3) toyAtom toyDomain PrimitiveExpressionExamples.Object :=
+    ⟨fun _ _ => {PrimitiveExpressionExamples.pool.root}, .always (.atom ())⟩
+  have hp_atom : CoreFragments.IsPastOnly ((Formula.atom () : Formula toyAtom toyDomain 0).checkedCore true) :=
+    ⟨trivial, trivial⟩
+  let spec : SafetySpec (CheckedAtom toyAtom toyDomain) toyDomain (Fin 3) PrimitiveExpressionExamples.Object :=
+    .lifetimeAlways (fun _ => {PrimitiveExpressionExamples.pool.root})
+      ((Formula.atom () : Formula toyAtom toyDomain 0).checkedCore true) hp_atom
+  have hspec_imp : ∀ τ, τ.identities = PrimitiveExpressionExamples.pool →
+      spec.Holds PrimitiveExpressionExamples.pool obs.checked (ofTrace τ) →
+      a.Holds τ (obs.toPartial τ) :=
+    fun τ hids hs => (SafetySpec.ofAlways_holds_iff PrimitiveExpressionExamples.pool obs
+      (fun _ => {PrimitiveExpressionExamples.pool.root}) (.atom ()) hp_atom τ hids).mp hs
+  let base := behavioralSystem PrimitiveExpressionExamples.model PrimitiveExpressionExamples.pool (fun _ => ∅) scopes
+  let tsModel := compileModelSystem PrimitiveExpressionExamples.pool obs base BehavioralState.state cs
+  let mon := spec.compile PrimitiveExpressionExamples.pool obs.checked
+  let ts := tsModel.extendDet (fun p => mon.m0 p.1.state) (fun p q p' => mon.mStep p.1.state q p'.1.state)
+  let P : ((BehavioralState (Fin 3) PrimitiveExpressionExamples.Object ×
+      (compileConstraints PrimitiveExpressionExamples.pool obs cs).Aux) × mon.Aux) → Prop :=
+    fun r => mon.out r.1.1.state r.2
+  have hmon_of_root : ∀ s q, PrimitiveExpressionExamples.pool.root ∈ s.live → mon.out s q := by
+    intro s q hroot x
+    right
+    refine ⟨⟨True, by simp [obs, hroot]⟩, ?_⟩
+    change (obs.atom () (.closed x) s).getD False
+    simp [obs, hroot]
+  have hbase_k : ts.BaseHolds P 1 := by
+    intro p k hk hpath
+    have hk0 : k = 0 := by omega
+    subst hk0
+    exact hmon_of_root (p 0).1.1.state (p 0).2 hpath.1.1.1.2.2.1.1
+  have hstep_k : ts.SimpleStepObs id P 1 := by
+    intro p hp _ _
+    exact hmon_of_root (p 1).1.1.state (p 1).2 (hp 0 (by omega)).1.1.2.1.1
+  exact compiled_behavioral_kInduction_asserts PrimitiveExpressionExamples.model
+    PrimitiveExpressionExamples.pool (fun _ => ∅) scopes obs cs a spec hspec_imp
+    (ts.obsCongruence_id P) hbase_k hstep_k
 
 end Clafer.Behavioral.KInductionExamples

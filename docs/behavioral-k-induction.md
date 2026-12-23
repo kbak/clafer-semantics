@@ -26,10 +26,10 @@ explicit and primitive domains unbounded:
 | Dimension | Contract |
 | --- | --- |
 | Time | Unbounded (`t : Nat`), including non-lasso infinite traces |
-| Identity universe | Optional per-declaration T1 trace-wide scopes (`Fin k → Option Nat`, `WithinScope`) with non-primitive declarations finitely scoped (`some n`) |
+| Identity universe | Fixed identity pool `ids : Identities (Fin k) U` with optional per-declaration T1 trace-wide scopes (`Fin k → Option Nat`, `WithinScope`); non-primitive declarations finitely scoped (`some n`) |
 | Primitive domains | Explicitly unbounded (`none` via `PrimitiveUnbounded` / `userScopes`), permitting arbitrary finite or infinite carriers (e.g. mathematical `Int`, `Real`, `Decimal`, `String`) |
-| Primary target | Safety assertions (`SafetySpec`), strict definedness checks (`Formula.Defined`), and unbounded scenario impossibility (`NoInitPath`) |
-| Model constraints | Full behavioral Clafer (`Structural.Valid`, effective modifiers, signed `Core`, strict `Defined`) compiled compositionally into Pnueli–Zaks 1-step temporal testers (`compileCore`, `compileModelSystem`), dropping Büchi fairness while keeping all 1-step tester equations for sound over-approximation, and exact with zero fairness on `IsPositiveSafety` |
+| Primary target | Safety assertions (`SafetySpec`), strict definedness checks (`Formula.Defined`), unbounded scenario impossibility (`NoInitPath`), and finite-quotient full-LTL assertions via generalized Büchi `l2s` |
+| Model base and constraints | `Structural.Valid`, effective shallow modifiers (`Modifiers.Holds`), T1 scopes (`WithinScope`), and state-local partial constraints compiled into 1-step Pnueli–Zaks temporal testers (`compileCore`, `compileModelSystem`); dropping Büchi fairness yields a sound over-approximation, and unfair runs are exact for `Core` formulas in `IsPositiveSafety` |
 
 ## Transition systems and k-induction
 
@@ -117,16 +117,16 @@ constraints (`brewing -->> ready`, `[ F done ]`). A finite BMC prefix
   solver must treat a finite BMC hit as an unconfirmed prefix rather than a
   certified infinite-trace counterexample.
 
-## Clafer traces and T1 trace-wide scopes
+## Clafer traces, T1 scopes, and shallow modifiers
 
 [`TraceSystem.lean`](../Clafer/Behavioral/TraceSystem.lean) connects Clafer's
-infinite traces to `System`:
+infinite traces over a fixed identity pool `ids` to `System`:
 
 - `TraceState C U` packs the time-varying `live` set and `deref` relation under
   fixed `Identities C U`, with bijections `toTrace` and `ofTrace`.
-- `traceSystem_isRun_iff` and `structuralSystem_isRun_iff` prove exact run
-  equivalence with `Trace.Valid` (guarded `EffectiveCore`) and `Structural.Valid`
-  (full behavioral `Structural.Core`), respectively.
+- `traceSystem_isRun_iff` and `structuralSystem_isRun_iff` prove run equivalence
+  with `Trace.Valid` (guarded `EffectiveCore`) and `Structural.Valid`
+  (`Structural.Core`), respectively.
 - Under T1, a declaration scope bounds the **union of distinct identities ever
   live across the entire trace** (`WithinScope`, using `EverLive`), not only
   simultaneous population per state. Scopes have type `Fin k → Option Nat`:
@@ -136,25 +136,32 @@ infinite traces to `System`:
   declaration (`.primitive p`), and `userScopes` constructs a
   `PrimitiveUnbounded` scope map (`userScopes_primitiveUnbounded`) from finite
   bounds on non-primitive declarations. Bounding a primitive declaration finitely
-  would reject structurally valid traces with the full mathematical integer
-  extent (kernel-checked on [`PrimitiveExpressionExamples`](../Clafer/Behavioral/PrimitiveExpressionExamples.lean)
+  rejects structurally valid traces with the full mathematical integer extent
+  (kernel-checked on [`PrimitiveExpressionExamples`](../Clafer/Behavioral/PrimitiveExpressionExamples.lean)
   via `primitive_int_fails_finite_scope` and `primitive_int_within_userScopes`).
 - `scopedSystem` tracks finitely scoped declarations with a monotone `everAlive`
   history latch (`everAlive₀ = live₀`, `everAlive' = everAlive ∪ live'`,
   invariant `ScopeOk`). `encard_iUnion_le_of_monotone`,
-  `scopedSystem_everAlive_eq`, `scopedSystem_projects` and `scopedSystem_lift`
-  prove an **exact equivalence** between the infinitary T1 scope bound across
-  `Nat` and the 1-step `everAlive` safety invariant.
+  `scopedSystem_everAlive_eq`, `scopedSystem_projects`, and `scopedSystem_lift`
+  prove exact equivalence between the infinitary T1 scope bound across `Nat`
+  and the 1-step `everAlive` safety invariant.
+- `behavioralSystem` extends `scopedSystem` with a 1-step predecessor `live`
+  set (`BehavioralState.prevLive`) to encode effective shallow modifiers
+  (`initial` at birth transitions, and `final`/`finalref`/`finaltarget` as
+  adjacent 1-step stability checks via `Modifiers.stable_iff_adjacent`).
+  `behavioralSystem_projects` and `behavioralSystem_lift` prove exact run
+  equivalence with `m.WellFormed ∧ Structural.Valid m τ ∧ Modifiers.Holds m τ declared ∧ WithinScope m.toEffectiveCore τ scopes`
+  over the fixed identity pool `ids`.
 
-## Compositional temporal testers, safety duality and assertion soundness
+## Compositional temporal testers, safety duality, and model verification
 
-[`TemporalTester.lean`](../Clafer/Behavioral/TemporalTester.lean) formalizes
-the compositional Pnueli–Zaks temporal-tester construction over Clafer's lowered
-`Core` and deterministic safety assertion compilation:
+The temporal-tester compiler and end-to-end verification theorems are split
+across [`TemporalTester.lean`](../Clafer/Behavioral/TemporalTester.lean) and
+[`ModelVerification.lean`](../Clafer/Behavioral/ModelVerification.lean):
 
-- **1-step temporal testers (`Tester`):**
+- **1-step temporal testers (`TemporalTester.lean`):**
   - Past testers (`Previous`, `Since`) are deterministic and exact (`previous_iff`,
-    `since_iff`), eliminating bounded-lasso past-history unrolling blowup.
+    `since_iff`), avoiding bounded-lasso past-history unrolling blowup.
   - Safety future testers (`Next`, `Always`, `WeakUntil`) satisfy 1-step
     expansion laws, greatest-fixpoint soundness (`next_iff`, `always_sound`,
     `weakUntil_sound`), and Büchi-fair exactness (`always_iff_fair`,
@@ -163,42 +170,50 @@ the compositional Pnueli–Zaks temporal-tester construction over Clafer's lower
     laws, become exact under Büchi fairness `InfOften` (`eventually_iff_fair`,
     `strongUntil_iff_fair`), and soundly relax `StrongUntil` to `WeakUntil` when
     fairness is omitted (`strongUntil_relax_sound`).
-- **Compositional `Core` compiler (`CoreTester`, `compileCore`, `compileModelSystem`):**
+- **Compositional `Core` compiler (`CoreTester`, `compileCore`):**
   - `compileCore` translates every constructor of `Core A D n` (atoms including
     `starts`/`ends`, Boolean connectives, `next`/`always`/`weakUntil`/
     `eventually`/`strongUntil`, `previous`/`since`, all five quantifiers
     `all`/`some`/`no`/`one`/`lone`, and `letSet`) over state-local observations
     (`StateLocalObs` / `StateLocalPartialObs`) into a composite 1-step tester
-    with Büchi fairness set `fair`.
-  - `compileCore_canonical` proves universal Pnueli–Zaks lifting for **every**
+    with Büchi fairness set `fair`. Note that `CoreTester.letSet` indexes one
+    sub-tester per subset `X : Set U`, which is finite-variable only when `U`
+    is finite; it provides a semantic specification rather than a finite-variable
+    encoding for unbounded data (see §3 below).
+  - `compileCore_canonical` proves universal Pnueli–Zaks lifting for every
     `Core` formula: every trace admits a fair tester run whose `out` agrees with
-    `Core.eval` at every step `t`. In particular, **dropping Büchi fairness
-    while retaining all 1-step tester equations** NEVER eliminates any valid
-    behavior—even through non-monotone operators such as `not`, `no`, `one` and
-    `lone`.
+    `Core.eval` at every step `t`. Dropping Büchi fairness while retaining all
+    1-step tester equations therefore preserves every valid behavior, including
+    through non-monotone operators (`not`, `no`, `one`, `lone`).
   - `compileCore_exact_fair` proves exact `↔` equivalence for every `Core`
     formula on fair runs.
   - `compileCore_fairnessFree_empty` and `compileCore_fairnessFree_exact` prove
-    that `IsFairnessFree` formulas emit `fair = ∅` and are exact on every unfair
-    1-step run.
-  - `compileCore_positiveSafety_sound` proves that `IsPositiveSafety` formulas
-    (`always`/`weakUntil` positive above `IsPositiveSafety`; `not`/`no`/`one`/`lone`
-    over `IsFairnessFree`; no `eventually`/`strongUntil`) satisfy `out → Core.eval`
-    on every unfair 1-step run with **zero** Büchi fairness.
+    that `IsFairnessFree` `Core` formulas emit `fair = ∅` and are exact on every
+    unfair 1-step run.
+  - `compileCore_positiveSafety_sound` proves that `IsPositiveSafety` `Core`
+    formulas (`always`/`weakUntil` positive above `IsPositiveSafety`;
+    `not`/`no`/`one`/`lone` over `IsFairnessFree`; no `eventually`/`strongUntil`)
+    satisfy `out → Core.eval` on every unfair 1-step run without Büchi fairness.
+    Because this predicate is defined on lowered `Core` formulas, surface
+    `Formula.weakUntil` (which lowers to a disjunction containing `strongUntil`
+    in [`Lowering.lean`](../Clafer/Behavioral/Lowering.lean)) and
+    `not`/`no`/`one`/`lone` over `always` (`G`) fall outside the fairness-free
+    positive-safety fragment and require fairness for exactness.
 - **Fairness dropping vs. syntactic liveness relaxation (`CoreFragments`):**
   - Syntactic replacement (`relaxLiveness`: `F a ↦ truth`, `a U b ↦ a W b`) is
-    **NOT** sound in arbitrary non-monotone contexts: for example, on
-    `one x : {a, b} | F p(x)` where only `a` ever satisfies `p`, replacing
-    `F p(x)` with `True` changes the satisfying count from one to two and
-    illegally removes a valid behavior (`one_eventually_syntactic_relax_unsound`).
-  - `relaxLiveness_sound_monotone` proves that syntactic relaxation is sound
-    precisely on the `IsPositiveMonotone` fragment (where `not`/`no`/`one`/`lone`
-    appear only over `IsLivenessFree` subformulas). Outside that fragment,
-    sound over-approximation compiles the full formula with `compileCore` and
-    drops only the Büchi fairness obligations (`one_eventually_drop_fairness_sound`).
-- **Past-future safety duality and deterministic assertion compiler (`SafetyDuality`, `DetMonitor`, `compilePastDet`, `SafetySpec`):**
+    unsound in non-monotone contexts: on `one x : {a, b} | F p(x)` where only
+    `a` ever satisfies `p`, replacing `F p(x)` with `True` changes the
+    satisfying count from one to two and removes a valid behavior
+    (`one_eventually_syntactic_relax_unsound`).
+  - `relaxLiveness_sound_monotone` proves that syntactic relaxation is sound on
+    the `IsPositiveMonotone` fragment (where `not`/`no`/`one`/`lone` appear
+    only over `IsLivenessFree` subformulas). Outside that fragment, sound
+    over-approximation keeps the full 1-step tester equations from `compileCore`
+    and drops only the Büchi fairness obligations
+    (`one_eventually_drop_fairness_sound`).
+- **Past-future safety duality and deterministic assertion compiler (`ModelVerification.lean`):**
   - `SafetyDuality` proves exact equivalences over `Nat` turning safety
-    assertion obligations into deterministic past invariants with no
+    assertion obligations into deterministic past invariants without
     right-boundary prophecy ambiguity: `X` ↔ `Y`, `G` ↔ `O`, `W` ↔ `S`,
     `finally` ↔ `Y`, and T2 parent-bounded `Lifetime.next`, `Lifetime.always` ↔
     `Lifetime.once`, `Lifetime.weakUntil` ↔ guarded `Temporal.since`, plus
@@ -212,56 +227,60 @@ the compositional Pnueli–Zaks temporal-tester construction over Clafer's lower
     `ofPast_holds_iff`, `ofNext_holds_iff`, `ofAlways_holds_iff`,
     `ofWeakUntil_holds_iff`, and `ofFinally_holds_iff` covering strict `Defined`
     and signed truth together.
-- **Composed end-to-end Clafer soundness and exactness:**
-  - `compileModel_soundAbstraction` derives `SoundAbstraction` automatically for
-    `compileModelSystem` on arbitrary Clafer model constraints (no manual
-    abstraction premise).
-  - `compileModel_exactAbstraction` derives `ExactAbstraction` automatically for
-    `compileModelSystem` when every model constraint's `checkedCore true` lies in
-    `IsPositiveSafety` (safety exactness with zero fairness).
-  - `compiled_kInduction_proves_safety` composes `compileModelSystem` with
-    `SafetySpec.compile` via `extendDet` and proves assertions directly from
-    `BaseHolds` and `SimpleStepObs`.
-  - `compiled_bmc_certifies_counterexample` composes `compileModel_exactAbstraction`
-    with `SafetySpec.compile` to certify genuine infinite-trace
-    `Properties.Model.Counterexample` witnesses from a BMC prefix plus any
-    infinite suffix.
-  - `noInitPath_proves_scenario_impossible` and `compiled_scenario_impossible`
-    prove `¬ m.Possible scenario` over all infinite traces from `NoInitPath k`
-    on the compiled model-plus-scenario system, handling contradictions that arise
-    after arbitrarily many transitions (`k ≥ 1`).
-  - `compileAssertionTester`, `compileFairProduct`, and `compileFairProduct_viol`
-    compose `compileModelSystem` with an arbitrary full-LTL assertion tester;
-    `compiled_l2s_proves_assertion` proves arbitrary Clafer assertions
-    (liveness `F`, `U`, `GF`, `FG`, safety under fair models, and strict
-    `Defined`) on finite observable quotients `[Fintype O]` from
-    `ReachInvariant (¬ l2sBad)`, and `compiled_l2s_certifies_counterexample`
-    certifies genuine infinite-trace `Properties.Model.Counterexample` witnesses
-    from reachable `l2sBad` on arbitrary (possibly infinite) state spaces.
-  - Generic modular hooks (`kInduction_proves_assertion`,
-    `kInduction_proves_assertion_split`, `bmc_certifies_counterexample`) remain
-    available for custom abstractions and split `Defined`/`Truth` checks.
+- **Composed model verification and fixed-pool `Properties.Model` bridges (`ModelVerification.lean`):**
+  - `compileModel_soundAbstraction` derives `SoundAbstraction` for
+    `compileModelSystem` on arbitrary Clafer model constraints;
+    `compileModel_exactAbstraction` derives `ExactAbstraction` when every
+    constraint's `checkedCore true` lies in `IsPositiveSafety`.
+  - `structuralSystem_exactBase`, `scopedSystem_exactBase`, and
+    `behavioralSystem_exactBase` supply concrete `ExactBase` instances directly
+    from `TraceSystem` (`Structural.Valid`, `WithinScope`, and
+    `Modifiers.Holds`) over a fixed identity pool `ids`.
+  - `scopedBehavioralModel` packages the fixed-pool, T1-scoped restriction of
+    `Properties.Model.behavioral`. Directly over `scopedBehavioralModel` (with
+    no caller-supplied `SoundBase`, `ExactBase`, or `SoundAbstraction`
+    hypotheses), `ModelVerification.lean` derives:
+    - `compiled_behavioral_kInduction_asserts` yielding `Model.Asserts a`,
+    - `compiled_behavioral_bmc_counterexample` yielding `∃ τ, Model.Counterexample a τ`,
+    - `compiled_behavioral_scenario_not_possible` yielding `¬ Model.Possible scenario`
+      from `NoInitPath depth`,
+    - `compiled_behavioral_l2s_asserts` yielding `Model.Asserts a.toConstraint`
+      on a finite observable quotient `[Fintype O]` for arbitrary Clafer LTL
+      assertions (including liveness and strict `Defined`), and
+    - `compiled_behavioral_l2s_counterexample` yielding
+      `∃ τ, Model.Counterexample a.toConstraint τ` on arbitrary (possibly
+      infinite) state spaces.
+  - Because `scopedBehavioralModel` fixes one identity pool `ids` and scope map
+    `scopes`, these theorems establish properties for all infinite traces within
+    that pool and scope assignment rather than quantifying over all possible
+    identity pools.
+  - Generic hooks (`compiled_kInduction_proves_safety`,
+    `compiled_bmc_certifies_counterexample`, `compiled_scenario_impossible`,
+    `compiled_l2s_proves_assertion`, `compiled_l2s_certifies_counterexample`,
+    `kInduction_proves_assertion`, `kInduction_proves_assertion_split`, and
+    `bmc_certifies_counterexample`) remain available for custom base systems
+    and trace domains.
 
 ## Java-to-Lean correspondence obligations
 
 The Lean 4 modules kernel-check the mathematical soundness of k-induction,
-T1 `everAlive` scoping, compositional temporal testers, deterministic safety
-duality, generalized Büchi `l2s`, captured-`previous` history extension, and
-captured-`next` registered edge latches. The following correspondence
-obligations connect the `clafer-z3` Java implementation (`chocosolver/z3`) to
-these theorems and remain outside the Lean kernel (verified instead via unit,
-differential, and corpus tests):
+T1 `everAlive` scoping, shallow modifier transitions, compositional temporal
+testers, deterministic safety duality, generalized Büchi `l2s`,
+captured-`previous` history extension, and captured-`next` registered edge
+latches. The following correspondence obligations connect the `clafer-z3` Java
+implementation (`chocosolver/z3`) to these theorems and remain outside the Lean
+kernel (verified instead via unit, differential, and corpus tests):
 
 | Component (`org.clafer.z3`) | Lean counterpart | Remaining implementation correspondence obligation |
 | --- | --- | --- |
-| `StructuralEncoder` + `TemporalTester` T1 `everAlive` latches | `structuralSystem_isRun_iff`, `scopedSystem_lift` / `scopedSystem_projects` | Bit-exact lowering of Clafer IR structural rules, slot allocation, inheritance/reference tables, and monotone `everAlive` cardinality bounds into Z3 formulas. |
-| `TemporalTester` (`compileCore`, `fairnessSignals`) | `compileCore_canonical`, `compileCore_exact_fair`, `compileCore_positiveSafety_sound` | Java AST traversal (`Ir.Expr` → Z3 `BoolExpr` latches and T2-guarded Büchi fairness signals) matches `Formula.checkedCore` and `compileCore` across all operators, quantifiers, and partial definedness checks. |
+| `StructuralEncoder` + `TemporalTester` T1 `everAlive` latches | `structuralSystem_exactBase`, `scopedSystem_exactBase`, `behavioralSystem_exactBase` | Bit-exact lowering of Clafer IR structural rules, effective modifiers, slot allocation, inheritance/reference tables, and monotone `everAlive` cardinality bounds into Z3 formulas. |
+| `TemporalTester` (`compileFormula`, `fairnessSignals`) | `compileCore_canonical`, `compileCore_exact_fair`, `compileCore_positiveSafety_sound` | Java AST traversal (`Ir.Expr` → Z3 `BoolExpr` latches and T2-guarded Büchi fairness signals) matches `Formula.checkedCore` and `compileCore` on the finite-variable fragment supported by `clafer-z3` (where `letSet` is restricted to finite-set expansion and 1-step captures, unlike Lean's semantic `Set U`-indexed `CoreTester.letSet`). |
 | `TemporalTester.sameObservableState` (`hasPrev`, `prevFrame0`) | `prevHistorySystem_obsCongruence`, `prevHistorySystem_lasso_loop_ge_one` | Tracking `usesCapturedPrevious` whenever a non-state-local `previous` occurs and comparing every live observable slot, `everAlive` latch, registered tester latch, and predecessor observation in simple-path and loop-closure formulas. |
-| `TemporalTester.compileStepLatch` | `edgeLatchSystem_isRun_iff`, `edgeLatchSystem_lasso_boundary`, `edgeLatchSystem_nestedNext_lasso_boundary` | Routing every captured `X` (`let`, symbolic/primitive quantifier, value-level `default`) through registered 1-step truth/definedness latches with no unconstrained terminal boundary variables and rejecting unsupported multi-step captures as `INCONCLUSIVE`. |
-| `SafetyAssertionCompiler` | `SafetySpec.compile_exact`, `SafetySpec.of*_holds_iff`, `SafetyDuality` | Deterministic past-monitor lowering for safety truth and strict definedness (`Defined`/`Truth` split) plus upfront `isStateLocal` gating before invoking callbacks. |
-| `KInductionChecker` + `CandidateInvariantSynthesizer` | `kInduction_obs_sound`, `kInduction_strengthened`, `noInitPath_proves_scenario_impossible`, `bmc_refutes_of_lassoSuffix` | Soundness of Z3 `Solver` `UNSAT` verdicts, Houdini 1-inductive subset filtering (each retained candidate verified 1-inductive before strengthening), simultaneous assertion shrinking, and lasso-certification model reconstruction. |
+| `TemporalTester.compileStepLatch` | `edgeLatchSystem_isRun_iff`, `edgeLatchSystem_lasso_boundary`, `edgeLatchSystem_nestedNext_lasso_boundary` | Routing captured `X` expressions (`let`, symbolic/primitive quantifier, value-level `default`) through registered 1-step truth/definedness latches without unconstrained terminal boundary variables and rejecting unsupported multi-step captures as `INCONCLUSIVE`. |
+| `SafetyAssertionCompiler` | `SafetySpec.compile_exact`, `SafetySpec.of*_holds_iff`, `SafetyDuality` | Deterministic past-monitor lowering for safety truth and strict definedness (`Defined`/`Truth` split, including `alive`-guarded `finally` death transitions) plus upfront `isStateLocal` gating before invoking callbacks. |
+| `KInductionChecker` + `CandidateInvariantSynthesizer` | `kInduction_obs_sound`, `kInduction_strengthened`, `compiled_behavioral_scenario_not_possible`, `bmc_refutes_of_lassoSuffix` | Soundness of Z3 `Solver` `UNSAT` verdicts, Houdini 1-inductive subset filtering (each retained candidate verified 1-inductive before strengthening), simultaneous assertion shrinking, and lasso-certification model reconstruction. |
 | `SpacerChcChecker` | `Invariant` / `ReachInvariant` inductive-invariant soundness (`Refines.invariant`) | Exact translation of the 1-step Markov transition system (`init`, `trans`, `bad`) into universally quantified CHC rules for Z3 `Fixedpoint` (`engine=spacer`, `spacer.global=true`), and soundness of Z3 Spacer `UNSAT` proofs. |
-| `L2SChecker` (`L2SProduct`, `isProvablyFiniteState`) | `l2sSystem_reachable_bad_iff_fairLasso`, `compiled_l2s_proves_assertion`, `compiled_l2s_certifies_counterexample` | Exact encoding of `L2SProduct` (`saved`, `savedObs`, `seenViol`, `seenFair`) and soundness of `isProvablyFiniteState()` (verifying that no unbounded `String`/`Real`/`Double` slot exists and every live `Int`/`Decimal` reference slot is bounded into a finite discrete box by a base-system 1-inductive invariant before allowing `PROVED` via `l2s`). |
+| `L2SChecker` (`L2SProduct`, `isProvablyFiniteState`) | `l2sSystem_reachable_bad_iff_fairLasso`, `compiled_behavioral_l2s_asserts`, `compiled_behavioral_l2s_counterexample` | Exact encoding of `L2SProduct` (`saved`, `savedObs`, `seenViol`, `seenFair`) and soundness of `isProvablyFiniteState()` (verifying that no unbounded `String`/`Real`/`Double` slot exists and every live `Int`/`Decimal` reference slot is bounded into a finite discrete box by a base-system 1-inductive invariant before allowing `PROVED` via `l2s`). |
 
 ## Explicit boundaries and future work
 

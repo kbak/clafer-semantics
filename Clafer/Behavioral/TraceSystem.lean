@@ -2,17 +2,21 @@ module
 
 public import Clafer.Behavioral.TransitionSystem
 public import Clafer.Behavioral.Structural
+public import Clafer.Behavioral.Modifiers
 public import Mathlib.Data.Set.Card
 public import Mathlib.Data.Set.Finite.Basic
 
 /-!
-# Clafer traces and T1 identity scopes as symbolic transition systems
+# Clafer traces, T1 identity scopes, and shallow modifiers as symbolic transition systems
 
-Bridges Clafer's infinite-trace semantics (`Trace.Valid` and `Structural.Valid`)
-to `TransitionSystem.System` with zero changes to existing behavioral meanings.
-Proves the exact equivalence between T1 trace-wide identity scopes
-(`|{x ∈ Extent(d) | ∃ t, x ∈ live t}| ≤ scopes d`) and a 1-step monotone
-`everAlive` history latch invariant.
+Bridges Clafer's infinite-trace semantics (`Trace.Valid`, `Structural.Valid`,
+and `Modifiers.Holds`) to `TransitionSystem.System` without changing existing
+behavioral meanings. Proves the exact equivalence between T1 trace-wide
+identity scopes (`|{x ∈ Extent(d) | ∃ t, x ∈ live t}| ≤ scopes d`) and a
+1-step monotone `everAlive` history latch invariant, and encodes effective
+modifiers (`initial`, `final`, `finalref`, `finaltarget`) as 1-step adjacent
+constraints using `Modifiers.stable_iff_adjacent` and a 1-step predecessor
+`live` latch.
 -/
 
 @[expose] public section
@@ -337,5 +341,164 @@ theorem scopedSystem_lift {k : Nat} {U : Type u} (m : Structural.Core k)
     · rintro (⟨j, hj, hxj⟩ | hxt)
       · exact ⟨j, Nat.le_succ_of_le hj, hxj⟩
       · exact ⟨t + 1, le_rfl, hxt⟩
+
+/-! ## Shallow behavioral modifiers (`initial`, `final`, `finalref`, `finaltarget`) -/
+
+-- [impl->req~behavioral-k-induction~1]
+/-- Single-state behavioral configuration augmented with the T1 `everAlive` latch
+and a 1-step predecessor `live` set (`none` at `t = 0`, `some (live (t - 1))` at `t ≥ 1`)
+used to check `initial` at birth transitions. -/
+structure BehavioralState (C : Type) (U : Type u) where
+  state : TraceState C U
+  everAlive : Set U
+  prevLive : Option (Set U)
+
+/-- Single-state evaluation of `initial` modifiers given the optional predecessor
+`live` set `prev`. -/
+def InitialStateOk {k : Nat} {U : Type u} (m : Structural.Core k)
+    (ids : Identities (Fin k) U) (declared : Fin k → Set Modifiers.Modifier)
+    (prev : Option (Set U)) (s : TraceState (Fin k) U) : Prop :=
+  let τs := toTrace ids (fun _ => s)
+  ∀ d, Modifiers.Effective m.family declared d .initial →
+    ∀ p, p ∈ Modifiers.parents m τs d 0 →
+      (p ∈ s.live ∧ match prev with | none => True | some pl => p ∉ pl) →
+      (ReferenceObservation.heads (Structural.current m τs 0) d p).Nonempty
+
+/-- 1-step adjacent transition check for `final`, `finalref`, and `finaltarget`
+modifiers (equivalent to `Modifiers.Final*` by `Modifiers.stable_iff_adjacent`). -/
+def FinalStepOk {k : Nat} {U : Type u} (m : Structural.Core k)
+    (ids : Identities (Fin k) U) (declared : Fin k → Set Modifiers.Modifier)
+    (s s' : TraceState (Fin k) U) : Prop :=
+  let c := Structural.current m (toTrace ids (fun _ => s)) 0
+  let c' := Structural.current m (toTrace ids (fun _ => s')) 0
+  ∀ d,
+    (Modifiers.Effective m.family declared d .final →
+      (∀ p, p ∈ s.live → p ∈ s'.live →
+        ReferenceObservation.heads c d p = ReferenceObservation.heads c' d p) ∧
+      (∀ x, m.toEffectiveCore.Ancestor (ids.directType x) d → x ∈ s.live → x ∈ s'.live →
+        {y | c.deref d x y} = {y | c'.deref d x y})) ∧
+    (Modifiers.Effective m.family declared d .finalref →
+      ∀ x, m.toEffectiveCore.Ancestor (ids.directType x) d → x ∈ s.live → x ∈ s'.live →
+        {y | c.deref d x y} = {y | c'.deref d x y}) ∧
+    (Modifiers.Effective m.family declared d .finaltarget →
+      ∀ p, p ∈ s.live → p ∈ s'.live →
+        ReferenceObservation.targets c d p = ReferenceObservation.targets c' d p)
+
+/-- Symbolic transition system for `Structural.Valid`, effective shallow modifiers
+(`Modifiers.Holds`), and T1 trace-wide identity scopes (`WithinScope`) over a fixed
+identity pool `ids`. -/
+def behavioralSystem {k : Nat} {U : Type u} (m : Structural.Core k)
+    (ids : Identities (Fin k) U) (declared : Fin k → Set Modifiers.Modifier)
+    (scopes : Fin k → Option Nat) :
+    System (BehavioralState (Fin k) U) where
+  init s :=
+    m.WellFormed ∧
+    Structural.IdentitiesValid m (toTrace ids (fun _ => s.state)) ∧
+    StructuralStateOk m ids s.state ∧
+    s.everAlive = s.state.live ∧
+    ScopeOk m.toEffectiveCore ids scopes s.everAlive ∧
+    s.prevLive = none ∧
+    InitialStateOk m ids declared none s.state
+  trans s s' :=
+    StructuralStateOk m ids s.state ∧
+    StructuralStateOk m ids s'.state ∧
+    s'.everAlive = s.everAlive ∪ s'.state.live ∧
+    ScopeOk m.toEffectiveCore ids scopes s'.everAlive ∧
+    s'.prevLive = some s.state.live ∧
+    InitialStateOk m ids declared (some s.state.live) s'.state ∧
+    FinalStepOk m ids declared s.state s'.state
+
+/-- Canonical lift of a trace `τ` to its `BehavioralState` sequence. -/
+def liftBehavioral {C : Type} {U : Type u} (τ : Trace C U) : Nat → BehavioralState C U
+  | 0 => ⟨ofTrace τ 0, τ.live 0, none⟩
+  | t + 1 => ⟨ofTrace τ (t + 1), {x | ∃ j, j ≤ t + 1 ∧ x ∈ τ.live j}, some (τ.live t)⟩
+
+-- [proof->req~behavioral-k-induction~1]
+/-- Every run of `behavioralSystem` projects to a trace satisfying `m.WellFormed`,
+`Structural.Valid`, `Modifiers.Holds`, and T1 `WithinScope`. -/
+theorem behavioralSystem_projects {k : Nat} {U : Type u} (m : Structural.Core k)
+    (ids : Identities (Fin k) U) (declared : Fin k → Set Modifiers.Modifier)
+    (scopes : Fin k → Option Nat)
+    {ρ : Nat → BehavioralState (Fin k) U}
+    (hρ : (behavioralSystem m ids declared scopes).IsRun ρ) :
+    let τ := toTrace ids (fun t => (ρ t).state)
+    m.WellFormed ∧ Structural.Valid m τ ∧ Modifiers.Holds m τ declared ∧
+      WithinScope m.toEffectiveCore τ scopes := by
+  intro τ
+  have hscoped : (scopedSystem m ids scopes).IsRun (fun t => ⟨(ρ t).state, (ρ t).everAlive⟩) :=
+    ⟨⟨hρ.1.2.1, hρ.1.2.2.1, hρ.1.2.2.2.1, hρ.1.2.2.2.2.1⟩,
+     fun t => ⟨(hρ.2 t).1, (hρ.2 t).2.1, (hρ.2 t).2.2.1, (hρ.2 t).2.2.2.1⟩⟩
+  obtain ⟨hv, hsc⟩ := scopedSystem_projects m ids scopes hscoped
+  have hmod : Modifiers.Holds m τ declared := by
+    intro d
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · intro hinit t p hp hstarts
+      cases t with
+      | zero =>
+        exact hρ.1.2.2.2.2.2.2 d hinit p hp ⟨hstarts.1, trivial⟩
+      | succ t =>
+        have hnp : p ∉ (ρ t).state.live := by
+          rcases hstarts.2 with habs | ⟨k, hk, hnp⟩
+          · cases habs
+          · cases hk
+            exact hnp
+        exact (hρ.2 t).2.2.2.2.2.1 d hinit p hp ⟨hstarts.1, hnp⟩
+    · intro hfin
+      refine ⟨fun p => (Modifiers.stable_iff_adjacent _ _).mpr fun t ht ht' =>
+                (((hρ.2 t).2.2.2.2.2.2 d).1 hfin).1 p ht ht',
+              fun x hanc => (Modifiers.stable_iff_adjacent _ _).mpr fun t ht ht' =>
+                (((hρ.2 t).2.2.2.2.2.2 d).1 hfin).2 x hanc ht ht'⟩
+    · intro hfr x hanc
+      exact (Modifiers.stable_iff_adjacent _ _).mpr fun t ht ht' =>
+        ((hρ.2 t).2.2.2.2.2.2 d).2.1 hfr x hanc ht ht'
+    · intro hft p
+      exact (Modifiers.stable_iff_adjacent _ _).mpr fun t ht ht' =>
+        ((hρ.2 t).2.2.2.2.2.2 d).2.2 hft p ht ht'
+  exact ⟨hρ.1.1, hv, hmod, hsc⟩
+
+/-- Conversely, every trace with identity pool `ids` satisfying `m.WellFormed`,
+`Structural.Valid`, `Modifiers.Holds`, and T1 `WithinScope` lifts canonically to a
+run of `behavioralSystem`. -/
+theorem behavioralSystem_lift {k : Nat} {U : Type u} (m : Structural.Core k)
+    (ids : Identities (Fin k) U) (declared : Fin k → Set Modifiers.Modifier)
+    (scopes : Fin k → Option Nat)
+    {τ : Trace (Fin k) U} (hids : τ.identities = ids)
+    (hwf : m.WellFormed) (hv : Structural.Valid m τ)
+    (hmod : Modifiers.Holds m τ declared) (hs : WithinScope m.toEffectiveCore τ scopes) :
+    (behavioralSystem m ids declared scopes).IsRun (liftBehavioral τ) := by
+  subst hids
+  have hsc := scopedSystem_lift m τ.identities scopes rfl hv hs
+  have hstate : ∀ t, (liftBehavioral τ t).state = (liftScoped τ t).state := fun t => by
+    cases t <;> rfl
+  have hever : ∀ t, (liftBehavioral τ t).everAlive = (liftScoped τ t).everAlive := fun t => by
+    cases t with
+    | zero =>
+      ext x
+      simp [liftBehavioral, liftScoped, ofTrace]
+    | succ t => rfl
+  refine ⟨⟨hwf, hsc.1.1, hsc.1.2.1, rfl, ?_, rfl, ?_⟩, fun t => ?_⟩
+  · simpa [hever 0] using hsc.1.2.2.2
+  · intro d hinit p hp ⟨hlive, _⟩
+    exact (hmod d).1 hinit 0 p hp ⟨hlive, Or.inl rfl⟩
+  · refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · simpa [hstate t] using (hsc.2 t).1
+    · simpa [hstate (t + 1)] using (hsc.2 t).2.1
+    · simpa [hever t, hever (t + 1), hstate (t + 1)] using (hsc.2 t).2.2.1
+    · simpa [hever (t + 1)] using (hsc.2 t).2.2.2
+    · cases t <;> rfl
+    · intro d hinit p hp ⟨hlive, hnotprev⟩
+      have hprev_eq : (liftBehavioral τ t).state.live = τ.live t := by cases t <;> rfl
+      rw [hprev_eq] at hnotprev
+      exact (hmod d).1 hinit (t + 1) p hp ⟨hlive, Or.inr ⟨t, rfl, hnotprev⟩⟩
+    · intro d
+      have ht_eq : (liftBehavioral τ t).state = ofTrace τ t := by cases t <;> rfl
+      rw [ht_eq]
+      refine ⟨fun hfin => ⟨fun p ht ht' => ?_, fun x hanc ht ht' => ?_⟩,
+              fun hfr x hanc ht ht' => ?_,
+              fun hft p ht ht' => ?_⟩
+      · exact ((Modifiers.stable_iff_adjacent _ _).mp (((hmod d).2.1 hfin).1 p)) t ht ht'
+      · exact ((Modifiers.stable_iff_adjacent _ _).mp (((hmod d).2.1 hfin).2 x hanc)) t ht ht'
+      · exact ((Modifiers.stable_iff_adjacent _ _).mp ((hmod d).2.2.1 hfr x hanc)) t ht ht'
+      · exact ((Modifiers.stable_iff_adjacent _ _).mp ((hmod d).2.2.2 hft p)) t ht ht'
 
 end Clafer.Behavioral.TraceSystem

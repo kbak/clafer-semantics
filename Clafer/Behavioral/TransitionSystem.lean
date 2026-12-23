@@ -1219,10 +1219,11 @@ theorem edgeLatchSystem_lasso_boundary {obs : S → O} {edge : S → S → Prop}
   rw [hv_eq]
   exact (hpath.2 loop (by omega)).2
 
-/-- Nested-`X` loop-boundary consistency (directly matching the Phase 3 P1 fix for
-`X (let old = x.dref in X (...))`): stacking an outer `Next` latch `w` (`w = true ↔ v' = true`)
-on top of `edgeLatchSystem edge` fixes the outer latch at the last cycle state `loop + cycleLen`
-to `edge (p loop).1.1 (p (loop + 1)).1.1` across the loop back-edge. -/
+/-- Nested-`X` loop-boundary consistency for captured-`next` expressions
+(such as `X (let old = x.dref in X (...))`): stacking an outer `Next` latch `w`
+(`w = true ↔ v' = true`) on top of `edgeLatchSystem edge` fixes the outer latch at the
+last cycle state `loop + cycleLen` to `edge (p loop).1.1 (p (loop + 1)).1.1` across the
+loop back-edge. -/
 theorem edgeLatchSystem_nestedNext_lasso_boundary {obs : S → O} {edge : S → S → Prop}
     {loop cycleLen : Nat} {p : Nat → (S × Bool) × Bool}
     (hpath : ((ts.edgeLatchSystem edge).edgeLatchSystem (fun _ q => q.2 = true)).IsInitPath
