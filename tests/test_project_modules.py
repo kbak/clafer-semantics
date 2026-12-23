@@ -251,6 +251,7 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/bend_behavioral_patterns_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_behavioral_initializers_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_behavioral_verification_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_behavioral_let_rewrite_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_behavioral_k_induction_comparison.lean"), tests)
         self.assertIn(Path("tests/resolved_import.lean"), tests)
 

@@ -196,5 +196,148 @@ theorem finite_reference_operand (m : Structural.Core k) (valid : Structural.Val
   · exact Structural.finite_captured_deref m τ valid ρ finite d t
   · exact (Structural.captured_target_typed m τ valid ρ S owner target t).trans primitive
 
+/-- Lift a variable renaming under one additional inner binder. -/
+def liftRename {n m : Nat} (σ : Fin n → Fin m) : Fin (n + 1) → Fin (m + 1) :=
+  Fin.cases 0 (fun i => (σ i).succ)
+
+-- Marked `noncomputable` because Lean 4 emits an `unsafe` `_unsafe_rec` compiler helper
+-- for computable indexed mutual recursion, which `tests/axiom_audit.lean` rejects.
+mutual
+  -- [impl->req~behavioral-reference-atoms~1]
+  noncomputable def renameCollection {C : Type} {n m : Nat} (σ : Fin n → Fin m) :
+      CollectionExpr C n → CollectionExpr C m
+    | .set a => .set (a.rename σ)
+    | .literal i => .literal i
+    | .integer a => .integer (renameInteger σ a)
+    | .extreme op a => .extreme op (renameCollection σ a)
+    | .union a b => .union (renameCollection σ a) (renameCollection σ b)
+    | .inter a b => .inter (renameCollection σ a) (renameCollection σ b)
+    | .diff a b => .diff (renameCollection σ a) (renameCollection σ b)
+
+  noncomputable def renameInteger {C : Type} {n m : Nat} (σ : Fin n → Fin m) :
+      IntegerExpr C n → IntegerExpr C m
+    | .literal i => .literal i
+    | .coerce a => .coerce (renameCollection σ a)
+    | .extract a => .extract (renameCollection σ a)
+    | .cardinality a => .cardinality (renameCollection σ a)
+    | .binary op a b => .binary op (renameInteger σ a) (renameInteger σ b)
+    | .negate a => .negate (renameInteger σ a)
+    | .fold op ds body => .fold op (renameCollections σ ds) (renameInteger (liftRename σ) body)
+
+  noncomputable def renameCollections {C : Type} {n m : Nat} (σ : Fin n → Fin m) :
+      CollectionList C n → CollectionList C m
+    | .nil => .nil
+    | .cons a rest => .cons (renameCollection σ a) (renameCollections σ rest)
+end
+
+/-- Weaken a `CollectionExpr` under one newly pushed binder (`var 0` fresh). -/
+noncomputable def shiftCollection {C : Type} {n : Nat} : CollectionExpr C n → CollectionExpr C (n + 1) :=
+  renameCollection Fin.succ
+
+/-- Weaken an `IntegerExpr` under one newly pushed binder (`var 0` fresh). -/
+noncomputable def shiftInteger {C : Type} {n : Nat} : IntegerExpr C n → IntegerExpr C (n + 1) :=
+  renameInteger Fin.succ
+
+private theorem liftRename_push {U : Type u} {n m : Nat} (σ : Fin n → Fin m)
+    (ρ : Environment U n) (ρ' : Environment U m) (S : Set U)
+    (hlookup : ∀ i, ρ'.lookup (σ i) = ρ.lookup i) :
+    ∀ j : Fin (n + 1), (ρ'.push S).lookup (liftRename σ j) = (ρ.push S).lookup j := by
+  intro j
+  cases j using Fin.cases with
+  | zero => rfl
+  | succ i => exact hlookup i
+
+mutual
+  -- [proof->req~behavioral-reference-atoms~1]
+  theorem collection_rename {k n m : Nat} {U : Type u} (core : Semantics.EffectiveCore k)
+      (τ : Trace (Fin k) U) (R : Constraints.IntegerRealization U)
+      (σ : Fin n → Fin m) (ρ : Environment U n) (ρ' : Environment U m)
+      (hthis : ρ'.this = ρ.this) (hlookup : ∀ i, ρ'.lookup (σ i) = ρ.lookup i)
+      (t : Nat) : ∀ e : CollectionExpr (Fin k) n,
+      collection core τ R ρ' t (renameCollection σ e) = collection core τ R ρ t e
+    | .set a => by
+      simp [renameCollection, collection, SetExpr.eval_rename core τ σ ρ ρ' hthis hlookup]
+    | .literal i => rfl
+    | .integer a => by
+      simp only [renameCollection, collection]
+      rw [integerValue_rename core τ R σ ρ ρ' hthis hlookup t a]
+    | .extreme op a => by
+      simp only [renameCollection, collection]
+      rw [collection_rename core τ R σ ρ ρ' hthis hlookup t a]
+    | .union a b => by
+      simp only [renameCollection, collection]
+      rw [collection_rename core τ R σ ρ ρ' hthis hlookup t a,
+        collection_rename core τ R σ ρ ρ' hthis hlookup t b]
+    | .inter a b => by
+      simp only [renameCollection, collection]
+      rw [collection_rename core τ R σ ρ ρ' hthis hlookup t a,
+        collection_rename core τ R σ ρ ρ' hthis hlookup t b]
+    | .diff a b => by
+      simp only [renameCollection, collection]
+      rw [collection_rename core τ R σ ρ ρ' hthis hlookup t a,
+        collection_rename core τ R σ ρ ρ' hthis hlookup t b]
+
+  theorem integerValue_rename {k n m : Nat} {U : Type u} (core : Semantics.EffectiveCore k)
+      (τ : Trace (Fin k) U) (R : Constraints.IntegerRealization U)
+      (σ : Fin n → Fin m) (ρ : Environment U n) (ρ' : Environment U m)
+      (hthis : ρ'.this = ρ.this) (hlookup : ∀ i, ρ'.lookup (σ i) = ρ.lookup i)
+      (t : Nat) : ∀ e : IntegerExpr (Fin k) n,
+      integerValue core τ R ρ' t (renameInteger σ e) = integerValue core τ R ρ t e
+    | .literal i => rfl
+    | .coerce a => by
+      simp only [renameInteger, integerValue]
+      rw [collection_rename core τ R σ ρ ρ' hthis hlookup t a]
+    | .extract a => by
+      simp only [renameInteger, integerValue]
+      rw [collection_rename core τ R σ ρ ρ' hthis hlookup t a]
+    | .cardinality a => by
+      simp only [renameInteger, integerValue]
+      rw [collection_rename core τ R σ ρ ρ' hthis hlookup t a]
+    | .binary op a b => by
+      simp only [renameInteger, integerValue]
+      rw [integerValue_rename core τ R σ ρ ρ' hthis hlookup t a,
+        integerValue_rename core τ R σ ρ ρ' hthis hlookup t b]
+    | .negate a => by
+      simp only [renameInteger, integerValue]
+      rw [integerValue_rename core τ R σ ρ ρ' hthis hlookup t a]
+    | .fold op ds body => by
+      simp only [renameInteger, integerValue]
+      rw [collections_rename core τ R σ ρ ρ' hthis hlookup t ds]
+      cases collections core τ R ρ t ds with
+      | none => rfl
+      | some sets =>
+        simp only [Option.bind_some]
+        congr 1
+        congr 1
+        funext ix
+        rw [integerValue_rename core τ R (liftRename σ) (ρ.push {ix.2}) (ρ'.push {ix.2})
+          hthis (liftRename_push σ ρ ρ' {ix.2} hlookup) t body]
+
+  theorem collections_rename {k n m : Nat} {U : Type u} (core : Semantics.EffectiveCore k)
+      (τ : Trace (Fin k) U) (R : Constraints.IntegerRealization U)
+      (σ : Fin n → Fin m) (ρ : Environment U n) (ρ' : Environment U m)
+      (hthis : ρ'.this = ρ.this) (hlookup : ∀ i, ρ'.lookup (σ i) = ρ.lookup i)
+      (t : Nat) : ∀ ds : CollectionList (Fin k) n,
+      collections core τ R ρ' t (renameCollections σ ds) = collections core τ R ρ t ds
+    | .nil => rfl
+    | .cons a rest => by
+      simp only [renameCollections, collections]
+      rw [collection_rename core τ R σ ρ ρ' hthis hlookup t a,
+        collections_rename core τ R σ ρ ρ' hthis hlookup t rest]
+end
+
+theorem collection_shift {k n : Nat} {U : Type u} (core : Semantics.EffectiveCore k)
+    (τ : Trace (Fin k) U) (R : Constraints.IntegerRealization U)
+    (ρ : Environment U n) (S : Set U) (t : Nat) (e : CollectionExpr (Fin k) n) :
+    collection core τ R (ρ.push S) t (shiftCollection e) = collection core τ R ρ t e :=
+  collection_rename core τ R Fin.succ ρ (ρ.push S) rfl (fun _ => rfl) t e
+
+theorem integer_shift {k n : Nat} {U : Type u} (core : Semantics.EffectiveCore k)
+    (τ : Trace (Fin k) U) (R : Constraints.IntegerRealization U)
+    (ρ : Environment U n) (S : Set U) (t : Nat) (e : IntegerExpr (Fin k) n) :
+    integer core τ R (ρ.push S) t (shiftInteger e) = integer core τ R ρ t e := by
+  unfold integer
+  rw [shiftInteger, integerValue_rename core τ R Fin.succ ρ (ρ.push S) rfl (fun _ => rfl) t e]
+
 end PrimitiveExpression
 end Clafer.Behavioral

@@ -138,6 +138,50 @@ theorem captured_deref {k n : Nat} {U : Type u} (m : Semantics.EffectiveCore k)
     y ∈ (SetExpr.step (.deref d) (.var 0)).eval m τ (ρ.push {x}) t ↔
       x ∈ τ.live t ∧ y ∈ τ.live t ∧ τ.deref t d x y := by
   simp [eval, Step.image, Step.relation]
+
+-- [impl->req~behavioral-environments~1]
+-- Marked `noncomputable` so Lean 4 does not emit an `unsafe` `_unsafe_rec`
+-- compiler helper for computable recursion, which `tests/axiom_audit.lean` rejects.
+/-- Rename free lexical variables in a resolved set expression. -/
+noncomputable def rename {C : Type} {n m : Nat} (σ : Fin n → Fin m) : SetExpr C n → SetExpr C m
+  | .empty => .empty
+  | .this => .this
+  | .root => .root
+  | .var i => .var (σ i)
+  | .extent d => .extent d
+  | .union a b => .union (a.rename σ) (b.rename σ)
+  | .inter a b => .inter (a.rename σ) (b.rename σ)
+  | .diff a b => .diff (a.rename σ) (b.rename σ)
+  | .step s a => .step s (a.rename σ)
+  | .thisStep s => .thisStep s
+
+/-- Weaken a set expression under one newly pushed binder (`var 0` fresh). -/
+noncomputable def shift {C : Type} {n : Nat} : SetExpr C n → SetExpr C (n + 1) :=
+  rename Fin.succ
+
+-- [proof->req~behavioral-environments~1]
+theorem eval_rename {k n m : Nat} {U : Type u} (core : Semantics.EffectiveCore k)
+    (τ : Trace (Fin k) U) (σ : Fin n → Fin m) (ρ : Environment U n) (ρ' : Environment U m)
+    (hthis : ρ'.this = ρ.this) (hlookup : ∀ i, ρ'.lookup (σ i) = ρ.lookup i)
+    (t : Nat) (e : SetExpr (Fin k) n) :
+    (e.rename σ).eval core τ ρ' t = e.eval core τ ρ t := by
+  induction e with
+  | empty => rfl
+  | this => simp [rename, eval, hthis]
+  | root => rfl
+  | var i => simp [rename, eval, hlookup]
+  | extent d => rfl
+  | union a b iha ihb => simp [rename, eval, iha, ihb]
+  | inter a b iha ihb => simp [rename, eval, iha, ihb]
+  | diff a b iha ihb => simp [rename, eval, iha, ihb]
+  | step s a iha => simp [rename, eval, iha]
+  | thisStep s => simp [rename, eval, hthis]
+
+theorem eval_shift {k n : Nat} {U : Type u} (core : Semantics.EffectiveCore k)
+    (τ : Trace (Fin k) U) (ρ : Environment U n) (S : Set U) (t : Nat)
+    (e : SetExpr (Fin k) n) :
+    e.shift.eval core τ (ρ.push S) t = e.eval core τ ρ t :=
+  eval_rename core τ Fin.succ ρ (ρ.push S) rfl (fun _ => rfl) t e
 end SetExpr
 
 -- [impl->req~behavioral-environments~1]
