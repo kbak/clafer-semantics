@@ -1276,15 +1276,37 @@ meanings:
   exactness on `IsFairnessFree`, positive-safety soundness on
   `IsPositiveSafety`, and monotone syntactic relaxation on
   `IsPositiveMonotone`. Formalize past-future safety duality (including T2
-  parent lifetimes and strict `Formula.Defined`), deterministic `SafetySpec`
-  monitors, and end-to-end fixed-pool verification theorems yielding
-  `Properties.Model.Asserts`, `Counterexample`, and `¬ Possible`.
+  parent lifetimes, strict `Formula.Defined`, and 1-step relational safety
+  assertions under `let`, quantifiers, and arbitrary Boolean connectives over
+  state-local and `X (stateLocal)` subformulas, with computable `Bool` fragment
+  checkers and `StateLocalPartialObs.primitives`), syntactic deterministic
+  `SafetySpec` monitors (`oneStep` / `ofOneStep` / `DetMonitor.ofStep`), and
+  end-to-end fixed-pool verification theorems yielding `Properties.Model.Asserts`,
+  `Counterexample`, and `¬ Possible`.
 - **Kernel-checked witnesses:** cover unbounded counters, simple-path and
   absent-slot congruence, T1 replacement vs. reappearance, unbounded primitive
   `Int` scopes, dead-end BMC prefixes, relaxed until stuttering, syntactic
   `F → True` unsoundness under `one`, finite vs. infinite `l2s`, captured
-  `previous`/`next` regressions, multi-step scenario impossibility, and the
-  infinite-state countdown boundary.
+  `previous`/`next` regressions, multi-step scenario impossibility, compiled
+  1-step guarded safety over `scopedBehavioralModel` with strict `extract`
+  definedness and T2 signed cancellation, and the infinite-state countdown
+  boundary.
+- **Temporal per-parent capacity bounds, slot-pool restriction, and single-leaf
+  quotient:** formalize per-parent `EverLiveUnder` bounds under T1 `WithinScope`
+  and fixed-parent `Identities`—static `final`-chain capacity
+  (`StaticFinalChain`, `≤ min(scope, card.high)`) and pigeonhole bounds from
+  initial parents (`card.low ≥ l` or `initial` with `l = 1`, `≤ S - (M - 1) * l`,
+  exact saturation at `S = M` yielding statically fixed containment)—and prove
+  renaming/carrier-embedding invariance lifting per-parent bounds to reduced
+  slot-pool `Asserts`/`Possible` equivalence (`Observation.sets` and generic
+  `EmbeddingEquivariantObs`). Formalize the `SingleLeaf` (`0..1` optional and
+  `1..1` mandatory) canonical 1-slot quotient (`collapseLeaf`) preserving
+  structural/group validity, modifiers, and T1 scopes, prove `Asserts`/`Possible`
+  equivalence for syntactically leaf-unobservable `Observation.sets` and
+  `PartialObservation.primitives` constraints while retaining the global
+  `WithinScope` check (and proving that check redundant whenever `K ≤ S`), and
+  witness the exact soundness boundaries for identity-observing formulas
+  (Boundary A) and dropping the global check when `K > S` (Boundary B).
 
 Follow the [k-induction contract](behavioral-k-induction.md).
 

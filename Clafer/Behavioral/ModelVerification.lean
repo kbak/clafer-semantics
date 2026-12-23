@@ -53,6 +53,14 @@ def ofPred (p : S → Prop) : DetMonitor S where
   mStep _ _ _ := PUnit.unit
   out s _ := p s
 
+/-- Deterministic 1-step relational monitor: outputs `True` at `t = 0` and
+`rel (σ t) (σ (t + 1))` at `t + 1` (zero nondeterministic prophecy). -/
+def ofStep (rel : S → S → Prop) : DetMonitor S where
+  Aux := PropBox.{u}
+  m0 _ := PropBox.mk True
+  mStep s _ s' := PropBox.mk (rel s s')
+  out _ q := q.val
+
 def not (M : DetMonitor S) : DetMonitor S where
   Aux := M.Aux
   m0 := M.m0
@@ -233,6 +241,15 @@ theorem eval_forallFamily {I : Type u} (M : I → DetMonitor S)
   rw [detSeq_forallFamily]
   rfl
 
+-- [proof->req~behavioral-k-induction~1]
+theorem eval_ofStep (rel : S → S → Prop) (σ : Nat → S) (t : Nat) :
+    (ofStep rel).eval σ t ↔ match t with | 0 => True | t + 1 => rel (σ t) (σ (t + 1)) := by
+  cases t <;> rfl
+
+theorem forall_eval_ofStep (rel : S → S → Prop) (σ : Nat → S) :
+    (∀ t, (ofStep rel).eval σ t) ↔ ∀ t, rel (σ t) (σ (t + 1)) :=
+  (forall_congr' (eval_ofStep rel σ)).trans (SafetyDuality.forall_oneStep_iff_delayed rel σ).symm
+
 end DetMonitor
 
 -- [impl->req~behavioral-k-induction~1]
@@ -325,6 +342,7 @@ inductive SafetySpec (A D : Nat → Type) (C : Type) (U : Type u) where
   | lifetimeWeakUntil (contexts : TraceState C U → Set U) (a b : Core A D 0)
       (ha : CoreFragments.IsPastOnly a) (hb : CoreFragments.IsPastOnly b)
   | finallySpec (contexts : TraceState C U → Set U) (body : Core A D 0) (hp : CoreFragments.IsPastOnly body)
+  | oneStep (contexts : TraceState C U → Set U) (body : Core A D 0) (hb : CoreFragments.IsOneStep body)
   | conj (s₁ s₂ : SafetySpec A D C U)
 
 namespace SafetySpec
@@ -352,6 +370,9 @@ noncomputable def Holds (ids : Identities C U) (O : StateLocalObs A D C U)
       ∀ t x, x ∈ ctx (σ t) → x ∈ (σ t).live →
         (toTrace ids σ).Ends t x →
           body.eval (toTrace ids σ) (O.toObservation (toTrace ids σ)) (.closed x) t
+  | .oneStep ctx body _ =>
+      ∀ t x, x ∈ ctx (σ t) → x ∈ (σ t).live →
+        body.eval (toTrace ids σ) (O.toObservation (toTrace ids σ)) (.closed x) t
   | .conj s₁ s₂ => s₁.Holds ids O σ ∧ s₂.Holds ids O σ
 
 /-- Compile a `SafetySpec` into a deterministic `DetMonitor` whose
@@ -391,6 +412,9 @@ noncomputable def compile (ids : Identities C U) (O : StateLocalObs A D C U) :
         let alive : DetMonitor (TraceState C U) := .ofPred (fun s => x ∈ s.live)
         let m := compilePastDet ids O body hp (.closed x)
         .or (.not (.and g.previous (.not alive))) m.previous)
+  | .oneStep ctx body hb =>
+      DetMonitor.ofStep (fun s s' => ∀ x, x ∈ ctx s → x ∈ s.live →
+        SafetyDuality.evalCoreOneStep ids O body hb (.closed x) s s')
   | .conj s₁ s₂ => (s₁.compile ids O).and (s₂.compile ids O)
 
 -- [proof->req~behavioral-k-induction~1]
@@ -519,6 +543,13 @@ theorem compile_exact (ids : Identities C U) (O : StateLocalObs A D C U)
       (fun j => body.eval (toTrace ids σ) (O.toObservation (toTrace ids σ)) (.closed x) j)).symm.trans
       ⟨fun h t hctx hlive hends => h t ⟨hctx, hlive⟩ hends,
         fun h t ⟨hctx, hlive⟩ hends => h t hctx hlive hends⟩
+  | oneStep ctx body hb =>
+    refine (DetMonitor.forall_eval_ofStep
+      (fun s s' => ∀ x, x ∈ ctx s → x ∈ s.live →
+        SafetyDuality.evalCoreOneStep ids O body hb (.closed x) s s') σ).trans ?_
+    exact forall_congr' fun t => forall_congr' fun x =>
+      imp_congr Iff.rfl (imp_congr Iff.rfl
+        (SafetyDuality.evalCoreOneStep_iff ids O σ body hb (.closed x) t))
   | conj s₁ s₂ ih₁ ih₂ =>
     simp only [compile, Holds, eval_and_iff, forall_and, ih₁, ih₂]
 
@@ -643,6 +674,28 @@ theorem ofFinally_holds_iff (ids : Identities C U) (obs : StateLocalPartialObs A
     have ⟨hdef, htr⟩ := h t x hctx hlive
     exact (Formula.checkedCore_agrees τ (obs.toPartial τ) inner true (.closed x) t).mpr
       ⟨hdef hends, htr hends⟩
+
+-- [impl->req~behavioral-k-induction~1]
+/-- Syntactic `SafetySpec` compiled from any `IsOneStep` surface assertion
+(arbitrary Boolean connectives, nested state-local `let`, and quantifiers over
+state-local subformulas at `t` and `X (stateLocal)` subformulas across `(t, t + 1)`),
+lowering strict `Defined` and signed T2 parent-lifetime truth via `Formula.checkedCore`. -/
+noncomputable def ofOneStep (ctx : TraceState C U → Set U) (body : Formula A D 0)
+    (hb : SafetyDuality.IsOneStep body) :
+    SafetySpec (CheckedAtom A D) D C U :=
+  .oneStep ctx (body.checkedCore true) (SafetyDuality.checkedCore_isOneStep body true hb)
+
+-- [proof->req~behavioral-k-induction~1]
+/-- Exact bridge from any `IsOneStep` surface assertion (including `let`-captured
+1-step guarded assertions like `let s = x.dref in ((g && s > 0) => X (x < s))`
+and `X p => X q`) to `SafetySpec.ofOneStep`. -/
+theorem ofOneStep_holds_iff (ids : Identities C U) (obs : StateLocalPartialObs A D C U)
+    (ctx : TraceState C U → Set U) (body : Formula A D 0) (hb : SafetyDuality.IsOneStep body)
+    (τ : Trace C U) (hids : τ.identities = ids) :
+    (SafetySpec.ofOneStep ctx body hb).Holds ids obs.checked (ofTrace τ) ↔
+      (⟨fun τ' t => ctx (ofTrace τ' t), body⟩ : Properties.Constraint C A D U).Holds τ (obs.toPartial τ) := by
+  rw [← Properties.Constraint.core_iff, ofOneStep, Holds, toTrace_ofTrace_eq ids τ hids, obs.checked_toObservation]
+  rfl
 
 end SafetySpec
 
@@ -1340,6 +1393,36 @@ theorem compiled_behavioral_kInduction_asserts {I : Type u} (m : Structural.Core
     {τ | τ.identities = ids} (fun _ h => h)
     base BehavioralState.state (behavioralSystem_exactBase_fixedPool m ids declared scopes).toSoundBase
     cs a spec hspec_imp hcong hbase_k hstep_k τ hdom hsat
+
+-- [proof->req~behavioral-k-induction~1]
+/-- End-to-end deterministic k-induction yielding `Properties.Model.Asserts`
+directly on `scopedBehavioralModel` for any `IsOneStep` surface assertion
+(`let`-captured guarded `X`, `X p => X q`, nested `let`, quantifiers, and
+arbitrary Boolean connectives), compiling into `DetMonitor.ofStep` over
+arbitrary (possibly infinite) state spaces with no `[Fintype]` requirement. -/
+theorem compiled_behavioral_oneStep_kInduction_asserts {I : Type u} (m : Structural.Core k)
+    (ids : Identities (Fin k) U) (declared : Fin k → Set Modifiers.Modifier)
+    (scopes : Fin k → Option Nat)
+    (obs : StateLocalPartialObs A D (Fin k) U)
+    (cs : I → StateLocalConstraint (Fin k) A D U)
+    (ctx : TraceState (Fin k) U → Set U) (body : Formula A D 0)
+    (hb : SafetyDuality.IsOneStep body)
+    {obsProj : _ → O} {depth : Nat} :
+    let base := behavioralSystem m ids declared scopes
+    let tsModel := compileModelSystem ids obs base BehavioralState.state cs
+    let spec := SafetySpec.ofOneStep ctx body hb
+    let mon := spec.compile ids obs.checked
+    let ts := tsModel.extendDet (fun p => mon.m0 p.1.state) (fun p q p' => mon.mStep p.1.state q p'.1.state)
+    let P := fun r => mon.out r.1.1.state r.2
+    ts.ObsCongruence P obsProj →
+    ts.BaseHolds P depth →
+    ts.SimpleStepObs obsProj P depth →
+    (scopedBehavioralModel m ids declared scopes obs cs).Asserts
+      ⟨fun τ' t => ctx (ofTrace τ' t), body⟩ :=
+  compiled_behavioral_kInduction_asserts m ids declared scopes obs cs
+    ⟨fun τ' t => ctx (ofTrace τ' t), body⟩
+    (SafetySpec.ofOneStep ctx body hb)
+    (fun τ hids hspec => (SafetySpec.ofOneStep_holds_iff ids obs ctx body hb τ hids).mp hspec)
 
 /-- End-to-end BMC counterexample certification yielding `Properties.Model.Counterexample`
 directly on `scopedBehavioralModel` for `IsPositiveSafety` constraints. -/

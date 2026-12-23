@@ -153,6 +153,137 @@ infinite traces over a fixed identity pool `ids` to `System`:
   equivalence with `m.WellFormed ∧ Structural.Valid m τ ∧ Modifiers.Holds m τ declared ∧ WithinScope m.toEffectiveCore τ scopes`
   over the fixed identity pool `ids`.
 
+### Temporal per-parent capacity bounds and slot-pool restriction under T1 scopes
+
+Because T1 `WithinScope` bounds trace-wide identities (`EverLive`) rather than
+simultaneous population per state, a naive per-parent slot allocator gives
+every parent slot `scope(d)` candidate child slots (leading to $O(N^3)$ slot
+explosion on multi-agent hierarchies). Three dedicated modules—keeping
+[`TraceSystem.lean`](../Clafer/Behavioral/TraceSystem.lean) minimal—formalize
+per-parent `EverLiveUnder` counting bounds, renaming-based slot-pool
+restriction, and single-leaf quotienting:
+
+1. **Per-parent cardinality bounds ([`CapacityBounds.lean`](../Clafer/Behavioral/CapacityBounds.lean)):**
+   `EverLiveUnder m τ d p` tracks all `d`-identities ever live under parent `p`
+   (pairwise disjoint across distinct parents under T1 fixed-parent identities
+   via `everLiveUnder_disjoint`):
+   - **Theorem 1 — static `final` under static parent chain:**
+     `StaticFinalChain` characterizes declarations whose concrete subtypes have
+     a `final` chain back to the permanent synthetic root
+     (`staticFinalChain_always_live`). When `d` is effectively `final` under a
+     `StaticFinalChain` parent `c`,
+     `final_staticParent_everLiveUnder_eq_heads_zero` proves
+     `EverLiveUnder d p = heads 0 d p` and `final_staticParent_capacity_le`
+     proves `(EverLiveUnder d p).encard ≤ min(scope(d), card.high(d))` on every
+     valid trace.
+   - **Theorem 2 — pigeonhole bound for mandatory / `initial`-forced children:**
+     General initial-parent extraction lemmas
+     (`exists_initial_parents_of_lower`, `exists_initial_parents_of_root_lower`,
+     `exists_initial_parents_of_staticFinalChain_lower`,
+     `exists_initial_parents_of_parent_set`) construct a finite set `P₀` of
+     `M` distinct parents live at `t = 0`, each owning at least `l ≥ 1` live
+     `d`-children at `t = 0` (via `heads_encard_ge_lower` from `card.low ≥ l`
+     or `heads_encard_ge_one_of_initial` from `initial` with `l = 1`).
+     `pigeonhole_capacity_le` (and combined wrappers
+     `pigeonhole_capacity_le_of_lower_parents`,
+     `pigeonhole_capacity_le_of_initial_parents`) then bounds every parent `p`
+     to `scope(d) - (M - 1) * l` (and `pigeonhole_capacity_outside_le` bounds
+     `p ∉ P₀` to `scope(d) - M * l`), without requiring an extra `M * l ≤ S`
+     side hypothesis. At exact saturation (`scope(d) = M`, `l = 1`),
+     `pigeonhole_saturated_fixed` and
+     `pigeonhole_saturated_fixed_of_lower_parents` prove every `p ∈ P₀` owns
+     capacity `1`, every `p ∉ P₀` owns `∅`, and whenever `card.low ≥ 1`
+     containment is statically fixed (`p ∈ τ.live t → heads t d p = heads 0 d p`,
+     matching non-`var` in Alloy).
+2. **Pool-restriction soundness via renaming invariance ([`CapacityPoolRestriction.lean`](../Clafer/Behavioral/CapacityPoolRestriction.lean)):**
+   Counting bounds on `EverLiveUnder` alone do not yet show that a smaller
+   identity pool yields the same verification results (a trace in a larger pool
+   can satisfy the count bound while using identities outside the reduced slot
+   allocation). `CapacityPoolRestriction.lean` bridges that gap directly:
+   - `CarrierEmbedding (EverAlive τ) ids₁ ids₂` and `transportTrace` transport
+     any trace `τ` along a type- and parent-preserving injection on its
+     `EverAlive` carrier, preserving `Structural.Valid`, `Modifiers.Holds`,
+     `WithinScope`, and any `EmbeddingEquivariantObs` /
+     `EmbeddingEquivariantContext` formula (`transportTrace_structuralValid`,
+     `transportTrace_modifiersHolds`, `transportTrace_withinScope`,
+     `transportTrace_constraint_holds_iff`), instantiated concretely for
+     `Observation.sets` (`transportTrace_sets_equivariantObs`,
+     `transportTrace_root_context`, `transportTrace_nested_context`).
+   - `exists_liveEmbedding_of_perParentCap` constructs a `CarrierEmbedding` from
+     any valid trace satisfying per-parent capacity bounds `cap : Fin k → Option Nat`
+     into any target pool supplying at least `cap d` slots per parent
+     (`HasPerParentSlots`, with `HasUnboundedSlots` for uncapped declarations)
+     by recursion on finite containment-tree depth (`HasDepth`).
+   - `sets_pool_restriction_asserts_and_possible_iff` and
+     `sets_any_pool_equivalence_iff` prove exact `Model.Asserts` and
+     `Model.Possible` equivalence between an arbitrary full pool `ids₁` and a
+     reduced slot pool `ids₂` for `Observation.sets` constraints, with direct
+     corollaries `final_staticParent_pool_restriction_iff` (Theorem 1) and
+     `pigeonhole_pool_restriction_iff` (Theorem 2). For
+     `PartialObservation.primitives`, the generic transport theorem
+     `transportTrace_constraint_holds_iff` applies whenever the embedding
+     preserves `IntegerRealization.encode` on primitive declarations (which is
+     automatic when primitive domains are left unreduced).
+3. **Theorem 3 — single-leaf canonical quotient and syntactic observation bridges ([`LeafQuotient.lean`](../Clafer/Behavioral/LeafQuotient.lean)):**
+   `SingleLeaf m d c` covers both `0..1` optional and `1..1` mandatory single
+   concrete leaves (`card.high ≤ 1`, no subtypes, no children under any
+   supertype, no outgoing or incoming references). Given a canonical
+   1-slot-per-parent assignment `LeafCanon`, `collapseLeaf` collapses each
+   parent's live `d`-child to `canon.slot p`. It preserves `Structural.Valid`
+   including `xor`/`or` groups (`collapseLeaf_structuralValid`), preserves
+   `Modifiers.Holds` (`collapseLeaf_modifiersHolds`), weakly shrinks `EverLive`
+   on every declaration preserving `WithinScope` (`collapseLeaf_everLive_le`,
+   `collapseLeaf_withinScope`), preserves presence, per-parent cardinality, and
+   global `#d` (`collapseLeaf_heads_nonempty_iff`,
+   `collapseLeaf_heads_encard_eq`, `collapseLeaf_extent_encard_eq`), and
+   achieves `SingleSlotCap` (`≤ 1` per parent) and `CanonicalLeaf`.
+   - **Positive answer to the shared-scope starvation question:** allocating
+     **one canonical slot per parent *plus* retaining the global T1
+     `WithinScope` check on `d` is always sound** for leaf-unobservable
+     assertions and scenarios—even when `K > S`, where multiple parents contend
+     for a smaller shared scope (`leaf_quotient_asserts_and_possible_iff_on`,
+     `leaf_quotient_asserts_and_possible_iff`). Because collapsing never
+     increases `EverLive d`, shared-scope starvation cannot break equivalence
+     while the global scope check is kept. Moreover, whenever
+     `scopes c = some K`, `scopes d = some S`, and `K ≤ S`,
+     `canonicalLeaf_drop_leaf_scope_iff` proves that the global `everAlive`
+     check on `d` is redundant and can be dropped.
+   - **Syntactic observation bridges:** rather than stopping at the abstract
+     semantic hypothesis `LeafUnobservableObs`, `LeafQuotient.lean` defines
+     compiler-checkable syntactic predicates (`LeafFreeSetExpr`,
+     `LeafCountableSetExpr`, `LeafUnobservableSetAtom`,
+     `LeafUnobservableSetFormula`, `LeafFreeCollectionExpr`,
+     `LeafUnobservableIntExpr`, `LeafFreeCollectionList`,
+     `LeafUnobservablePrimAtom`, `LeafUnobservablePrimFormula`,
+     `LeafFreeAttachment`) covering `some p.d`, `no p.d`, `one p.d`,
+     `lone p.d`, `some d`, `no d`, `#(p.d)`, `#d`, arithmetic, and folds over
+     leaf-free collections while forbidding `d`-identity equality/subset and
+     quantifying/`letSet`-binding `d`. `leafUnobservableObsOn_sets`,
+     `leafUnobservableObsOn_primitives`,
+     `leaf_quotient_sets_asserts_and_possible_iff`, and
+     `leaf_quotient_primitives_asserts_and_possible_iff` prove exact
+     `Model.Asserts` and `Model.Possible` equivalence directly for real
+     `Observation.sets` and `PartialObservation.primitives` formulas.
+     Remaining syntactic gap: `LeafCountableSetExpr` admits direct `extent d`,
+     `thisStep (.child d)`, and `nav e (.child d)` (for leaf-free `e`), but
+     not compound set operations (`union`/`inter`/`diff`) over `d`-valued
+     expressions.
+   - **Exact soundness boundaries:** equivalence fails **only** when (A) leaf
+     identities are observable or (B) the global `WithinScope` check on `d` is
+     dropped with `K > S`. Both boundaries, plus ADS-5 reduced-pool
+     equivalence (`ads5_reduced_pool_asserts_and_possible_iff`, collapsing
+     306 slots in `Ads5Obj 5 5` to 66 slots in `Ads5Obj 1 1`) and syntactic
+     `sets`/`primitives` leaf-quotient witnesses
+     (`cap2_leaf_quotient_sets_and_primitives_witness`), are kernel-checked in
+     [`CapacityBoundsExamples.lean`](../Clafer/Behavioral/CapacityBoundsExamples.lean):
+     `cap2_leaf_collapse_and_identity_observability_boundary` (Boundary A,
+     using the concrete identity-observing `Observation.sets` formula
+     `obsTwoDistinctWaitsFormula` on `twoWaitTrace`, which holds on
+     `twoWaitTrace` yet fails on every `SingleSlotCap` trace) and
+     `cap2_drop_global_scope_unsound_when_K_gt_S` (Boundary B, showing
+     `overScopeTrace` violates global `WithinScope` when `K = 2 > 1 = S`
+     despite satisfying `CanonicalLeaf`).
+
 ## Compositional temporal testers, safety duality, and model verification
 
 The temporal-tester compiler and end-to-end verification theorems are split
@@ -223,10 +354,36 @@ across [`TemporalTester.lean`](../Clafer/Behavioral/TemporalTester.lean) and
     `Core` formula into an exact deterministic `DetMonitor` (`extendDet`).
   - `SafetySpec.compile` and `SafetySpec.compile_exact` deterministically
     compile past, `lifetimeNext`, `lifetimeAlways`, `lifetimeWeakUntil`,
-    `finallySpec`, and conjunction assertions, with exact surface-formula bridges
-    `ofPast_holds_iff`, `ofNext_holds_iff`, `ofAlways_holds_iff`,
-    `ofWeakUntil_holds_iff`, and `ofFinally_holds_iff` covering strict `Defined`
-    and signed truth together.
+    `finallySpec`, `oneStep` (`DetMonitor.ofStep`), and conjunction assertions,
+    with exact surface-formula bridges `ofPast_holds_iff`, `ofNext_holds_iff`,
+    `ofAlways_holds_iff`, `ofWeakUntil_holds_iff`, `ofFinally_holds_iff`, and
+    `ofOneStep_holds_iff` covering strict `Defined` and signed truth together.
+  - **1-step relational guarded safety under `let` and quantifiers (`SafetyDuality.IsOneStep`, `CoreFragments.IsOneStep`):**
+    `SafetyDuality.IsOneStep` / `IsStateLocal` (with computable `Bool` decision
+    procedures `isOneStep` / `isStateLocal` and equivalences `isOneStep_iff` /
+    `isStateLocal_iff`) cover arbitrary Boolean connectives (`!`, `&&`, `||`,
+    `=>`, `iff`, `xor`, `ite`), nested state-local `let` bindings, and
+    quantifiers (`all`, `some`, `no`, `one`, `lone`) over state-local
+    subformulas at frame `t` and `X (stateLocal)` subformulas across `(t, t + 1)`
+    under the same captured environment and T2 `parentPresent(t + 1)` guard.
+    `checkedCore_isOneStep` lowers every `IsOneStep` surface formula into the
+    syntactic `CoreFragments.IsOneStep` fragment (also carrying computable
+    `isOneStep` / `isStateLocal` checkers). `SafetyDuality.evalCoreOneStep` and
+    the direct surface evaluators `evalOneStepDefined`, `evalOneStepRaw`,
+    `evalOneStepDenote`, and `evalOneStepSatisfies` (with `evalStateLocal*`
+    specialized at `s' := s`) are proved exact by `evalCoreOneStep_iff`,
+    `evalOneStepDefined_iff`, `evalOneStepRaw_iff`, `evalOneStepDenote_iff`,
+    `evalOneStepSatisfies_iff`, `evalCoreOneStep_checkedCore_iff`, and
+    `forall_oneStep_surface_iff_delayed`. Syntactic `SafetySpec.oneStep`
+    compiles into `DetMonitor.ofStep` (whose auxiliary state is a `PropBox`
+    initialized to `True` and updated to the adjacent-step verdict by `mStep`),
+    and `SafetySpec.ofOneStep` + `compiled_behavioral_oneStep_kInduction_asserts`
+    yield `Properties.Model.Asserts` on `scopedBehavioralModel` via
+    `kInduction_obs_sound` over arbitrary (possibly infinite, e.g., unbounded
+    `Int`) state spaces with no `[Fintype]` hypothesis (unlike
+    `compiled_behavioral_l2s_asserts`, which requires `[Fintype O]`).
+    `StateLocalPartialObs.primitives` (`primitives_toPartial`) connects
+    `PartialObservation.primitives` directly to this state-local pipeline.
 - **Composed model verification and fixed-pool `Properties.Model` bridges (`ModelVerification.lean`):**
   - `compileModel_soundAbstraction` derives `SoundAbstraction` for
     `compileModelSystem` on arbitrary Clafer model constraints;
@@ -274,6 +431,7 @@ kernel (verified instead via unit, differential, and corpus tests):
 | Component (`org.clafer.z3`) | Lean counterpart | Remaining implementation correspondence obligation |
 | --- | --- | --- |
 | `StructuralEncoder` + `TemporalTester` T1 `everAlive` latches | `structuralSystem_exactBase`, `scopedSystem_exactBase`, `behavioralSystem_exactBase` | Bit-exact lowering of Clafer IR structural rules, effective modifiers, slot allocation, inheritance/reference tables, and monotone `everAlive` cardinality bounds into Z3 formulas. |
+| Per-parent temporal slot allocator (`SlotAllocator` / reduced pools) | `final_staticParent_pool_restriction_iff`, `pigeonhole_pool_restriction_iff`, `leaf_quotient_sets_asserts_and_possible_iff`, `leaf_quotient_primitives_asserts_and_possible_iff`, `canonicalLeaf_drop_leaf_scope_iff` | Checking `StaticFinalChain`, initial-parent lower multiplicity, `SingleLeaf`, and syntactic leaf-unobservability predicates on the IR before reducing per-parent slot counts or omitting the global `everAlive` latch when `K ≤ S`; retaining the global `everAlive` latch whenever `K > S` and preserving `IntegerRealization` encodings on primitive declarations. |
 | `TemporalTester` (`compileFormula`, `fairnessSignals`) | `compileCore_canonical`, `compileCore_exact_fair`, `compileCore_positiveSafety_sound` | Java AST traversal (`Ir.Expr` → Z3 `BoolExpr` latches and T2-guarded Büchi fairness signals) matches `Formula.checkedCore` and `compileCore` on the finite-variable fragment supported by `clafer-z3` (where `letSet` is restricted to finite-set expansion and 1-step captures, unlike Lean's semantic `Set U`-indexed `CoreTester.letSet`). |
 | `TemporalTester.sameObservableState` (`hasPrev`, `prevFrame0`) | `prevHistorySystem_obsCongruence`, `prevHistorySystem_lasso_loop_ge_one` | Tracking `usesCapturedPrevious` whenever a non-state-local `previous` occurs and comparing every live observable slot, `everAlive` latch, registered tester latch, and predecessor observation in simple-path and loop-closure formulas. |
 | `TemporalTester.compileStepLatch` | `edgeLatchSystem_isRun_iff`, `edgeLatchSystem_lasso_boundary`, `edgeLatchSystem_nestedNext_lasso_boundary` | Routing captured `X` expressions (`let`, symbolic/primitive quantifier, value-level `default`) through registered 1-step truth/definedness latches without unconstrained terminal boundary variables and rejecting unsupported multi-step captures as `INCONCLUSIVE`. |
@@ -342,7 +500,21 @@ kernel (verified instead via unit, differential, and corpus tests):
   (`buchiTrap_l2s_proves_fair_safety`) and infinite-state fair-lasso
   certification (`buchiReturnInf_l2s_certifies_fair_counterexample`),
   captured-`previous` history congruence and lasso regressions
-  (`prevRepro_*`, `prevDecrease_noInitPath2_and_no_lasso`), and captured-`next`
+  (`prevRepro_*`, `prevDecrease_noInitPath2_and_no_lasso`), captured-`next`
   registered 1-step edge latch loop-boundary regressions
   (`capturedNext_registered_prevents_bogus_lasso`,
-  `capturedNext_unregistered_admits_bogus_loop`).
+  `capturedNext_unregistered_admits_bogus_loop`), and end-to-end 1-step guarded
+  safety witnesses over `scopedBehavioralModel` and `StateLocalPartialObs.primitives`
+  (`compiled_adsDecel_oneStep_asserts`, `adsDecelTrace_satisfies_model`,
+  `adsDecel_concrete_steps_and_absent_speed`, `oneStep_t2_cancellation_and_next_imp`,
+  `oneStep_nested_all_let_ite_two_element`).
+- [`CapacityBoundsExamples.lean`](../Clafer/Behavioral/CapacityBoundsExamples.lean)
+  and [`tests/behavioral_capacity_bounds.lean`](../tests/behavioral_capacity_bounds.lean)
+  kernel-check ADS-5 static `final`-chain capacity, saturated and slack
+  pigeonhole bounds, reduced-pool `Asserts`/`Possible` equivalence
+  (`ads5_reduced_pool_asserts_and_possible_iff`), syntactic `Observation.sets`
+  and `PartialObservation.primitives` single-leaf quotient witnesses
+  (`cap2_leaf_quotient_sets_and_primitives_witness`), Boundary A identity
+  observability (`cap2_leaf_collapse_and_identity_observability_boundary`), and
+  Boundary B `K > S` global-scope omission
+  (`cap2_drop_global_scope_unsound_when_K_gt_S`).
