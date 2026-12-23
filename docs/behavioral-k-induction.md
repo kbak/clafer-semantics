@@ -223,10 +223,23 @@ across [`TemporalTester.lean`](../Clafer/Behavioral/TemporalTester.lean) and
     `Core` formula into an exact deterministic `DetMonitor` (`extendDet`).
   - `SafetySpec.compile` and `SafetySpec.compile_exact` deterministically
     compile past, `lifetimeNext`, `lifetimeAlways`, `lifetimeWeakUntil`,
-    `finallySpec`, and conjunction assertions, with exact surface-formula bridges
-    `ofPast_holds_iff`, `ofNext_holds_iff`, `ofAlways_holds_iff`,
-    `ofWeakUntil_holds_iff`, and `ofFinally_holds_iff` covering strict `Defined`
-    and signed truth together.
+    `finallySpec`, `oneStep` (`DetMonitor.ofStep`), and conjunction assertions,
+    with exact surface-formula bridges `ofPast_holds_iff`, `ofNext_holds_iff`,
+    `ofAlways_holds_iff`, `ofWeakUntil_holds_iff`, `ofFinally_holds_iff`, and
+    `ofOneStep_holds_iff` covering strict `Defined` and signed truth together.
+  - **1-step relational guarded safety under `let` and quantifiers (`SafetyDuality.IsOneStep`):**
+    `SafetyDuality.evalOneStepDefined`, `evalOneStepDenote`, and
+    `evalOneStepSatisfies` (proved exact by `evalOneStepSatisfies_iff` and
+    `forall_oneStep_surface_iff_delayed`) cover arbitrary Boolean connectives
+    (`!`, `&&`, `||`, `=>`, `iff`, `xor`, `ite`), nested state-local `let`
+    bindings, and quantifiers (`all`, `some`, `no`, `one`, `lone`) over
+    state-local subformulas at frame `t` and `X (stateLocal)` subformulas across
+    `(t, t + 1)` under the same captured environment and T2 `parentPresent(t + 1)`
+    guard. `SafetySpec.ofOneStep` and `compiled_behavioral_oneStep_kInduction_asserts`
+    compile these assertions (including ADS guarded deceleration
+    `let s = Ego.speed.dref in ((Ego.mode.mrmActive && s > 0) => X (Ego.speed < s))`
+    and `X p => X q`) directly into deterministic `k = 1` safety induction on
+    infinite-state (`Int`/`Real`) models without falling back to finite-state `l2s`.
 - **Composed model verification and fixed-pool `Properties.Model` bridges (`ModelVerification.lean`):**
   - `compileModel_soundAbstraction` derives `SoundAbstraction` for
     `compileModelSystem` on arbitrary Clafer model constraints;

@@ -68,6 +68,12 @@ compositional temporal-tester verification foundation. -/
 #check Clafer.Behavioral.TemporalTester.SafetyDuality.forall_finally_iff
 #check Clafer.Behavioral.TemporalTester.SafetyDuality.forall_defined_eventually_iff
 #check Clafer.Behavioral.TemporalTester.SafetyDuality.forall_defined_strongUntil_iff
+#check Clafer.Behavioral.TemporalTester.SafetyDuality.isOneStep_of_isStateLocal
+#check Clafer.Behavioral.TemporalTester.SafetyDuality.evalOneStepDefined_iff
+#check Clafer.Behavioral.TemporalTester.SafetyDuality.evalOneStepDenote_iff
+#check Clafer.Behavioral.TemporalTester.SafetyDuality.evalOneStepSatisfies_iff
+#check Clafer.Behavioral.TemporalTester.SafetyDuality.forall_oneStep_iff_delayed
+#check Clafer.Behavioral.TemporalTester.SafetyDuality.forall_oneStep_surface_iff_delayed
 #check Clafer.Behavioral.TemporalTester.CoreFragments.relaxLiveness_sound_monotone
 #check Clafer.Behavioral.TemporalTester.compileCore_canonical
 #check Clafer.Behavioral.TemporalTester.compileCore_exact_fair
@@ -81,6 +87,9 @@ compositional temporal-tester verification foundation. -/
 #check Clafer.Behavioral.ModelVerification.SafetySpec.ofAlways_holds_iff
 #check Clafer.Behavioral.ModelVerification.SafetySpec.ofWeakUntil_holds_iff
 #check Clafer.Behavioral.ModelVerification.SafetySpec.ofFinally_holds_iff
+#check Clafer.Behavioral.ModelVerification.SafetySpec.ofOneStep_holds_iff
+#check Clafer.Behavioral.ModelVerification.DetMonitor.eval_ofStep
+#check Clafer.Behavioral.ModelVerification.DetMonitor.forall_eval_ofStep
 #check Clafer.Behavioral.ModelVerification.compileModel_soundAbstraction
 #check Clafer.Behavioral.ModelVerification.compileModel_exactAbstraction
 #check Clafer.Behavioral.ModelVerification.compiled_kInduction_proves_safety
@@ -96,6 +105,7 @@ compositional temporal-tester verification foundation. -/
 #check Clafer.Behavioral.ModelVerification.scopedSystem_exactBase
 #check Clafer.Behavioral.ModelVerification.behavioralSystem_exactBase
 #check Clafer.Behavioral.ModelVerification.compiled_behavioral_kInduction_asserts
+#check Clafer.Behavioral.ModelVerification.compiled_behavioral_oneStep_kInduction_asserts
 #check Clafer.Behavioral.ModelVerification.compiled_behavioral_bmc_counterexample
 #check Clafer.Behavioral.ModelVerification.compiled_behavioral_scenario_not_possible
 #check Clafer.Behavioral.ModelVerification.compiled_behavioral_l2s_asserts
@@ -136,3 +146,6 @@ compositional temporal-tester verification foundation. -/
 #check Clafer.Behavioral.KInductionExamples.capturedNext_registered_prevents_bogus_lasso
 #check Clafer.Behavioral.KInductionExamples.capturedNext_unregistered_admits_bogus_loop
 #check Clafer.Behavioral.KInductionExamples.compiled_behavioral_primitive_root_asserts
+#check Clafer.Behavioral.KInductionExamples.adsDecel_oneStep_kInduction_proves
+#check Clafer.Behavioral.KInductionExamples.oneStep_t2_cancellation_and_next_imp
+#check Clafer.Behavioral.KInductionExamples.oneStep_nested_all_let_ite_and_undef_guard

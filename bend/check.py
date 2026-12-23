@@ -774,6 +774,51 @@ def check_behavioral_let_rewrite(command, environment, out):
     run_slice(BEHAVIORAL_LET_REWRITE_SPEC, command, environment, out)
 
 
+BEHAVIORAL_GUARDED_SAFETY_SPEC = SliceSpec(
+    name='behavioral_guarded_safety',
+    label='Clafer/Behavioral/GuardedSafety 1-step relational safety duality under let/Boolean guards with T2 cancellation',
+    directory='Clafer/Behavioral/GuardedSafety',
+    modules=(
+        'GuardedSafety.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'next_t2_cancelled_def',
+        'next_t2_cancelled_denote',
+        'neg_next_t2_cancelled',
+        'next_imp_t2_cancelled',
+        'undef_guard_rejected',
+        'ads_decel_step_sound',
+        'monitor_step_delayed_equations',
+        'neg_next_parent_dead_cancelled',
+        'observations',
+    ),
+    expected=[1, 0, 1, 1, 0, 0, 1, 1],
+    mutated=[1, 0, 0, 1, 0, 0, 1, 1],
+    mutation_file='Clafer/Behavioral/GuardedSafety/Candidate.bend',
+    mutation_before='def preserve_t2_signed_next() -> Bool:\n  True{}',
+    mutation_after='def preserve_t2_signed_next() -> Bool:\n  False{}',
+    mutation_location='neg_next_parent_dead_cancelled',
+    lean_oracle='tests/bend_behavioral_guarded_safety_comparison.lean',
+    mutant_files=(
+        'GuardedSafety.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{TemporalTester,ModelVerification,KInductionExamples}',
+)
+
+
+# [utest->req~behavioral-k-induction~1]
+def check_behavioral_guarded_safety(command, environment, out):
+    run_slice(BEHAVIORAL_GUARDED_SAFETY_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
@@ -788,6 +833,7 @@ SLICES = (
     check_behavioral_initializers,
     check_behavioral_verification,
     check_behavioral_let_rewrite,
+    check_behavioral_guarded_safety,
 )
 
 

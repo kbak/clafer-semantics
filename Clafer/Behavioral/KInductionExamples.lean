@@ -1449,4 +1449,288 @@ theorem compiled_behavioral_primitive_root_asserts :
     PrimitiveExpressionExamples.pool (fun _ => ∅) scopes obs cs a spec hspec_imp
     (ts.obsCongruence_id P) hbase_k hstep_k
 
+/-! ## 11. Let-captured 1-step guarded safety assertions (`SafetySpec.ofOneStep`) -/
+
+section OneStepGuardedSafetyExamples
+
+/-- Toy atoms for the unbounded-`Int` ADS deceleration model (`#433`):
+- `mrmActive`: state-local mode guard at frame `t`
+- `varPos i`: captured numeric variable `i` is `> 0`
+- `speedLtVar i`: current speed is strictly `<` captured variable `i`
+- `undefAtom`: strictly undefined partial atom (`none`) for D3 boundary tests. -/
+inductive AdsAtom : Nat → Type where
+  | mrmActive : AdsAtom n
+  | varPos (i : Fin n) : AdsAtom n
+  | speedLtVar (i : Fin n) : AdsAtom n
+  | speedLeVar (i : Fin n) : AdsAtom n
+  | varGtVar (i j : Fin n) : AdsAtom n
+  | pAtom : AdsAtom n
+  | qAtom : AdsAtom n
+  | undefAtom : AdsAtom n
+
+inductive AdsDomain : Nat → Type where
+  | egoSpeed : AdsDomain n
+  | egoLimit : AdsDomain n
+  | allAgents : AdsDomain n
+
+/-- Identities pool for the ADS deceleration witnesses:
+`inl 0` is synthetic root, `inl 1` is `Ego` (parent = root), `inl 2` is `Child`
+(parent = `Ego`, allowing T2 parent-death cancellation tests when `Ego` leaves `live`),
+`inr z` encodes unbounded mathematical integers `z : Int`. -/
+def adsIds : Identities (Fin 3) PrimitiveExpressionExamples.Object where
+  root := Sum.inl 0
+  directType := fun x => match x with
+    | Sum.inl 0 => 0
+    | Sum.inl _ => 1
+    | Sum.inr _ => 2
+  parent := fun x => match x with
+    | Sum.inl 0 => none
+    | Sum.inl 1 => some (Sum.inl 0)
+    | Sum.inl 2 => some (Sum.inl 1)
+    | Sum.inr _ => some (Sum.inl 0)
+
+/-- Current integer speed extracted from `s.deref 1 (Sum.inl 1)` (unique target). -/
+noncomputable def adsSpeedSet (s : TraceState (Fin 3) PrimitiveExpressionExamples.Object) :
+    Set PrimitiveExpressionExamples.Object :=
+  {y | s.deref 1 (Sum.inl 1) y}
+
+/-- State-local partial observation for the unbounded-`Int` ADS deceleration model. -/
+noncomputable def adsObs :
+    StateLocalPartialObs AdsAtom AdsDomain (Fin 3) PrimitiveExpressionExamples.Object where
+  atom := fun {n} a ρ s => by
+    classical
+    exact match a with
+      | .mrmActive => some (Sum.inl 2 ∈ s.live)
+      | .varPos i => some (∃ z : Int, ρ.lookup i = {Sum.inr z} ∧ 0 < z)
+      | .speedLtVar i => some (∀ y ∈ adsSpeedSet s, ∀ z : Int, ρ.lookup i = {Sum.inr z} →
+          ∃ v : Int, y = Sum.inr v ∧ v < z)
+      | .speedLeVar i => some (∀ y ∈ adsSpeedSet s, ∀ z : Int, ρ.lookup i = {Sum.inr z} →
+          ∃ v : Int, y = Sum.inr v ∧ v ≤ z)
+      | .varGtVar i j => some (∃ z w : Int, ρ.lookup i = {Sum.inr z} ∧ ρ.lookup j = {Sum.inr w} ∧ w < z)
+      | .pAtom => some (Sum.inl 1 ∈ s.live)
+      | .qAtom => some (Sum.inl 2 ∈ s.live)
+      | .undefAtom => none
+  domain := fun {n} d _ s =>
+    match d with
+    | .egoSpeed => some (adsSpeedSet s)
+    | .egoLimit => some {Sum.inr 10}
+    | .allAgents => some {Sum.inl 1}
+
+/-- The ADS TOR/deceleration assertion from #433:
+`let s = Ego.speed.dref in ((Ego.mode.mrmActive && s > 0) => X (Ego.speed < s))`. -/
+def adsDecelAssertion : Formula AdsAtom AdsDomain 0 :=
+  .letSet .egoSpeed
+    (.implies (.and (.atom .mrmActive) (.atom (.varPos 0)))
+      (.next (.atom (.speedLtVar 0))))
+
+theorem adsDecelAssertion_isOneStep : SafetyDuality.IsOneStep adsDecelAssertion :=
+  ⟨⟨trivial, trivial⟩, trivial⟩
+
+/-- Unbounded-`Int` ADS transition system: `speed : Int` can take any nonnegative value
+(infinite state space), and whenever `mrmActive` holds (`Sum.inl 2 ∈ s.live`) with
+`speed > 0`, the next state strictly decelerates (`v' < v`). -/
+def adsDecelSystem : System (TraceState (Fin 3) PrimitiveExpressionExamples.Object) where
+  init s :=
+    Sum.inl 0 ∈ s.live ∧ Sum.inl 1 ∈ s.live ∧
+    ∃ v : Int, 0 ≤ v ∧ adsSpeedSet s = {Sum.inr v}
+  trans s s' :=
+    Sum.inl 0 ∈ s.live ∧ Sum.inl 0 ∈ s'.live ∧
+    Sum.inl 1 ∈ s.live ∧ Sum.inl 1 ∈ s'.live ∧
+    ∃ v v' : Int,
+      adsSpeedSet s = {Sum.inr v} ∧ adsSpeedSet s' = {Sum.inr v'} ∧
+      (Sum.inl 2 ∈ s.live → 0 < v → v' < v)
+
+-- [utest->req~behavioral-k-induction~1]
+/-- Unbounded-`Int` ADS deceleration safety proved at `k = 1` via deterministic
+`SafetySpec.ofOneStep` (no finite-state `l2s` fallback needed even though `speed : Int`
+is unbounded). -/
+theorem adsDecel_oneStep_kInduction_proves :
+    let ctx : TraceState (Fin 3) PrimitiveExpressionExamples.Object →
+        Set PrimitiveExpressionExamples.Object := fun _ => {Sum.inl 1}
+    let spec := SafetySpec.ofOneStep adsIds adsObs ctx adsDecelAssertion adsDecelAssertion_isOneStep
+    let mon := spec.compile adsIds adsObs.checked
+    let ts := adsDecelSystem.extendDet mon.m0 mon.mStep
+    let P := fun p => mon.out p.1 p.2
+    ts.BaseHolds P 1 ∧ ts.SimpleStepObs id P 1 ∧
+    (∀ σ, adsDecelSystem.IsRun σ →
+      (⟨fun τ' t => ctx (ofTrace τ' t), adsDecelAssertion⟩ :
+        Properties.Constraint (Fin 3) AdsAtom AdsDomain PrimitiveExpressionExamples.Object).Holds
+        (toTrace adsIds σ) (adsObs.toPartial (toTrace adsIds σ))) := by
+  let ctx : TraceState (Fin 3) PrimitiveExpressionExamples.Object →
+      Set PrimitiveExpressionExamples.Object := fun _ => {Sum.inl 1}
+  let spec := SafetySpec.ofOneStep adsIds adsObs ctx adsDecelAssertion adsDecelAssertion_isOneStep
+  let mon := spec.compile adsIds adsObs.checked
+  let ts := adsDecelSystem.extendDet mon.m0 mon.mStep
+  let P := fun p : TraceState (Fin 3) PrimitiveExpressionExamples.Object × mon.Aux => mon.out p.1 p.2
+  have hbase : ts.BaseHolds P 1 := by
+    intro p k hk hpath
+    have hk0 : k = 0 := by omega
+    subst hk0
+    have hq0 : (p 0).2 = PropBox.mk True := hpath.1.2
+    change (p 0).2.val
+    rw [hq0]
+    trivial
+  have hstep : ts.SimpleStepObs id P 1 := by
+    intro p hp _ _
+    have htr := hp 0 (by omega)
+    have hq1 : (p 1).2 = mon.mStep (p 0).1 (p 0).2 (p 1).1 := htr.2
+    change (p 1).2.val
+    rw [hq1]
+    intro x hx _
+    have hx1 : x = Sum.inl 1 := Set.mem_singleton_iff.mp hx
+    subst hx1
+    obtain ⟨_, _, _, _, v, v', hs0, hs1, hdec⟩ := htr.1
+    constructor
+    · refine ⟨adsSpeedSet (p 0).1, rfl, ⟨⟨_, rfl⟩, ⟨_, rfl⟩⟩, fun _ => ⟨_, rfl⟩⟩
+    · by_cases hmrm : Sum.inl 2 ∈ (p 0).1.live
+      · by_cases hpos : 0 < v
+        · right
+          intro _ y hy z hz
+          have hzv : z = v := by
+            have heq : ({Sum.inr v} : Set PrimitiveExpressionExamples.Object) = {Sum.inr z} :=
+              hs0.symm.trans hz
+            have hmem : (Sum.inr v : PrimitiveExpressionExamples.Object) ∈ ({Sum.inr z} : Set PrimitiveExpressionExamples.Object) :=
+              heq ▸ Set.mem_singleton _
+            exact (Sum.inr.inj (Set.mem_singleton_iff.mp hmem)).symm
+          subst hzv
+          have hyv : y = Sum.inr v' := Set.mem_singleton_iff.mp (hs1 ▸ hy)
+          exact ⟨v', hyv, hdec hmrm hpos⟩
+        · left
+          right
+          rintro ⟨z, hz, hzpos⟩
+          have heq : ({Sum.inr v} : Set PrimitiveExpressionExamples.Object) = {Sum.inr z} :=
+            hs0.symm.trans hz
+          have hmem : (Sum.inr v : PrimitiveExpressionExamples.Object) ∈ ({Sum.inr z} : Set PrimitiveExpressionExamples.Object) :=
+            heq ▸ Set.mem_singleton _
+          have hzv : v = z := Sum.inr.inj (Set.mem_singleton_iff.mp hmem)
+          omega
+      · left
+        left
+        exact hmrm
+  refine ⟨hbase, hstep, fun σ hσ => ?_⟩
+  have hreach : ts.ReachInvariant P :=
+    ts.kInduction_obs_sound (ts.obsCongruence_id P) hbase hstep
+  have hrun : ts.IsRun (fun t => (σ t, System.detSeq mon.m0 mon.mStep σ t)) :=
+    adsDecelSystem.extendDet_lift hσ
+  have hholds : spec.Holds adsIds adsObs.checked σ :=
+    (SafetySpec.compile_exact adsIds adsObs.checked σ spec).mp
+      (fun t => hreach _ ⟨t, _, ⟨hrun.1, fun i _ => hrun.2 i⟩, rfl⟩)
+  exact (SafetySpec.ofOneStep_holds_iff adsIds adsObs ctx adsDecelAssertion
+    adsDecelAssertion_isOneStep (toTrace adsIds σ) rfl).mp hholds
+
+-- [utest->req~behavioral-k-induction~1]
+/-- Signed T2 parent-lifetime cancellation for `X p => X q` (`gsdlab/chocosolver#186`)
+and `!(X p)` under `SafetySpec.ofOneStep`:
+- When `Child` (`Sum.inl 2`)'s parent `Ego` (`Sum.inl 1`) dies at `t + 1`, BOTH
+  `!(X p)` and `X p => X q` (and even `X undef => X undef`) are strictly `Defined`
+  and `Satisfies ... true` (unlike classical negation `¬ (X p)`, which would fail!).
+- When parent survives (`Sum.inl 1 ∈ s'.live`), `X p => X q` holds iff `p(s') → q(s')`. -/
+theorem oneStep_t2_cancellation_and_next_imp :
+    let fNegNext : Formula AdsAtom AdsDomain 0 := .not (.next (.atom .pAtom))
+    let fNextImp : Formula AdsAtom AdsDomain 0 := .implies (.next (.atom .pAtom)) (.next (.atom .qAtom))
+    let fNextUndef : Formula AdsAtom AdsDomain 0 := .implies (.next (.atom .undefAtom)) (.next (.atom .undefAtom))
+    let sParentAlive : TraceState (Fin 3) PrimitiveExpressionExamples.Object :=
+      ⟨{Sum.inl 0, Sum.inl 1, Sum.inl 2}, fun _ _ _ => False⟩
+    let sParentDead : TraceState (Fin 3) PrimitiveExpressionExamples.Object :=
+      ⟨{Sum.inl 0}, fun _ _ _ => False⟩
+    let sOnlyEgo : TraceState (Fin 3) PrimitiveExpressionExamples.Object :=
+      ⟨{Sum.inl 0, Sum.inl 1}, fun _ _ _ => False⟩
+    SafetyDuality.evalOneStepSatisfies adsIds adsObs fNegNext trivial true (.closed (Sum.inl 2))
+      sParentAlive sParentDead ∧
+    SafetyDuality.evalOneStepSatisfies adsIds adsObs fNextUndef ⟨trivial, trivial⟩ true (.closed (Sum.inl 2))
+      sParentAlive sParentDead ∧
+    ¬ SafetyDuality.evalOneStepDefined adsIds adsObs fNextUndef ⟨trivial, trivial⟩ (.closed (Sum.inl 2))
+      sParentAlive sParentAlive ∧
+    ¬ SafetyDuality.evalOneStepSatisfies adsIds adsObs fNextImp ⟨trivial, trivial⟩ true (.closed (Sum.inl 2))
+      sParentAlive sOnlyEgo ∧
+    SafetyDuality.evalOneStepSatisfies adsIds adsObs fNextImp ⟨trivial, trivial⟩ true (.closed (Sum.inl 2))
+      sParentAlive sParentAlive := by
+  let sParentAlive : TraceState (Fin 3) PrimitiveExpressionExamples.Object :=
+    ⟨{Sum.inl 0, Sum.inl 1, Sum.inl 2}, fun _ _ _ => False⟩
+  let sParentDead : TraceState (Fin 3) PrimitiveExpressionExamples.Object :=
+    ⟨{Sum.inl 0}, fun _ _ _ => False⟩
+  let sOnlyEgo : TraceState (Fin 3) PrimitiveExpressionExamples.Object :=
+    ⟨{Sum.inl 0, Sum.inl 1}, fun _ _ _ => False⟩
+  have hdead : ¬ stateParentPresent adsIds (Sum.inl 2) sParentDead := by
+    rintro (hroot | ⟨p, hp, hlive⟩)
+    · cases hroot
+    · simp only [adsIds, Option.some.injEq] at hp
+      subst hp
+      simp [sParentDead] at hlive
+  have halive : stateParentPresent adsIds (Sum.inl 2) sParentAlive :=
+    Or.inr ⟨Sum.inl 1, rfl, by simp [sParentAlive]⟩
+  have honly : stateParentPresent adsIds (Sum.inl 2) sOnlyEgo :=
+    Or.inr ⟨Sum.inl 1, rfl, by simp [sOnlyEgo]⟩
+  refine ⟨⟨fun hp => absurd hp hdead, fun hp => absurd hp hdead⟩,
+    ⟨⟨fun hp => absurd hp hdead, fun hp => absurd hp hdead⟩, Or.inl (fun hp => absurd hp hdead)⟩,
+    ?_, ?_, ?_⟩
+  · rintro ⟨hd, _⟩
+    obtain ⟨p, hp⟩ := hd halive
+    simp [adsObs] at hp
+  · rintro ⟨_, himp⟩
+    rcases himp with hnp | hq
+    · have hp := hnp honly
+      simp only [SafetyDuality.evalStateLocalDenote, polarity, adsObs, Option.getD_some,
+        Bool.false_eq_true, ↓reduceIte] at hp
+      exact hp (by simp)
+    · have hq' := hq honly
+      simp only [SafetyDuality.evalStateLocalDenote, polarity, adsObs, Option.getD_some,
+        ↓reduceIte] at hq'
+      simp at hq'
+  · refine ⟨⟨fun _ => ⟨_, rfl⟩, fun _ => ⟨_, rfl⟩⟩, Or.inr (fun _ => ?_)⟩
+    simp [SafetyDuality.evalStateLocalDenote, polarity, adsObs]
+
+-- [utest->req~behavioral-k-induction~1]
+/-- Nested `all` + nested state-local `let` + `ite` over `X (stateLocal)` is in
+`IsOneStep` and compiles via `SafetySpec.ofOneStep` with exact agreement, while
+an undefined state-local guard (`undefAtom => X p`) is rejected by strict `Defined`. -/
+theorem oneStep_nested_all_let_ite_and_undef_guard :
+    let fNested : Formula AdsAtom AdsDomain 0 :=
+      .quant .all .allAgents
+        (.letSet .egoSpeed
+          (.letSet .egoLimit
+            (.ite (.atom (.varGtVar 1 0))
+              (.next (.atom (.speedLtVar 1)))
+              (.next (.atom (.speedLeVar 0))))))
+    let fUndefGuard : Formula AdsAtom AdsDomain 0 :=
+      .letSet .egoSpeed (.implies (.atom .undefAtom) (.next (.atom .pAtom)))
+    let s0 : TraceState (Fin 3) PrimitiveExpressionExamples.Object :=
+      ⟨{Sum.inl 0, Sum.inl 1}, fun d x y => d = 1 ∧ x = Sum.inl 1 ∧ y = Sum.inr 15⟩
+    let s1 : TraceState (Fin 3) PrimitiveExpressionExamples.Object :=
+      ⟨{Sum.inl 0, Sum.inl 1}, fun d x y => d = 1 ∧ x = Sum.inl 1 ∧ y = Sum.inr 12⟩
+    SafetyDuality.IsOneStep fNested ∧
+    SafetyDuality.evalOneStepSatisfies adsIds adsObs fNested ⟨trivial, trivial, trivial⟩ true
+      (.closed (Sum.inl 0)) s0 s1 ∧
+    ¬ SafetyDuality.evalOneStepDefined adsIds adsObs fUndefGuard ⟨trivial, trivial⟩
+      (.closed (Sum.inl 0)) s0 s1 := by
+  let s0 : TraceState (Fin 3) PrimitiveExpressionExamples.Object :=
+    ⟨{Sum.inl 0, Sum.inl 1}, fun d x y => d = 1 ∧ x = Sum.inl 1 ∧ y = Sum.inr 15⟩
+  let s1 : TraceState (Fin 3) PrimitiveExpressionExamples.Object :=
+    ⟨{Sum.inl 0, Sum.inl 1}, fun d x y => d = 1 ∧ x = Sum.inl 1 ∧ y = Sum.inr 12⟩
+  have hs0 : adsSpeedSet s0 = {Sum.inr 15} := by
+    ext y; simp [adsSpeedSet, s0]
+  have hs1 : adsSpeedSet s1 = {Sum.inr 12} := by
+    ext y; simp [adsSpeedSet, s1]
+  refine ⟨⟨trivial, trivial, trivial⟩, ?_, ?_⟩
+  · constructor
+    · refine ⟨{Sum.inl 1}, rfl, fun _ _ => ⟨adsSpeedSet s0, rfl, {Sum.inr 10}, rfl,
+        ⟨_, rfl⟩, fun _ => ⟨_, rfl⟩, fun _ => ⟨_, rfl⟩⟩⟩
+    · intro x _
+      constructor
+      · right
+        intro _ y hy z hz
+        have h15 : z = 15 := by
+          have heq : ({Sum.inr 15} : Set PrimitiveExpressionExamples.Object) = {Sum.inr z} :=
+            hs0.symm.trans hz
+          exact (Sum.inr.inj (Set.mem_singleton_iff.mp (heq ▸ Set.mem_singleton _))).symm
+        subst h15
+        have h12 : y = Sum.inr 12 := Set.mem_singleton_iff.mp (hs1 ▸ hy)
+        exact ⟨12, h12, by omega⟩
+      · left
+        refine ⟨15, 10, hs0, rfl, by omega⟩
+  · rintro ⟨_, _, ⟨⟨p, hp⟩, _⟩⟩
+    simp [adsObs] at hp
+
+end OneStepGuardedSafetyExamples
+
 end Clafer.Behavioral.KInductionExamples

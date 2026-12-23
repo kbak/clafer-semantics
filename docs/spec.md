@@ -1276,9 +1276,12 @@ meanings:
   exactness on `IsFairnessFree`, positive-safety soundness on
   `IsPositiveSafety`, and monotone syntactic relaxation on
   `IsPositiveMonotone`. Formalize past-future safety duality (including T2
-  parent lifetimes and strict `Formula.Defined`), deterministic `SafetySpec`
-  monitors, and end-to-end fixed-pool verification theorems yielding
-  `Properties.Model.Asserts`, `Counterexample`, and `¬ Possible`.
+  parent lifetimes, strict `Formula.Defined`, and 1-step relational safety
+  assertions under `let`, quantifiers, and arbitrary Boolean connectives over
+  state-local and `X (stateLocal)` subformulas), deterministic `SafetySpec`
+  monitors (`ofOneStep` / `DetMonitor.ofStep`), and end-to-end fixed-pool
+  verification theorems yielding `Properties.Model.Asserts`, `Counterexample`,
+  and `¬ Possible`.
 - **Kernel-checked witnesses:** cover unbounded counters, simple-path and
   absent-slot congruence, T1 replacement vs. reappearance, unbounded primitive
   `Int` scopes, dead-end BMC prefixes, relaxed until stuttering, syntactic
