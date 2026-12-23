@@ -305,17 +305,32 @@ def all_body_defined_list(+nu: Nat, +tags: FinLib.Vec(Integers.IntTag, nu),
         res_defined(eval_body(nu, tags, body, Integers.singleton_mask(nu, u))),
         all_body_defined_list(nu, tags, body, rest))
 
-def is_singleton_mask(+nu: Nat, +m: FinLib.Vec(Bool, nu)) -> Bool:
-  NatLib.nat_eq(FinLib.count_true(nu, m), 1n)
+def is_some_int(m: Maybe<&2, IntLib.Integer>) -> Bool:
+  match m:
+    case None{}: False{}
+    case Some{_}: True{}
 
-# Exact safe rewrite check for bare `let v = lhs in body(v)` under `EqRel{}`:
-# requires singleton `lhs` AND universal definedness of `body` across `objs`.
+def is_singleton_int(+nu: Nat, +tags: FinLib.Vec(Integers.IntTag, nu),
+    +m: FinLib.Vec(Bool, nu)) -> Bool:
+  is_some_int(Integers.extract_int_strict(nu, tags, m))
+
+def mask_in_objs(+nu: Nat, +m: FinLib.Vec(Bool, nu),
+    +objs: List<&2, FinLib.At(nu)>) -> Bool:
+  match objs:
+    case Nil{}: False{}
+    case u <> rest:
+      Bool.or(mask_eq(nu, m, Integers.singleton_mask(nu, u)), mask_in_objs(nu, m, rest))
+
+# Sufficient safe rewrite check for bare `let v = lhs in body(v)` under `EqRel{}`:
+# requires `lhs` to be a singleton integer in `objs` AND universal definedness
+# of `body` across `objs`.
 # [impl->req~behavioral-environments~1]
 # [impl->req~behavioral-reference-atoms~1]
 def can_rewrite_rel_to_let(+nu: Nat, +tags: FinLib.Vec(Integers.IntTag, nu),
     +objs: List<&2, FinLib.At(nu)>, +lhs: FinLib.Vec(Bool, nu),
     +body: BodyForm<nu>) -> Bool:
-  Bool.and(is_singleton_mask(nu, lhs), all_body_defined_list(nu, tags, body, objs))
+  Bool.and(is_singleton_int(nu, tags, lhs),
+    Bool.and(mask_in_objs(nu, lhs, objs), all_body_defined_list(nu, tags, body, objs)))
 
 # ---------------------------------------------------------------------------
 # 6. Kernel-checked BendTT algebraic laws
@@ -541,3 +556,49 @@ def quant_head_match_tail_vacuous(+mode: EqMode, +nu: Nat,
   %Equal.sym(EvalRes, eval_quant_list(mode, nu, tags, lhs, body, rest), DefTrue{}, htail) :
     {res_and(b, _) == b : EvalRes}
   res_and_deftrue_r(b)
+
+def extract_nonint_singleton_head(+p: Nat, +ht: Integers.IntTag,
+    eht: {ht == Integers.TNone{} : Integers.IntTag}) ->
+    {Integers.extract_head_if(FinLib.vec_any_true(p, Integers.vec_false(p)), ht) == None{} :
+     Maybe<&2, IntLib.Integer>}:
+  %Equal.sym(Bool, FinLib.vec_any_true(p, Integers.vec_false(p)), False{},
+     Integers.vec_any_true_vec_false(p)) :
+    {Integers.extract_head_if(_, ht) == None{} : Maybe<&2, IntLib.Integer>}
+  %Equal.sym(Integers.IntTag, ht, Integers.TNone{}, eht) :
+    {Integers.extract_head_if(False{}, _) == None{} : Maybe<&2, IntLib.Integer>}
+  {==}
+
+def extract_nonint_singleton(+nu: Nat, +tags: FinLib.Vec(Integers.IntTag, nu),
+    +u: FinLib.At(nu),
+    ht: {FinLib.get(Integers.IntTag, nu, tags, u) == Integers.TNone{} : Integers.IntTag}) ->
+    {Integers.extract_int_strict(nu, tags, Integers.singleton_mask(nu, u)) == None{} :
+     Maybe<&2, IntLib.Integer>}:
+  match nu:
+    case 0n:
+      Empty.absurd(
+        {Integers.extract_int_strict(0n, tags, Integers.singleton_mask(0n, u)) == None{} :
+         Maybe<&2, IntLib.Integer>}, u)
+    case 1n+p:
+      match tags:
+        case FinLib.Cell{hd_t, tl_t}:
+          match u:
+            case FinLib.ZeroIndex{}: extract_nonint_singleton_head(p, hd_t, ht)
+            case FinLib.NextIndex{j}: extract_nonint_singleton(p, tl_t, j, ht)
+
+# [proof->req~behavioral-environments~1]
+def can_rewrite_rejects_nonint(+nu: Nat, +tags: FinLib.Vec(Integers.IntTag, nu),
+    +objs: List<&2, FinLib.At(nu)>, +u: FinLib.At(nu), +body: BodyForm<nu>,
+    ht: {FinLib.get(Integers.IntTag, nu, tags, u) == Integers.TNone{} : Integers.IntTag}) ->
+    {can_rewrite_rel_to_let(nu, tags, objs, Integers.singleton_mask(nu, u), body) == False{} :
+     Bool}:
+  +hex: {Integers.extract_int_strict(nu, tags, Integers.singleton_mask(nu, u)) == None{} :
+         Maybe<&2, IntLib.Integer>} =
+    extract_nonint_singleton(nu, tags, u, ht)
+  +his: {is_singleton_int(nu, tags, Integers.singleton_mask(nu, u)) == False{} : Bool} =
+    Equal.cong(Maybe<&2, IntLib.Integer>, Bool, is_some_int,
+      Integers.extract_int_strict(nu, tags, Integers.singleton_mask(nu, u)),
+      None{}, hex)
+  %Equal.sym(Bool, is_singleton_int(nu, tags, Integers.singleton_mask(nu, u)), False{}, his) :
+    {Bool.and(_, Bool.and(mask_in_objs(nu, Integers.singleton_mask(nu, u), objs),
+       all_body_defined_list(nu, tags, body, objs))) == False{} : Bool}
+  {==}

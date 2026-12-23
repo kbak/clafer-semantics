@@ -94,7 +94,18 @@ law quant_head_match_tail_vacuous:
   {Rewrite.eval_quant_list(mode, nu, tags, lhs, body, u <> rest) ==
    Rewrite.eval_body(nu, tags, body, Integers.singleton_mask(nu, u)) : Rewrite.EvalRes}
 
-# Mutation-sensitive strict-definedness law: blind let rewrite fails here.
+# [proof->req~behavioral-environments~1]
+law can_rewrite_rejects_nonint:
+  for +nu: Nat
+  for +tags: FinLib.Vec(Integers.IntTag, nu)
+  for +objs: List<&2, FinLib.At(nu)>
+  for +u: FinLib.At(nu)
+  for +body: Rewrite.BodyForm<nu>
+  for ht: {FinLib.get(Integers.IntTag, nu, tags, u) == Integers.TNone{} : Integers.IntTag}
+  {Rewrite.can_rewrite_rel_to_let(nu, tags, objs, Integers.singleton_mask(nu, u), body) ==
+   False{} : Bool}
+
+# Mutation-sensitive strict-definedness law: short-circuit quantifier implication mutant fails here.
 # [proof->req~behavioral-reference-atoms~1]
 law div_zero_quant_rejected:
   {Candidate.check_div_zero_quant() == False{} : Bool}

@@ -944,6 +944,45 @@ theorem strict_defined_empty_extract_gap :
     cases hp
   exact ⟨hq, hnotdef, Formula.undefined_neither rewriteTrace rewritePO _ head2Env 0 hnotdef⟩
 
+-- [utest->req~behavioral-environments~1]
+-- [utest->req~behavioral-reference-atoms~1]
+/-- One-way compiler rewrite witness (arbitrary `body`, arbitrary sign `s`, NO
+universal definedness assumption on `body`): on `rewriteTrace`, satisfaction of
+the equality-guarded quantifier implies satisfaction of the corresponding `let`
+target across all three equality modes. -/
+theorem one_way_compiler_rewrite_witness (body : RewritePF 1) (s : Bool) :
+    ((Formula.quant .all domInt (.implies (.atom (Formula.relEqAtom thisDref)) body)).Satisfies
+        rewriteTrace rewritePO s head1Env 0 →
+      (Formula.letSet thisDref body).Satisfies rewriteTrace rewritePO s head1Env 0) ∧
+    ((Formula.quant .all domInt (.implies (.atom (Formula.coerceEqAtom rootAllDref)) body)).Satisfies
+        rewriteTrace rewritePO s rootEnv 3 →
+      (Formula.letSet (.integer (.coerce rootAllDref)) body).Satisfies
+        rewriteTrace rewritePO s rootEnv 3) ∧
+    ((Formula.quant .all domInt (.implies (.atom (Formula.extractEqAtom thisDref)) body)).Satisfies
+        rewriteTrace rewritePO s head1Env 0 →
+      (Formula.letSet thisDref body).Satisfies rewriteTrace rewritePO s head1Env 0 ∧
+      (Formula.letSet (.integer (.extract thisDref)) body).Satisfies
+        rewriteTrace rewritePO s head1Env 0 ∧
+      (Formula.implies (.atom (.inhabited thisDref))
+        (.letSet (.integer (.extract thisDref)) body)).Satisfies
+          rewriteTrace rewritePO s head1Env 0) := by
+  have hfin : ({Sum.inr 1, Sum.inr 2} : Set Object).Finite :=
+    (Set.finite_singleton _).insert _
+  have htyped : ({Sum.inr 1, Sum.inr 2} : Set Object) ⊆ integers.domain := by
+    rintro x (rfl | rfl)
+    · exact ⟨1, rfl⟩
+    · exact ⟨2, rfl⟩
+  exact ⟨
+    Formula.prim_relEq_singleton_satisfies_implies_letSet PrimitiveExpressionExamples.model
+      rewriteTrace integers domInt thisDref body s head1Env 0 (z := 5)
+      (domInt_eval head1Env 0) (head1Dref_eval 0),
+    Formula.prim_coerceEq_finite_satisfies_implies_letSet_coerce PrimitiveExpressionExamples.model
+      rewriteTrace integers domInt rootAllDref body s rootEnv 3
+      (domInt_eval rootEnv 3) rootAllDref_eval_three hfin htyped,
+    Formula.prim_extractEq_singleton_satisfies_implies_letSet PrimitiveExpressionExamples.model
+      rewriteTrace integers domInt thisDref body s head1Env 0 (z := 5)
+      (domInt_eval head1Env 0) (head1Dref_eval 0)⟩
+
 end EqualityGuardedRewriteExamples
 
 end Clafer.Behavioral.LetCaptureExamples

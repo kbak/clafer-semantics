@@ -24,199 +24,6 @@ substitution theorem. In particular:
 namespace Clafer.Behavioral
 universe u
 
-/-! ## Renaming and weakening for resolved set and primitive expressions -/
-
-namespace SetExpr
-
--- [impl->req~behavioral-environments~1]
-/-- Rename free lexical variables in a resolved set expression. -/
-noncomputable def rename {C : Type} {n m : Nat} (σ : Fin n → Fin m) : SetExpr C n → SetExpr C m
-  | .empty => .empty
-  | .this => .this
-  | .root => .root
-  | .var i => .var (σ i)
-  | .extent d => .extent d
-  | .union a b => .union (a.rename σ) (b.rename σ)
-  | .inter a b => .inter (a.rename σ) (b.rename σ)
-  | .diff a b => .diff (a.rename σ) (b.rename σ)
-  | .step s a => .step s (a.rename σ)
-  | .thisStep s => .thisStep s
-
-/-- Weaken a set expression under one newly pushed binder (`var 0` fresh). -/
-noncomputable def shift {C : Type} {n : Nat} : SetExpr C n → SetExpr C (n + 1) :=
-  rename Fin.succ
-
--- [proof->req~behavioral-environments~1]
-theorem eval_rename {k n m : Nat} {U : Type u} (core : Semantics.EffectiveCore k)
-    (τ : Trace (Fin k) U) (σ : Fin n → Fin m) (ρ : Environment U n) (ρ' : Environment U m)
-    (hthis : ρ'.this = ρ.this) (hlookup : ∀ i, ρ'.lookup (σ i) = ρ.lookup i)
-    (t : Nat) (e : SetExpr (Fin k) n) :
-    (e.rename σ).eval core τ ρ' t = e.eval core τ ρ t := by
-  induction e with
-  | empty => rfl
-  | this => simp [rename, eval, hthis]
-  | root => rfl
-  | var i => simp [rename, eval, hlookup]
-  | extent d => rfl
-  | union a b iha ihb => simp [rename, eval, iha, ihb]
-  | inter a b iha ihb => simp [rename, eval, iha, ihb]
-  | diff a b iha ihb => simp [rename, eval, iha, ihb]
-  | step s a iha => simp [rename, eval, iha]
-  | thisStep s => simp [rename, eval, hthis]
-
-theorem eval_shift {k n : Nat} {U : Type u} (core : Semantics.EffectiveCore k)
-    (τ : Trace (Fin k) U) (ρ : Environment U n) (S : Set U) (t : Nat)
-    (e : SetExpr (Fin k) n) :
-    e.shift.eval core τ (ρ.push S) t = e.eval core τ ρ t :=
-  eval_rename core τ Fin.succ ρ (ρ.push S) rfl (fun _ => rfl) t e
-
-end SetExpr
-
-namespace PrimitiveExpression
-
-/-- Lift a variable renaming under one additional inner binder. -/
-def liftRename {n m : Nat} (σ : Fin n → Fin m) : Fin (n + 1) → Fin (m + 1) :=
-  Fin.cases 0 (fun i => (σ i).succ)
-
-mutual
-  -- [impl->req~behavioral-reference-atoms~1]
-  noncomputable def renameCollection {C : Type} {n m : Nat} (σ : Fin n → Fin m) :
-      CollectionExpr C n → CollectionExpr C m
-    | .set a => .set (a.rename σ)
-    | .literal i => .literal i
-    | .integer a => .integer (renameInteger σ a)
-    | .extreme op a => .extreme op (renameCollection σ a)
-    | .union a b => .union (renameCollection σ a) (renameCollection σ b)
-    | .inter a b => .inter (renameCollection σ a) (renameCollection σ b)
-    | .diff a b => .diff (renameCollection σ a) (renameCollection σ b)
-
-  noncomputable def renameInteger {C : Type} {n m : Nat} (σ : Fin n → Fin m) :
-      IntegerExpr C n → IntegerExpr C m
-    | .literal i => .literal i
-    | .coerce a => .coerce (renameCollection σ a)
-    | .extract a => .extract (renameCollection σ a)
-    | .cardinality a => .cardinality (renameCollection σ a)
-    | .binary op a b => .binary op (renameInteger σ a) (renameInteger σ b)
-    | .negate a => .negate (renameInteger σ a)
-    | .fold op ds body => .fold op (renameCollections σ ds) (renameInteger (liftRename σ) body)
-
-  noncomputable def renameCollections {C : Type} {n m : Nat} (σ : Fin n → Fin m) :
-      CollectionList C n → CollectionList C m
-    | .nil => .nil
-    | .cons a rest => .cons (renameCollection σ a) (renameCollections σ rest)
-end
-
-/-- Weaken a `CollectionExpr` under one newly pushed binder (`var 0` fresh). -/
-noncomputable def shiftCollection {C : Type} {n : Nat} : CollectionExpr C n → CollectionExpr C (n + 1) :=
-  renameCollection Fin.succ
-
-/-- Weaken an `IntegerExpr` under one newly pushed binder (`var 0` fresh). -/
-noncomputable def shiftInteger {C : Type} {n : Nat} : IntegerExpr C n → IntegerExpr C (n + 1) :=
-  renameInteger Fin.succ
-
-private theorem liftRename_push {U : Type u} {n m : Nat} (σ : Fin n → Fin m)
-    (ρ : Environment U n) (ρ' : Environment U m) (S : Set U)
-    (hlookup : ∀ i, ρ'.lookup (σ i) = ρ.lookup i) :
-    ∀ j : Fin (n + 1), (ρ'.push S).lookup (liftRename σ j) = (ρ.push S).lookup j := by
-  intro j
-  cases j using Fin.cases with
-  | zero => rfl
-  | succ i => exact hlookup i
-
-mutual
-  -- [proof->req~behavioral-reference-atoms~1]
-  theorem collection_rename {k n m : Nat} {U : Type u} (core : Semantics.EffectiveCore k)
-      (τ : Trace (Fin k) U) (R : Constraints.IntegerRealization U)
-      (σ : Fin n → Fin m) (ρ : Environment U n) (ρ' : Environment U m)
-      (hthis : ρ'.this = ρ.this) (hlookup : ∀ i, ρ'.lookup (σ i) = ρ.lookup i)
-      (t : Nat) : ∀ e : CollectionExpr (Fin k) n,
-      collection core τ R ρ' t (renameCollection σ e) = collection core τ R ρ t e
-    | .set a => by
-      simp [renameCollection, collection, SetExpr.eval_rename core τ σ ρ ρ' hthis hlookup]
-    | .literal i => rfl
-    | .integer a => by
-      simp only [renameCollection, collection]
-      rw [integerValue_rename core τ R σ ρ ρ' hthis hlookup t a]
-    | .extreme op a => by
-      simp only [renameCollection, collection]
-      rw [collection_rename core τ R σ ρ ρ' hthis hlookup t a]
-    | .union a b => by
-      simp only [renameCollection, collection]
-      rw [collection_rename core τ R σ ρ ρ' hthis hlookup t a,
-        collection_rename core τ R σ ρ ρ' hthis hlookup t b]
-    | .inter a b => by
-      simp only [renameCollection, collection]
-      rw [collection_rename core τ R σ ρ ρ' hthis hlookup t a,
-        collection_rename core τ R σ ρ ρ' hthis hlookup t b]
-    | .diff a b => by
-      simp only [renameCollection, collection]
-      rw [collection_rename core τ R σ ρ ρ' hthis hlookup t a,
-        collection_rename core τ R σ ρ ρ' hthis hlookup t b]
-
-  theorem integerValue_rename {k n m : Nat} {U : Type u} (core : Semantics.EffectiveCore k)
-      (τ : Trace (Fin k) U) (R : Constraints.IntegerRealization U)
-      (σ : Fin n → Fin m) (ρ : Environment U n) (ρ' : Environment U m)
-      (hthis : ρ'.this = ρ.this) (hlookup : ∀ i, ρ'.lookup (σ i) = ρ.lookup i)
-      (t : Nat) : ∀ e : IntegerExpr (Fin k) n,
-      integerValue core τ R ρ' t (renameInteger σ e) = integerValue core τ R ρ t e
-    | .literal i => rfl
-    | .coerce a => by
-      simp only [renameInteger, integerValue]
-      rw [collection_rename core τ R σ ρ ρ' hthis hlookup t a]
-    | .extract a => by
-      simp only [renameInteger, integerValue]
-      rw [collection_rename core τ R σ ρ ρ' hthis hlookup t a]
-    | .cardinality a => by
-      simp only [renameInteger, integerValue]
-      rw [collection_rename core τ R σ ρ ρ' hthis hlookup t a]
-    | .binary op a b => by
-      simp only [renameInteger, integerValue]
-      rw [integerValue_rename core τ R σ ρ ρ' hthis hlookup t a,
-        integerValue_rename core τ R σ ρ ρ' hthis hlookup t b]
-    | .negate a => by
-      simp only [renameInteger, integerValue]
-      rw [integerValue_rename core τ R σ ρ ρ' hthis hlookup t a]
-    | .fold op ds body => by
-      simp only [renameInteger, integerValue]
-      rw [collections_rename core τ R σ ρ ρ' hthis hlookup t ds]
-      cases collections core τ R ρ t ds with
-      | none => rfl
-      | some sets =>
-        simp only [Option.bind_some]
-        congr 1
-        congr 1
-        funext ix
-        rw [integerValue_rename core τ R (liftRename σ) (ρ.push {ix.2}) (ρ'.push {ix.2})
-          hthis (liftRename_push σ ρ ρ' {ix.2} hlookup) t body]
-
-  theorem collections_rename {k n m : Nat} {U : Type u} (core : Semantics.EffectiveCore k)
-      (τ : Trace (Fin k) U) (R : Constraints.IntegerRealization U)
-      (σ : Fin n → Fin m) (ρ : Environment U n) (ρ' : Environment U m)
-      (hthis : ρ'.this = ρ.this) (hlookup : ∀ i, ρ'.lookup (σ i) = ρ.lookup i)
-      (t : Nat) : ∀ ds : CollectionList (Fin k) n,
-      collections core τ R ρ' t (renameCollections σ ds) = collections core τ R ρ t ds
-    | .nil => rfl
-    | .cons a rest => by
-      simp only [renameCollections, collections]
-      rw [collection_rename core τ R σ ρ ρ' hthis hlookup t a,
-        collections_rename core τ R σ ρ ρ' hthis hlookup t rest]
-end
-
-theorem collection_shift {k n : Nat} {U : Type u} (core : Semantics.EffectiveCore k)
-    (τ : Trace (Fin k) U) (R : Constraints.IntegerRealization U)
-    (ρ : Environment U n) (S : Set U) (t : Nat) (e : CollectionExpr (Fin k) n) :
-    collection core τ R (ρ.push S) t (shiftCollection e) = collection core τ R ρ t e :=
-  collection_rename core τ R Fin.succ ρ (ρ.push S) rfl (fun _ => rfl) t e
-
-theorem integer_shift {k n : Nat} {U : Type u} (core : Semantics.EffectiveCore k)
-    (τ : Trace (Fin k) U) (R : Constraints.IntegerRealization U)
-    (ρ : Environment U n) (S : Set U) (t : Nat) (e : IntegerExpr (Fin k) n) :
-    integer core τ R (ρ.push S) t (shiftInteger e) = integer core τ R ρ t e := by
-  unfold integer
-  rw [shiftInteger, integerValue_rename core τ R Fin.succ ρ (ρ.push S) rfl (fun _ => rfl) t e]
-
-end PrimitiveExpression
-
 namespace Formula
 variable {A D : Nat → Type} {C : Type} {U : Type u} {n : Nat}
 
@@ -259,8 +66,8 @@ theorem letSet_undefined_neither (τ : Trace C U) (O : PartialObservation A D U)
 -- [proof->req~behavioral-environments~1]
 /-- Total signed equivalence (`s = true` and `s = false`): when `eqAtom` matches a
 unique witness `w ∈ O.domain dom ρ t` and `O.domain lhs ρ t = {w}`, rewriting
-`all v : dom | (eqAtom(v) => body(v))` to `letSet lhs body` preserves denotation
-exactly in both source signs. -/
+`all v : dom | (eqAtom(v) => body(v))` to `letSet lhs body` preserves signed
+denotation in both source signs. -/
 theorem quant_all_implies_eq_iff_letSet (τ : Trace C U) (O : Observation A D U)
     (dom lhs : D n) (eqAtom : A (n + 1)) (body : Formula A D (n + 1))
     (s : Bool) (ρ : Environment U n) (t : Nat) {w : U}
@@ -513,10 +320,61 @@ theorem quant_all_implies_defined_implies_letSet_defined (τ : Trace C U)
   exact ⟨{w}, hlhs, (hall w hw).2⟩
 
 -- [proof->req~behavioral-reference-atoms~1]
-/-- Exact strict `Satisfies` equivalence (both signs) between
-`all v : dom | (eqAtom(v) => body(v))` and `letSet lhs body`: requires unique
-witness match, equality-guard definedness on `Dom`, AND universal definedness
-of `body` across all `v ∈ Dom`. -/
+/-- One-way strict `Satisfies` preservation for compiler rewrites (both signs):
+when `lhs` evaluates to `{w}` for a unique matching witness `w ∈ Dom`,
+satisfaction of `all v : dom | (eqAtom(v) => body(v))` implies satisfaction of
+`letSet lhs body` without assuming `body` is defined across all of `Dom`.
+Rewriting `all` to `let` therefore never changes a defined truth verdict; it can
+only turn an undefined quantifier into a defined `let` result. -/
+theorem quant_all_implies_satisfies_implies_letSet (τ : Trace C U) (O : PartialObservation A D U)
+    (dom lhs : D n) (eqAtom : A (n + 1)) (body : Formula A D (n + 1))
+    (s : Bool) (ρ : Environment U n) (t : Nat) {Dom : Set U} {w : U}
+    (hdom : O.domain dom ρ t = some Dom) (hw : w ∈ Dom)
+    (hlhs : O.domain lhs ρ t = some {w})
+    (hmatch : ∀ v ∈ Dom, O.canonical.atom eqAtom (ρ.push {v}) t ↔ v = w)
+    (hsat : (quant .all dom (.implies (.atom eqAtom) body)).Satisfies τ O s ρ t) :
+    (letSet lhs body).Satisfies τ O s ρ t := by
+  have hcdom : O.canonical.domain dom ρ t = Dom := by
+    simp [PartialObservation.canonical, PartialObservation.complete, hdom]
+  have hclhs : O.canonical.domain lhs ρ t = {w} := by
+    simp [PartialObservation.canonical, PartialObservation.complete, hlhs]
+  exact ⟨quant_all_implies_defined_implies_letSet_defined τ O dom lhs eqAtom body ρ t hdom hw hlhs hsat.1,
+    (quant_all_implies_eq_iff_letSet τ O.canonical dom lhs eqAtom body s ρ t
+      (hcdom.symm ▸ hw) (fun v hv => hmatch v (hcdom ▸ hv)) hclhs).mp hsat.2⟩
+
+-- [proof->req~behavioral-reference-atoms~1]
+/-- One-way strict `Satisfies` preservation for guarded conjunctions (both signs):
+when `lhs` evaluates to `{w}` for a unique matching witness `w ∈ Dom`,
+satisfaction of `all v : dom | ((eqAtom(v) && g(v)) => body(v))` implies
+satisfaction of `letSet lhs (g => body)` without assuming universal definedness
+of `g` or `body` across `Dom`. -/
+theorem quant_all_implies_and_satisfies_implies_letSet (τ : Trace C U)
+    (O : PartialObservation A D U) (dom lhs : D n) (eqAtom : A (n + 1))
+    (g body : Formula A D (n + 1)) (s : Bool) (ρ : Environment U n) (t : Nat)
+    {Dom : Set U} {w : U}
+    (hdom : O.domain dom ρ t = some Dom) (hw : w ∈ Dom)
+    (hlhs : O.domain lhs ρ t = some {w})
+    (hmatch : ∀ v ∈ Dom, O.canonical.atom eqAtom (ρ.push {v}) t ↔ v = w)
+    (hsat : (quant .all dom (.implies (.and (.atom eqAtom) g) body)).Satisfies τ O s ρ t) :
+    (letSet lhs (.implies g body)).Satisfies τ O s ρ t := by
+  have hcdom : O.canonical.domain dom ρ t = Dom := by
+    simp [PartialObservation.canonical, PartialObservation.complete, hdom]
+  have hclhs : O.canonical.domain lhs ρ t = {w} := by
+    simp [PartialObservation.canonical, PartialObservation.complete, hlhs]
+  have hldef : (letSet lhs (.implies g body)).Defined τ O ρ t := by
+    rcases hsat.1 with ⟨Dom', hdom', hall⟩
+    rw [hdom] at hdom'
+    cases hdom'
+    exact ⟨{w}, hlhs, (hall w hw).1.2, (hall w hw).2⟩
+  exact ⟨hldef,
+    (quant_all_implies_and_eq_iff_letSet τ O.canonical dom lhs eqAtom g body s ρ t
+      (hcdom.symm ▸ hw) (fun v hv => hmatch v (hcdom ▸ hv)) hclhs).mp hsat.2⟩
+
+-- [proof->req~behavioral-reference-atoms~1]
+/-- Sufficient strict `Satisfies` equivalence (both signs) between
+`all v : dom | (eqAtom(v) => body(v))` and `letSet lhs body`: holds when
+`eqAtom` uniquely matches `w ∈ Dom` with `lhs = {w}`, `eqAtom` is defined on
+`Dom`, and `body` is defined across all `v ∈ Dom`. -/
 theorem quant_all_implies_satisfies_iff_letSet (τ : Trace C U) (O : PartialObservation A D U)
     (dom lhs : D n) (eqAtom : A (n + 1)) (body : Formula A D (n + 1))
     (s : Bool) (ρ : Environment U n) (t : Nat) {Dom : Set U} {w : U}
@@ -540,7 +398,7 @@ theorem quant_all_implies_satisfies_iff_letSet (τ : Trace C U) (O : PartialObse
     (hcdom.symm ▸ hw) (fun v hv => hmatch v (hcdom ▸ hv)) hclhs
 
 -- [proof->req~behavioral-reference-atoms~1]
-/-- Exact strict `Satisfies` equivalence (both signs) for the guarded
+/-- Sufficient strict `Satisfies` equivalence (both signs) for the guarded
 conjunction form `all v : dom | ((eqAtom(v) && g(v)) => body(v))` vs.
 `letSet lhs (g => body)`. -/
 theorem quant_all_implies_and_satisfies_iff_letSet (τ : Trace C U) (O : PartialObservation A D U)
@@ -567,11 +425,141 @@ theorem quant_all_implies_and_satisfies_iff_letSet (τ : Trace C U) (O : Partial
     (hcdom.symm ▸ hw) (fun v hv => hmatch v (hcdom ▸ hv)) hclhs
 
 -- [proof->req~behavioral-reference-atoms~1]
+-- [proof->req~behavioral-transition-sugar~1]
+/-- One-way strict `Satisfies` preservation for immediate transition sugar
+`all v : dom | (x = v -[ guard ]-> body(v))` (both signs), without assuming
+universal definedness of `guard` or `next body` across `Dom`. -/
+theorem quant_all_transition_immediate_satisfies_implies_letSet (τ : Trace C U)
+    (O : PartialObservation A D U) (dom lhs : D n) (ctx : Formula A D (n + 1))
+    (eqAtom : A (n + 1)) (guard : Option (Formula A D (n + 1))) (body : Formula A D (n + 1))
+    (s : Bool) (ρ : Environment U n) (t : Nat) {Dom : Set U} {w : U}
+    (hdom : O.domain dom ρ t = some Dom) (hw : w ∈ Dom)
+    (hlhs : O.domain lhs ρ t = some {w})
+    (hmatch : ∀ v ∈ Dom, O.canonical.atom eqAtom (ρ.push {v}) t ↔ v = w)
+    (hsat : (quant .all dom
+        ((Transitions.Chain.link (.atom eqAtom) guard .immediate (.stop body)).expand ctx)).Satisfies
+          τ O s ρ t) :
+    (letSet lhs (match guard with
+      | none => .next body
+      | some g => .implies g (.next body))).Satisfies τ O s ρ t := by
+  cases guard with
+  | none =>
+    exact quant_all_implies_satisfies_implies_letSet τ O dom lhs eqAtom (.next body) s ρ t
+      hdom hw hlhs hmatch (by
+        simpa [Transitions.Chain.expand, Transitions.precondition, Transitions.step,
+          Transitions.Chain.sequence_stop] using hsat)
+  | some g =>
+    exact quant_all_implies_and_satisfies_implies_letSet τ O dom lhs eqAtom g (.next body) s ρ t
+      hdom hw hlhs hmatch (by
+        simpa [Transitions.Chain.expand, Transitions.precondition, Transitions.step,
+          Transitions.Chain.sequence_stop] using hsat)
+
+-- [proof->req~behavioral-reference-atoms~1]
+-- [proof->req~behavioral-transition-sugar~1]
+/-- Sufficient strict `Satisfies` equivalence for immediate transition sugar
+`all v : dom | (x = v -[ guard ]-> body(v))` (both signs). -/
+theorem quant_all_transition_immediate_satisfies_iff_letSet (τ : Trace C U)
+    (O : PartialObservation A D U) (dom lhs : D n) (ctx : Formula A D (n + 1))
+    (eqAtom : A (n + 1)) (guard : Option (Formula A D (n + 1))) (body : Formula A D (n + 1))
+    (s : Bool) (ρ : Environment U n) (t : Nat) {Dom : Set U} {w : U}
+    (hdom : O.domain dom ρ t = some Dom) (hw : w ∈ Dom)
+    (hlhs : O.domain lhs ρ t = some {w})
+    (heqdef : ∀ v ∈ Dom, ∃ p, O.atom eqAtom (ρ.push {v}) t = some p)
+    (hmatch : ∀ v ∈ Dom, O.canonical.atom eqAtom (ρ.push {v}) t ↔ v = w)
+    (hgdef : ∀ g, guard = some g → ∀ v ∈ Dom, g.Defined τ O (ρ.push {v}) t)
+    (hbodydef : ∀ v ∈ Dom, (Formula.next body).Defined τ O (ρ.push {v}) t) :
+    (quant .all dom
+        ((Transitions.Chain.link (.atom eqAtom) guard .immediate (.stop body)).expand ctx)).Satisfies
+          τ O s ρ t ↔
+      (letSet lhs (match guard with
+        | none => .next body
+        | some g => .implies g (.next body))).Satisfies τ O s ρ t := by
+  cases guard with
+  | none =>
+    simpa [Transitions.Chain.expand, Transitions.precondition, Transitions.step,
+      Transitions.Chain.sequence_stop] using
+      quant_all_implies_satisfies_iff_letSet τ O dom lhs eqAtom (.next body) s ρ t
+        hdom hw hlhs heqdef hmatch hbodydef
+  | some g =>
+    simpa [Transitions.Chain.expand, Transitions.precondition, Transitions.step,
+      Transitions.Chain.sequence_stop] using
+      quant_all_implies_and_satisfies_iff_letSet τ O dom lhs eqAtom g (.next body) s ρ t
+        hdom hw hlhs heqdef hmatch (hgdef g rfl) hbodydef
+
+-- [proof->req~behavioral-reference-atoms~1]
+-- [proof->req~behavioral-transition-sugar~1]
+/-- One-way strict `Satisfies` preservation for eventual transition sugar
+`all v : dom | (x = v -[ guard ]->> body(v))` (both signs), without assuming
+universal definedness of `guard` or the `strongUntil` body across `Dom`. -/
+theorem quant_all_transition_eventual_satisfies_implies_letSet (τ : Trace C U)
+    (O : PartialObservation A D U) (dom lhs : D n) (ctx : Formula A D (n + 1))
+    (eqAtom : A (n + 1)) (guard : Option (Formula A D (n + 1))) (body : Formula A D (n + 1))
+    (s : Bool) (ρ : Environment U n) (t : Nat) {Dom : Set U} {w : U}
+    (hdom : O.domain dom ρ t = some Dom) (hw : w ∈ Dom)
+    (hlhs : O.domain lhs ρ t = some {w})
+    (hmatch : ∀ v ∈ Dom, O.canonical.atom eqAtom (ρ.push {v}) t ↔ v = w)
+    (hsat : (quant .all dom
+        ((Transitions.Chain.link (.atom eqAtom) guard .eventual (.stop body)).expand ctx)).Satisfies
+          τ O s ρ t) :
+    (letSet lhs (match guard with
+      | none => .strongUntil (.and ctx (.atom eqAtom)) body
+      | some g => .implies g (.strongUntil (.and ctx (.atom eqAtom)) body))).Satisfies
+        τ O s ρ t := by
+  cases guard with
+  | none =>
+    exact quant_all_implies_satisfies_implies_letSet τ O dom lhs eqAtom
+      (.strongUntil (.and ctx (.atom eqAtom)) body) s ρ t hdom hw hlhs hmatch (by
+        simpa [Transitions.Chain.expand, Transitions.precondition, Transitions.step,
+          Transitions.Chain.sequence_stop] using hsat)
+  | some g =>
+    exact quant_all_implies_and_satisfies_implies_letSet τ O dom lhs eqAtom g
+      (.strongUntil (.and ctx (.atom eqAtom)) body) s ρ t hdom hw hlhs hmatch (by
+        simpa [Transitions.Chain.expand, Transitions.precondition, Transitions.step,
+          Transitions.Chain.sequence_stop] using hsat)
+
+-- [proof->req~behavioral-reference-atoms~1]
+-- [proof->req~behavioral-transition-sugar~1]
+/-- Sufficient strict `Satisfies` equivalence for eventual transition sugar
+`all v : dom | (x = v -[ guard ]->> body(v))` (both signs). -/
+theorem quant_all_transition_eventual_satisfies_iff_letSet (τ : Trace C U)
+    (O : PartialObservation A D U) (dom lhs : D n) (ctx : Formula A D (n + 1))
+    (eqAtom : A (n + 1)) (guard : Option (Formula A D (n + 1))) (body : Formula A D (n + 1))
+    (s : Bool) (ρ : Environment U n) (t : Nat) {Dom : Set U} {w : U}
+    (hdom : O.domain dom ρ t = some Dom) (hw : w ∈ Dom)
+    (hlhs : O.domain lhs ρ t = some {w})
+    (heqdef : ∀ v ∈ Dom, ∃ p, O.atom eqAtom (ρ.push {v}) t = some p)
+    (hmatch : ∀ v ∈ Dom, O.canonical.atom eqAtom (ρ.push {v}) t ↔ v = w)
+    (hgdef : ∀ g, guard = some g → ∀ v ∈ Dom, g.Defined τ O (ρ.push {v}) t)
+    (hbodydef : ∀ v ∈ Dom,
+      (Formula.strongUntil (.and ctx (.atom eqAtom)) body).Defined τ O (ρ.push {v}) t) :
+    (quant .all dom
+        ((Transitions.Chain.link (.atom eqAtom) guard .eventual (.stop body)).expand ctx)).Satisfies
+          τ O s ρ t ↔
+      (letSet lhs (match guard with
+        | none => .strongUntil (.and ctx (.atom eqAtom)) body
+        | some g => .implies g (.strongUntil (.and ctx (.atom eqAtom)) body))).Satisfies
+          τ O s ρ t := by
+  cases guard with
+  | none =>
+    simpa [Transitions.Chain.expand, Transitions.precondition, Transitions.step,
+      Transitions.Chain.sequence_stop] using
+      quant_all_implies_satisfies_iff_letSet τ O dom lhs eqAtom
+        (.strongUntil (.and ctx (.atom eqAtom)) body) s ρ t
+        hdom hw hlhs heqdef hmatch hbodydef
+  | some g =>
+    simpa [Transitions.Chain.expand, Transitions.precondition, Transitions.step,
+      Transitions.Chain.sequence_stop] using
+      quant_all_implies_and_satisfies_iff_letSet τ O dom lhs eqAtom g
+        (.strongUntil (.and ctx (.atom eqAtom)) body) s ρ t
+        hdom hw hlhs heqdef hmatch (hgdef g rfl) hbodydef
+
+-- [proof->req~behavioral-reference-atoms~1]
 /-- T2 parent-lifetime cancellation corollary for `next`: when the context's
-parent is absent at `t + 1`, `X body(v)` is vacuously `Defined` for every
+parent is absent at `t + 1`, `X body(v)` is trivially `Defined` for every
 `v ∈ Dom`, so `all v : dom | (eqAtom(v) => X body(v))` and
 `letSet lhs (X body)` agree on `Satisfies` without needing `body` defined at
-unmatched domain values. -/
+unmatched domain values. When the parent survives at `t + 1`, the definedness
+gap remains. -/
 theorem quant_all_implies_next_cancelled_satisfies_iff_letSet (τ : Trace C U)
     (O : PartialObservation A D U) (dom lhs : D n) (eqAtom : A (n + 1))
     (body : Formula A D (n + 1)) (s : Bool) (ρ : Environment U n) (t : Nat)
@@ -592,9 +580,10 @@ Contrasts the three distinct resolved encodings of `x = v` over the integer doma
 `R.domain`:
 1. **Relational set equality** (`Atom.equal x.shift (.set (.var 0))`):
    - empty `x = ∅` and multi-valued `|x| ≥ 2` both make `x = v` defined and `False`
-     (vacuous `all`), so bare `let v = x` requires exact singleton `x = {R.encode z}`,
-     while `some x => let v = x` requires `x.Subsingleton ∧ x ⊆ R.domain` (plus
-     `body` defined on `∅` when `x = ∅` under strict `Defined`).
+     (vacuous `all`), so bare `let v = x` agrees on singleton `x = {R.encode z}`
+     (under universal `body` definedness, or one-way `all ⇒ let` without it),
+     while `some x => let v = x` agrees on `x.Subsingleton ∧ x ⊆ R.domain` (when
+     `body` is also defined on `∅` if `x = ∅`).
 2. **Coerced integer equality** (`Atom.integerEqual (.coerce x.shift) (.coerce (.set (.var 0)))`):
    - `coerce ∅ = some 0` and finite multi-valued sets coerce to their sum, so `all`
      binds `v = R.encode (coerce x)` (NOT vacuous on `no x`!) and matches
@@ -612,6 +601,7 @@ open PrimitiveExpression
 variable {k : Nat} (m : Structural.Core k) (τ : Trace (Fin k) U)
   (R : Constraints.IntegerRealization U)
 
+-- Inherit `noncomputable` from `PrimitiveExpression.shiftCollection`.
 /-- Relational set equality guard `x = v` (`var 0` is `v`). -/
 noncomputable def relEqAtom (x : CollectionExpr (Fin k) n) : PrimitiveExpression.Atom (Fin k) (n + 1) :=
   .equal (shiftCollection x) (.set (.var 0))
@@ -648,6 +638,27 @@ private theorem prim_extract_var0 (ρ : Environment U n) (t : Nat) {v : U} (hv :
   have hex : R.extract {R.encode z} = some z := (R.extract_eq_some_iff _ _).mpr rfl
   simp only [integer, integerValue, collection, SetExpr.eval, Environment.push_zero,
     Option.bind_some, hex, Option.map_some, R.decode_encode]
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-reference-atoms~1]
+/-- Mode 1 one-way compiler soundness (relational equality `x = v`, singleton
+`x = {R.encode z}`): `all v : int | (x = v => body(v))` implies
+`let v = x in body(v)` in both signs without assuming `body` is defined across
+all of `R.domain`. -/
+theorem prim_relEq_singleton_satisfies_implies_letSet
+    (domInt x : CollectionExpr (Fin k) n)
+    (body : Formula (PrimitiveExpression.Atom (Fin k)) (CollectionExpr (Fin k)) (n + 1))
+    (s : Bool) (ρ : Environment U n) (t : Nat) {z : Int}
+    (hdom : collection m.toEffectiveCore (Structural.observed m τ) R ρ t domInt = some R.domain)
+    (hx : collection m.toEffectiveCore (Structural.observed m τ) R ρ t x = some {R.encode z})
+    (hsat : (quant .all domInt (.implies (.atom (relEqAtom x)) body)).Satisfies
+        τ (PartialObservation.primitives m τ R) s ρ t) :
+    (letSet x body).Satisfies τ (PartialObservation.primitives m τ R) s ρ t := by
+  refine quant_all_implies_satisfies_implies_letSet τ (PartialObservation.primitives m τ R)
+    domInt x (relEqAtom x) body s ρ t hdom ⟨z, rfl⟩ hx ?_ hsat
+  intro v _
+  simp only [PartialObservation.canonical, PartialObservation.complete,
+    prim_relEq_eval m τ R ρ t x hx v, Option.getD_some, Set.singleton_eq_singleton_iff, eq_comm]
 
 -- [proof->req~behavioral-environments~1]
 -- [proof->req~behavioral-reference-atoms~1]
@@ -746,6 +757,47 @@ theorem prim_relEq_nonSingleton_vacuous_denote
       PartialObservation.primitives, hdom] using hv
   simp [PartialObservation.canonical, PartialObservation.complete,
     prim_relEq_eval m τ R ρ t x hx v, hnotSing v hv']
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-reference-atoms~1]
+-- [proof->req~behavioral-integer-coercion~1]
+/-- Mode 2 one-way compiler soundness (coerced integer equality): for any finite
+integer subset `S ⊆ R.domain`, satisfaction of
+`all v : int | (coerce(x) = coerce(v) => body(v))` implies satisfaction of
+`let v = .integer (.coerce x) in body(v)` in both signs without assuming `body`
+is defined across all of `R.domain`. -/
+theorem prim_coerceEq_finite_satisfies_implies_letSet_coerce
+    (domInt x : CollectionExpr (Fin k) n)
+    (body : Formula (PrimitiveExpression.Atom (Fin k)) (CollectionExpr (Fin k)) (n + 1))
+    (s : Bool) (ρ : Environment U n) (t : Nat) {S : Set U}
+    (hdom : collection m.toEffectiveCore (Structural.observed m τ) R ρ t domInt = some R.domain)
+    (hx : collection m.toEffectiveCore (Structural.observed m τ) R ρ t x = some S)
+    (hfin : S.Finite) (htyped : S ⊆ R.domain)
+    (hsat : (quant .all domInt (.implies (.atom (coerceEqAtom x)) body)).Satisfies
+        τ (PartialObservation.primitives m τ R) s ρ t) :
+    (letSet (.integer (.coerce x)) body).Satisfies
+        τ (PartialObservation.primitives m τ R) s ρ t := by
+  obtain ⟨z, hz⟩ := (IntegerObservation.coerce_defined_iff R S).mpr ⟨hfin, htyped⟩
+  have hcol : collection m.toEffectiveCore (Structural.observed m τ) R ρ t
+      (.integer (.coerce x)) = some {R.encode z} := by
+    simp only [collection, integerValue, hx, Option.bind_some, hz, Option.map_some]
+  have heval : ∀ v ∈ R.domain,
+      (PartialObservation.primitives m τ R).atom (coerceEqAtom x) (ρ.push {v}) t =
+        some (z = R.decode v) := by
+    intro v hv
+    simp only [PartialObservation.primitives, coerceEqAtom, Atom.eval]
+    have hshift : integer m.toEffectiveCore (Structural.observed m τ) R (ρ.push {v}) t
+        (.coerce (shiftCollection x)) = some z := by
+      rw [coerce_eval, collection_shift, hx, Option.bind_some, hz]
+    rw [hshift, prim_coerce_var0 m τ R ρ t hv]
+    rfl
+  refine quant_all_implies_satisfies_implies_letSet τ (PartialObservation.primitives m τ R)
+    domInt (.integer (.coerce x)) (coerceEqAtom x) body s ρ t hdom ⟨z, rfl⟩ hcol ?_ hsat
+  intro v hv
+  simp only [PartialObservation.canonical, PartialObservation.complete, heval v hv, Option.getD_some]
+  rcases hv with ⟨j, rfl⟩
+  rw [R.decode_encode]
+  exact ⟨fun h => congrArg R.encode h.symm, fun h => (R.encode.injective h).symm⟩
 
 -- [proof->req~behavioral-environments~1]
 -- [proof->req~behavioral-reference-atoms~1]
@@ -857,6 +909,63 @@ theorem prim_coerceEq_invalid_undefined
 
 -- [proof->req~behavioral-environments~1]
 -- [proof->req~behavioral-reference-atoms~1]
+/-- Mode 3 one-way compiler soundness (strict singleton extraction): on singleton
+`x = {R.encode z}`, satisfaction of `all v : int | (extract(x) = extract(v) => body(v))`
+implies satisfaction of `let v = x in body(v)`, `let v = .integer (.extract x) in body(v)`,
+and `some x => let v = .integer (.extract x) in body(v)` in both signs without
+assuming `body` is defined across all of `R.domain`. -/
+theorem prim_extractEq_singleton_satisfies_implies_letSet
+    (domInt x : CollectionExpr (Fin k) n)
+    (body : Formula (PrimitiveExpression.Atom (Fin k)) (CollectionExpr (Fin k)) (n + 1))
+    (s : Bool) (ρ : Environment U n) (t : Nat) {z : Int}
+    (hdom : collection m.toEffectiveCore (Structural.observed m τ) R ρ t domInt = some R.domain)
+    (hx : collection m.toEffectiveCore (Structural.observed m τ) R ρ t x = some {R.encode z})
+    (hsat : (quant .all domInt (.implies (.atom (extractEqAtom x)) body)).Satisfies
+        τ (PartialObservation.primitives m τ R) s ρ t) :
+    (letSet x body).Satisfies τ (PartialObservation.primitives m τ R) s ρ t ∧
+    (letSet (.integer (.extract x)) body).Satisfies
+        τ (PartialObservation.primitives m τ R) s ρ t ∧
+    (implies (.atom (.inhabited x)) (.letSet (.integer (.extract x)) body)).Satisfies
+        τ (PartialObservation.primitives m τ R) s ρ t := by
+  have hex : R.extract {R.encode z} = some z := (R.extract_eq_some_iff _ _).mpr rfl
+  have heval : ∀ v ∈ R.domain,
+      (PartialObservation.primitives m τ R).atom (extractEqAtom x) (ρ.push {v}) t =
+        some (z = R.decode v) := by
+    intro v hv
+    simp only [PartialObservation.primitives, extractEqAtom, Atom.eval]
+    have hshift : integer m.toEffectiveCore (Structural.observed m τ) R (ρ.push {v}) t
+        (.extract (shiftCollection x)) = some z := by
+      simp only [integer, integerValue, collection_shift, hx, Option.bind_some, hex, Option.map_some]
+    rw [hshift, prim_extract_var0 m τ R ρ t hv]
+    rfl
+  have hcol : collection m.toEffectiveCore (Structural.observed m τ) R ρ t
+      (.integer (.extract x)) = some {R.encode z} := by
+    simp only [collection, integerValue, hx, Option.bind_some, hex, Option.map_some]
+  have hmatch : ∀ v ∈ R.domain,
+      (PartialObservation.primitives m τ R).canonical.atom (extractEqAtom x) (ρ.push {v}) t ↔
+        v = R.encode z := by
+    intro v hv
+    simp only [PartialObservation.canonical, PartialObservation.complete, heval v hv, Option.getD_some]
+    rcases hv with ⟨j, rfl⟩
+    rw [R.decode_encode]
+    exact ⟨fun h => congrArg R.encode h.symm, fun h => (R.encode.injective h).symm⟩
+  have hlet_x := quant_all_implies_satisfies_implies_letSet τ (PartialObservation.primitives m τ R)
+    domInt x (extractEqAtom x) body s ρ t hdom ⟨z, rfl⟩ hx hmatch hsat
+  have hlet_ex := quant_all_implies_satisfies_implies_letSet τ (PartialObservation.primitives m τ R)
+    domInt (.integer (.extract x)) (extractEqAtom x) body s ρ t hdom ⟨z, rfl⟩ hcol hmatch hsat
+  have hinhab_def : (atom (.inhabited x) : Formula (PrimitiveExpression.Atom (Fin k))
+      (CollectionExpr (Fin k)) n).Defined τ (PartialObservation.primitives m τ R) ρ t :=
+    ⟨({R.encode z} : Set U).Nonempty, by simp [PartialObservation.primitives, Atom.eval, hx]⟩
+  have hinhab_true : (PartialObservation.primitives m τ R).canonical.atom (.inhabited x) ρ t := by
+    simp [PartialObservation.canonical, PartialObservation.complete,
+      PartialObservation.primitives, Atom.eval, hx]
+  refine ⟨hlet_x, hlet_ex, ⟨⟨hinhab_def, hlet_ex.1⟩, ?_⟩⟩
+  cases s with
+  | true => exact Or.inr hlet_ex.2
+  | false => exact ⟨hinhab_true, hlet_ex.2⟩
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-reference-atoms~1]
 /-- Mode 3 (strict singleton extraction `extract(x) = extract(v)`, singleton
 `x = {R.encode z}`): `all v : int | (extract(x) = extract(v) => body(v))`,
 `let v = x in body(v)`, and `let v = .integer (.extract x) in body(v)` all agree
@@ -905,6 +1014,45 @@ theorem prim_extractEq_singleton_satisfies_iff_letSet
     quant_all_implies_satisfies_iff_letSet τ (PartialObservation.primitives m τ R)
       domInt (.integer (.extract x)) (extractEqAtom x) body s ρ t hdom ⟨z, rfl⟩ hcol
       (fun v hv => ⟨z = R.decode v, heval v hv⟩) hmatch hbodydef⟩
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-reference-atoms~1]
+/-- Mode 3 inhabited-guarded singleton equivalence: on singleton `x = {R.encode z}`,
+`some x => let v = .integer (.extract x) in body(v)` also agrees on strict
+`Satisfies` in both signs when `body` is defined across `R.domain`. -/
+theorem prim_extractEq_singleton_satisfies_iff_inhabited_letSet
+    (domInt x : CollectionExpr (Fin k) n)
+    (body : Formula (PrimitiveExpression.Atom (Fin k)) (CollectionExpr (Fin k)) (n + 1))
+    (s : Bool) (ρ : Environment U n) (t : Nat) {z : Int}
+    (hdom : collection m.toEffectiveCore (Structural.observed m τ) R ρ t domInt = some R.domain)
+    (hx : collection m.toEffectiveCore (Structural.observed m τ) R ρ t x = some {R.encode z})
+    (hbodydef : ∀ v ∈ R.domain,
+      body.Defined τ (PartialObservation.primitives m τ R) (ρ.push {v}) t) :
+    (quant .all domInt (.implies (.atom (extractEqAtom x)) body)).Satisfies
+        τ (PartialObservation.primitives m τ R) s ρ t ↔
+      (implies (.atom (.inhabited x)) (.letSet (.integer (.extract x)) body)).Satisfies
+        τ (PartialObservation.primitives m τ R) s ρ t := by
+  have h2 := (prim_extractEq_singleton_satisfies_iff_letSet m τ R domInt x body s ρ t
+    hdom hx hbodydef).2
+  have hinhab_def : (atom (.inhabited x) : Formula (PrimitiveExpression.Atom (Fin k))
+      (CollectionExpr (Fin k)) n).Defined τ (PartialObservation.primitives m τ R) ρ t :=
+    ⟨({R.encode z} : Set U).Nonempty, by simp [PartialObservation.primitives, Atom.eval, hx]⟩
+  have hinhab_true : (PartialObservation.primitives m τ R).canonical.atom (.inhabited x) ρ t := by
+    simp [PartialObservation.canonical, PartialObservation.complete,
+      PartialObservation.primitives, Atom.eval, hx]
+  refine h2.trans ?_
+  have hdef_iff :
+      (letSet (.integer (.extract x)) body).Defined τ (PartialObservation.primitives m τ R) ρ t ↔
+        (implies (.atom (.inhabited x)) (.letSet (.integer (.extract x)) body)).Defined
+          τ (PartialObservation.primitives m τ R) ρ t :=
+    ⟨fun h => ⟨hinhab_def, h⟩, fun h => h.2⟩
+  cases s with
+  | true =>
+    refine and_congr hdef_iff ?_
+    simp [denote, polarity, hinhab_true]
+  | false =>
+    refine and_congr hdef_iff ?_
+    simp [denote, polarity, hinhab_true]
 
 -- [proof->req~behavioral-reference-atoms~1]
 /-- Mode 3 (strict extraction on empty OR multi-valued `x`, i.e., `∀ z, S ≠ {R.encode z}`):

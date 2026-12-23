@@ -11,8 +11,8 @@ import ./Candidate.bend as Candidate
 # 0. Scalar increment transition (5 -> 6): `all` and `let` agree and satisfy
 def obs_00() -> Nat:
   +q: Bool = Rewrite.res_satisfies(True{},
-    Rewrite.eval_quant_list(Rewrite.EqRel{}, 7n, Examples.int_tags(),
-      Examples.mask_5(), Examples.body_inc(), Examples.int_domain()))
+    Candidate.eval_quant_list(Candidate.strict_quant_implication(), Rewrite.EqRel{}, 7n,
+      Examples.int_tags(), Examples.mask_5(), Examples.body_inc(), Examples.int_domain()))
   +l: Bool = Rewrite.res_satisfies(True{},
     Rewrite.eval_let_bare(7n, Examples.int_tags(), Examples.mask_5(), Examples.body_inc()))
   Logic.bool_to_nat(Bool.and(Logic.bool_eq(q, l), l))
@@ -20,8 +20,8 @@ def obs_00() -> Nat:
 # 1. Guarded immediate transition (v > 0 => X (this = v + 1)): `all` and `let` agree and satisfy
 def obs_01() -> Nat:
   +q: Bool = Rewrite.res_satisfies(True{},
-    Rewrite.eval_quant_list(Rewrite.EqRel{}, 7n, Examples.int_tags(),
-      Examples.mask_5(), Examples.body_guarded_inc(), Examples.int_domain()))
+    Candidate.eval_quant_list(Candidate.strict_quant_implication(), Rewrite.EqRel{}, 7n,
+      Examples.int_tags(), Examples.mask_5(), Examples.body_guarded_inc(), Examples.int_domain()))
   +l: Bool = Rewrite.res_satisfies(True{},
     Rewrite.eval_let_bare(7n, Examples.int_tags(), Examples.mask_5(), Examples.body_guarded_inc()))
   Logic.bool_to_nat(Bool.and(Logic.bool_eq(q, l), l))
@@ -29,8 +29,8 @@ def obs_01() -> Nat:
 # 2. Eventual transition persistence (5 -> 6 -> 7): keeping `x = v` matches `all` (fails), dropping unsoundly passes
 def obs_02() -> Nat:
   +q: Bool = Rewrite.res_satisfies(True{},
-    Rewrite.eval_quant_list(Rewrite.EqRel{}, 7n, Examples.int_tags(),
-      Examples.mask_5(), Examples.body_eventual_keep(), Examples.int_domain()))
+    Candidate.eval_quant_list(Candidate.strict_quant_implication(), Rewrite.EqRel{}, 7n,
+      Examples.int_tags(), Examples.mask_5(), Examples.body_eventual_keep(), Examples.int_domain()))
   +lk: Bool = Rewrite.res_satisfies(True{},
     Rewrite.eval_let_bare(7n, Examples.int_tags(), Examples.mask_5(), Examples.body_eventual_keep()))
   +ld: Bool = Rewrite.res_satisfies(True{},
@@ -41,8 +41,8 @@ def obs_02() -> Nat:
 def obs_03() -> Nat:
   +b1: Rewrite.BodyForm<7n> = Rewrite.BRelEqLit{IntLib.of_nat(1n)}
   +q: Bool = Rewrite.res_satisfies(True{},
-    Rewrite.eval_quant_list(Rewrite.EqRel{}, 7n, Examples.int_tags(),
-      Examples.mask_empty(), b1, Examples.int_domain()))
+    Candidate.eval_quant_list(Candidate.strict_quant_implication(), Rewrite.EqRel{}, 7n,
+      Examples.int_tags(), Examples.mask_empty(), b1, Examples.int_domain()))
   +g: Bool = Rewrite.res_satisfies(True{},
     Rewrite.eval_some_let(7n, Examples.int_tags(), Examples.mask_empty(), b1))
   +lb: Bool = Rewrite.res_satisfies(True{},
@@ -54,13 +54,13 @@ def obs_04() -> Nat:
   +b0: Rewrite.BodyForm<7n> = Rewrite.BRelEqLit{IntLib.of_nat(0n)}
   +b1: Rewrite.BodyForm<7n> = Rewrite.BRelEqLit{IntLib.of_nat(1n)}
   +q0: Bool = Rewrite.res_satisfies(True{},
-    Rewrite.eval_quant_list(Rewrite.EqCoerce{}, 7n, Examples.int_tags(),
-      Examples.mask_empty(), b0, Examples.int_domain()))
+    Candidate.eval_quant_list(Candidate.strict_quant_implication(), Rewrite.EqCoerce{}, 7n,
+      Examples.int_tags(), Examples.mask_empty(), b0, Examples.int_domain()))
   +lc0: Bool = Rewrite.res_satisfies(True{},
     Rewrite.eval_let_coerce(7n, Examples.int_tags(), Examples.mask_empty(), b0))
   +q1: Bool = Rewrite.res_satisfies(True{},
-    Rewrite.eval_quant_list(Rewrite.EqCoerce{}, 7n, Examples.int_tags(),
-      Examples.mask_empty(), b1, Examples.int_domain()))
+    Candidate.eval_quant_list(Candidate.strict_quant_implication(), Rewrite.EqCoerce{}, 7n,
+      Examples.int_tags(), Examples.mask_empty(), b1, Examples.int_domain()))
   +g1: Bool = Rewrite.res_satisfies(True{},
     Rewrite.res_imp(Rewrite.DefFalse{},
       Rewrite.eval_let_coerce(7n, Examples.int_tags(), Examples.mask_empty(), b1)))
@@ -69,8 +69,8 @@ def obs_04() -> Nat:
 # 5. Absent LHS (no x) under EqExtract: `all`, `let extract`, and `some => let extract` are all undefined
 def obs_05() -> Nat:
   +qd: Bool = Rewrite.res_defined(
-    Rewrite.eval_quant_list(Rewrite.EqExtract{}, 7n, Examples.int_tags(),
-      Examples.mask_empty(), Rewrite.BTruth{}, Examples.int_domain()))
+    Candidate.eval_quant_list(Candidate.strict_quant_implication(), Rewrite.EqExtract{}, 7n,
+      Examples.int_tags(), Examples.mask_empty(), Rewrite.BTruth{}, Examples.int_domain()))
   +ld: Bool = Rewrite.res_defined(
     Rewrite.eval_let_extract(7n, Examples.int_tags(), Examples.mask_empty(), Rewrite.BTruth{}))
   +gd: Bool = Rewrite.res_defined(
@@ -81,8 +81,8 @@ def obs_05() -> Nat:
 def obs_06() -> Nat:
   +b7: Rewrite.BodyForm<7n> = Rewrite.BRelEqLit{IntLib.of_nat(7n)}
   +q: Bool = Rewrite.res_satisfies(True{},
-    Rewrite.eval_quant_list(Rewrite.EqRel{}, 7n, Examples.int_tags(),
-      Examples.mask_12(), b7, Examples.int_domain()))
+    Candidate.eval_quant_list(Candidate.strict_quant_implication(), Rewrite.EqRel{}, 7n,
+      Examples.int_tags(), Examples.mask_12(), b7, Examples.int_domain()))
   +lb: Bool = Rewrite.res_satisfies(True{},
     Rewrite.eval_let_bare(7n, Examples.int_tags(), Examples.mask_12(), b7))
   +g: Bool = Rewrite.res_satisfies(True{},
@@ -93,15 +93,15 @@ def obs_06() -> Nat:
 def obs_07() -> Nat:
   +b3: Rewrite.BodyForm<7n> = Rewrite.BRelEqLit{IntLib.of_nat(3n)}
   +qc: Bool = Rewrite.res_satisfies(True{},
-    Rewrite.eval_quant_list(Rewrite.EqCoerce{}, 7n, Examples.int_tags(),
-      Examples.mask_12(), b3, Examples.int_domain()))
+    Candidate.eval_quant_list(Candidate.strict_quant_implication(), Rewrite.EqCoerce{}, 7n,
+      Examples.int_tags(), Examples.mask_12(), b3, Examples.int_domain()))
   +lc: Bool = Rewrite.res_satisfies(True{},
     Rewrite.eval_let_coerce(7n, Examples.int_tags(), Examples.mask_12(), b3))
   +lb: Bool = Rewrite.res_satisfies(True{},
     Rewrite.eval_let_bare(7n, Examples.int_tags(), Examples.mask_12(), b3))
   +qed: Bool = Rewrite.res_defined(
-    Rewrite.eval_quant_list(Rewrite.EqExtract{}, 7n, Examples.int_tags(),
-      Examples.mask_12(), Rewrite.BTruth{}, Examples.int_domain()))
+    Candidate.eval_quant_list(Candidate.strict_quant_implication(), Rewrite.EqExtract{}, 7n,
+      Examples.int_tags(), Examples.mask_12(), Rewrite.BTruth{}, Examples.int_domain()))
   Logic.bool_to_nat(Bool.and(qc, Bool.and(lc, Bool.and(Bool.not(lb), Bool.not(qed)))))
 
 # 8. Strict Defined gap (10 / v > 0 at x = {5}): `let` satisfies True
@@ -116,13 +116,14 @@ def obs_09() -> Nat:
 # 10. Reverse strict Defined gap (extract(v) = extract(v) at x = empty): `all` satisfies, `some => let` undefined
 def obs_10() -> Nat:
   +q: Bool = Rewrite.res_satisfies(True{},
-    Rewrite.eval_quant_list(Rewrite.EqRel{}, 7n, Examples.int_tags(),
-      Examples.mask_empty(), Examples.body_extract_self(), Examples.int_domain()))
+    Candidate.eval_quant_list(Candidate.strict_quant_implication(), Rewrite.EqRel{}, 7n,
+      Examples.int_tags(), Examples.mask_empty(), Examples.body_extract_self(),
+      Examples.int_domain()))
   +gd: Bool = Rewrite.res_defined(
     Rewrite.eval_some_let(7n, Examples.int_tags(), Examples.mask_empty(), Examples.body_extract_self()))
   Logic.bool_to_nat(Bool.and(q, Bool.not(gd)))
 
-# 11. Rewrite precondition gate rejects partial division body and accepts total increment body
+# 11. Rewrite precondition gate rejects partial division, absent, multi-valued, and non-integer cases
 def obs_11() -> Nat:
   +ok_inc: Bool = Rewrite.can_rewrite_rel_to_let(7n, Examples.int_tags(),
     Examples.int_domain(), Examples.mask_5(), Examples.body_inc())
@@ -132,8 +133,11 @@ def obs_11() -> Nat:
     Examples.int_domain(), Examples.mask_empty(), Examples.body_inc())
   +bad_multi: Bool = Rewrite.can_rewrite_rel_to_let(7n, Examples.int_tags(),
     Examples.int_domain(), Examples.mask_12(), Examples.body_inc())
+  +bad_nonint: Bool = Rewrite.can_rewrite_rel_to_let(7n, Examples.tags_with_nonint(),
+    Examples.int_domain(), Examples.mask_5(), Rewrite.BTruth{})
   Logic.bool_to_nat(Bool.and(ok_inc,
-    Bool.and(Bool.not(bad_div), Bool.and(Bool.not(bad_empty), Bool.not(bad_multi)))))
+    Bool.and(Bool.not(bad_div),
+      Bool.and(Bool.not(bad_empty), Bool.and(Bool.not(bad_multi), Bool.not(bad_nonint))))))
 
 # [utest->req~behavioral-environments~1]
 # [utest->req~behavioral-reference-atoms~1]

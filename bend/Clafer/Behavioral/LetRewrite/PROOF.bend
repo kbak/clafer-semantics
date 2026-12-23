@@ -30,6 +30,9 @@ def Laws.quant_defined_implies_head_body_defined(mode, nu, tags, lhs, body, u, r
 def Laws.quant_head_match_tail_vacuous(mode, nu, tags, lhs, body, u, rest, heq, htail):
   Rewrite.quant_head_match_tail_vacuous(mode, nu, tags, lhs, body, u, rest, heq, htail)
 
+def Laws.can_rewrite_rejects_nonint(nu, tags, objs, u, body, ht):
+  Rewrite.can_rewrite_rejects_nonint(nu, tags, objs, u, body, ht)
+
 def Laws.div_zero_quant_rejected():
   {==}
 

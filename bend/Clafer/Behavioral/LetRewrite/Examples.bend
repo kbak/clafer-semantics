@@ -29,6 +29,17 @@ def int_tags() -> FinLib.Vec(Integers.IntTag, 7n):
   FinLib.Cell{Integers.TInt{IntLib.of_nat(7n)},
     FinLib.VNil{}}}}}}}}
 
+# Same universe with idx 4 untagged (`TNone{}`) to witness non-integer rejection.
+def tags_with_nonint() -> FinLib.Vec(Integers.IntTag, 7n):
+  FinLib.Cell{Integers.TInt{IntLib.of_nat(0n)},
+  FinLib.Cell{Integers.TInt{IntLib.of_nat(1n)},
+  FinLib.Cell{Integers.TInt{IntLib.of_nat(2n)},
+  FinLib.Cell{Integers.TInt{IntLib.of_nat(3n)},
+  FinLib.Cell{Integers.TNone{},
+  FinLib.Cell{Integers.TInt{IntLib.of_nat(6n)},
+  FinLib.Cell{Integers.TInt{IntLib.of_nat(7n)},
+    FinLib.VNil{}}}}}}}}
+
 def mask_empty() -> FinLib.Vec(Bool, 7n):
   Integers.vec_false(7n)
 
