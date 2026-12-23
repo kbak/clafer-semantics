@@ -1235,6 +1235,57 @@ Covers:
 
 Needs: impl, proof, utest
 
+## Behavioral unbounded k-induction
+
+`req~behavioral-k-induction~1`
+
+Formalize symbolic transition systems, k-induction, compositional temporal
+testers, and generalized Büchi liveness-to-safety (`l2s`) over Clafer's
+infinite-trace behavioral semantics while keeping `Clafer.Behavioral`
+source-independent and backwards compatible with existing static and behavioral
+meanings:
+
+- **Transition systems and k-induction:** prove soundness with plain and
+  observationally-quotiented simple paths over arbitrary (possibly infinite)
+  state spaces, strengthened k-induction, over-approximation monotonicity,
+  finite-quotient completeness, bounded-prefix run impossibility (`NoInitPath`)
+  with finite-state completeness, and suffix-certified infinite-run
+  counterexamples (via left-totality or closed lassos) rather than unextended
+  BMC prefixes.
+- **Generalized Büchi `l2s` and capture extensions:** formalize the Biere `l2s`
+  product machine with fair-lasso certification on arbitrary state spaces and
+  finite-quotient proof soundness, together with 1-step observable predecessor
+  history for captured `previous` and registered 1-step edge latches for
+  captured `next`.
+- **Traces, T1 scopes, and modifiers:** bridge `Trace.Valid`,
+  `Structural.Valid`, and `Modifiers.Holds` to transition-system runs over a
+  fixed identity pool, proving exact equivalence between optional T1 trace-wide
+  scopes (`Fin k → Option Nat`, leaving primitive declarations unbounded via
+  `PrimitiveUnbounded` / `userScopes`) and a 1-step monotone `everAlive` latch
+  invariant.
+- **Compositional temporal testers and model verification:** compile `Core`
+  formulas into 1-step Pnueli–Zaks testers (`compileCore`), proving universal
+  canonical lifting when fairness is dropped, fair exactness, fairness-free
+  exactness on `IsFairnessFree`, positive-safety soundness on
+  `IsPositiveSafety`, and monotone syntactic relaxation on
+  `IsPositiveMonotone`. Formalize past-future safety duality (including T2
+  parent lifetimes and strict `Formula.Defined`), deterministic `SafetySpec`
+  monitors, and end-to-end fixed-pool verification theorems yielding
+  `Properties.Model.Asserts`, `Counterexample`, and `¬ Possible`.
+- **Kernel-checked witnesses:** cover unbounded counters, simple-path and
+  absent-slot congruence, T1 replacement vs. reappearance, unbounded primitive
+  `Int` scopes, dead-end BMC prefixes, relaxed until stuttering, syntactic
+  `F → True` unsoundness under `one`, finite vs. infinite `l2s`, captured
+  `previous`/`next` regressions, multi-step scenario impossibility, and the
+  infinite-state countdown boundary.
+
+Follow the [k-induction contract](behavioral-k-induction.md).
+
+Covers:
+- `intent~formalization-foundation~1`
+
+Needs: impl, proof, utest
+
 ## Behavioral semantic composition and qualification
 
 `req~behavioral-qualification~1`

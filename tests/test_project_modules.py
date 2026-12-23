@@ -124,6 +124,9 @@ class PublicLibrariesTest(unittest.TestCase):
             "Clafer.Behavioral.FiniteEvaluation", "Clafer.Behavioral.LassoValidation",
             "Clafer.Behavioral.FiniteSets", "Clafer.Behavioral.Verification",
             "Clafer.Behavioral.LassoExamples",
+            "Clafer.Behavioral.TransitionSystem", "Clafer.Behavioral.TraceSystem",
+            "Clafer.Behavioral.TemporalTester", "Clafer.Behavioral.ModelVerification",
+            "Clafer.Behavioral.KInductionExamples",
             "Clafer.Behavioral.GroupObservation", "Clafer.Semantics.Groups",
             "Clafer.Behavioral.ReferenceObservation", "Clafer.Behavioral.ReferenceObservationExamples",
             "Clafer.Behavioral.InheritedReference", "Clafer.Behavioral.InheritedReferenceExamples",
@@ -230,6 +233,7 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/formalcd_imports.lean"), tests)
         self.assertIn(Path("tests/semantic_dependencies.lean"), tests)
         self.assertIn(Path("tests/behavioral_dependencies.lean"), tests)
+        self.assertIn(Path("tests/behavioral_k_induction.lean"), tests)
         self.assertIn(Path("tests/behavioral_lasso.lean"), tests)
         self.assertIn(Path("tests/structural_without_behavioral.lean"), tests)
         self.assertIn(Path("tests/group_dependencies.lean"), tests)
