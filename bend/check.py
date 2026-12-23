@@ -827,6 +827,61 @@ def check_behavioral_guarded_safety(command, environment, out):
     run_slice(BEHAVIORAL_GUARDED_SAFETY_SPEC, command, environment, out)
 
 
+BEHAVIORAL_CAPACITY_BOUNDS_SPEC = SliceSpec(
+    name='behavioral_capacity_bounds',
+    label='Clafer/Behavioral/CapacityBounds temporal per-parent capacity bounds and single-leaf collapse',
+    directory='Clafer/Behavioral/CapacityBounds',
+    modules=(
+        'CapacityBounds.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'static_cap_sound',
+        'final_lane_ever_live_le_one',
+        'pigeonhole_add_sub_sound',
+        'pigeonhole_list_sound',
+        'pigeonhole_saturated_one',
+        'pigeonhole_saturated_outside_zero',
+        'collapse_preserves_has_wait',
+        'collapse_preserves_step_count',
+        'collapse_single_slot_p0',
+        'collapse_single_slot_p1',
+        'collapse_ever_live_le_two',
+        'collapse_ever_live_shrinks',
+        'single_slot_blocks_two_waits',
+        'candidate_collapse_slot_sound',
+        'candidate_collapse_single_slot',
+        'drop_scope_when_k_gt_s_rejected',
+        'observations',
+    ),
+    expected=[1, 1, 1, 1, 1, 1, 0, 0],
+    mutated=[1, 1, 1, 1, 0, 1, 0, 1],
+    mutation_file='Clafer/Behavioral/CapacityBounds/Candidate.bend',
+    mutation_before='    case CB.Wait1{}: CB.Wait0{}',
+    mutation_after='    case CB.Wait1{}: CB.Wait1{}',
+    mutation_location='candidate_collapse_slot_sound',
+    lean_oracle='tests/bend_behavioral_capacity_bounds_comparison.lean',
+    mutant_files=(
+        'CapacityBounds.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{CapacityBounds,CapacityPoolRestriction,LeafQuotient,CapacityBoundsExamples}',
+)
+
+
+# [utest->req~behavioral-k-induction~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_capacity_bounds(command, environment, out):
+    run_slice(BEHAVIORAL_CAPACITY_BOUNDS_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
@@ -842,6 +897,7 @@ SLICES = (
     check_behavioral_verification,
     check_behavioral_let_rewrite,
     check_behavioral_guarded_safety,
+    check_behavioral_capacity_bounds,
 )
 
 

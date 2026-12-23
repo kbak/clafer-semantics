@@ -1,0 +1,67 @@
+module
+
+import Clafer.Behavioral.CapacityBoundsExamples
+
+/-! Regression checks for temporal per-parent capacity bounds, pool-restriction
+soundness, and identity-unobservable single-leaf quotienting (#432). -/
+
+-- [utest->req~behavioral-k-induction~1]
+#check Clafer.Behavioral.CapacityBounds.everLiveUnder_disjoint
+#check Clafer.Behavioral.CapacityBounds.staticFinalChain_always_live
+#check Clafer.Behavioral.CapacityBounds.final_staticParent_everLiveUnder_eq_heads_zero
+#check Clafer.Behavioral.CapacityBounds.final_staticParent_capacity_le
+#check Clafer.Behavioral.CapacityBounds.heads_encard_ge_lower
+#check Clafer.Behavioral.CapacityBounds.heads_encard_ge_one_of_initial
+#check Clafer.Behavioral.CapacityBounds.exists_initial_parents_of_lower
+#check Clafer.Behavioral.CapacityBounds.exists_initial_parents_of_root_lower
+#check Clafer.Behavioral.CapacityBounds.exists_initial_parents_of_staticFinalChain_lower
+#check Clafer.Behavioral.CapacityBounds.exists_initial_parents_of_parent_set
+#check Clafer.Behavioral.CapacityBounds.pigeonhole_capacity_le
+#check Clafer.Behavioral.CapacityBounds.pigeonhole_capacity_outside_le
+#check Clafer.Behavioral.CapacityBounds.pigeonhole_saturated_fixed
+#check Clafer.Behavioral.CapacityBounds.pigeonhole_capacity_le_of_lower_parents
+#check Clafer.Behavioral.CapacityBounds.pigeonhole_capacity_le_of_initial_parents
+#check Clafer.Behavioral.CapacityBounds.pigeonhole_saturated_fixed_of_lower_parents
+
+#check Clafer.Behavioral.CapacityBounds.transportTrace_structuralValid
+#check Clafer.Behavioral.CapacityBounds.transportTrace_modifiersHolds
+#check Clafer.Behavioral.CapacityBounds.transportTrace_withinScope
+#check Clafer.Behavioral.CapacityBounds.transportTrace_defined_iff
+#check Clafer.Behavioral.CapacityBounds.transportTrace_denote_iff
+#check Clafer.Behavioral.CapacityBounds.transportTrace_satisfies_iff
+#check Clafer.Behavioral.CapacityBounds.transportTrace_constraint_holds_iff
+#check Clafer.Behavioral.CapacityBounds.transportTrace_sets_equivariantObs
+#check Clafer.Behavioral.CapacityBounds.exists_liveEmbedding_of_perParentCap
+#check Clafer.Behavioral.CapacityBounds.sets_capacity_transfer
+#check Clafer.Behavioral.CapacityBounds.sets_pool_restriction_asserts_and_possible_iff
+#check Clafer.Behavioral.CapacityBounds.sets_any_pool_equivalence_iff
+#check Clafer.Behavioral.CapacityBounds.final_staticParent_pool_restriction_iff
+#check Clafer.Behavioral.CapacityBounds.pigeonhole_pool_restriction_iff
+
+#check Clafer.Behavioral.CapacityBounds.collapseLeaf_singleSlotCap
+#check Clafer.Behavioral.CapacityBounds.collapseLeaf_heads_nonempty_iff
+#check Clafer.Behavioral.CapacityBounds.collapseLeaf_heads_encard_eq
+#check Clafer.Behavioral.CapacityBounds.collapseLeaf_extent_encard_eq
+#check Clafer.Behavioral.CapacityBounds.collapseLeaf_everLive_le
+#check Clafer.Behavioral.CapacityBounds.collapseLeaf_withinScope
+#check Clafer.Behavioral.CapacityBounds.canonicalLeaf_everLive_le_parent
+#check Clafer.Behavioral.CapacityBounds.canonicalLeaf_drop_leaf_scope_iff
+#check Clafer.Behavioral.CapacityBounds.collapseLeaf_structuralValid
+#check Clafer.Behavioral.CapacityBounds.collapseLeaf_modifiersHolds
+#check Clafer.Behavioral.CapacityBounds.collapseLeaf_defined_iff
+#check Clafer.Behavioral.CapacityBounds.collapseLeaf_denote_iff
+#check Clafer.Behavioral.CapacityBounds.collapseLeaf_satisfies_iff
+#check Clafer.Behavioral.CapacityBounds.collapseLeaf_constraint_holds_iff
+#check Clafer.Behavioral.CapacityBounds.leaf_quotient_asserts_and_possible_iff
+#check Clafer.Behavioral.CapacityBounds.leafUnobservableObsOn_sets
+#check Clafer.Behavioral.CapacityBounds.leafUnobservableObsOn_primitives
+#check Clafer.Behavioral.CapacityBounds.leaf_quotient_sets_asserts_and_possible_iff
+#check Clafer.Behavioral.CapacityBounds.leaf_quotient_primitives_asserts_and_possible_iff
+
+#check Clafer.Behavioral.CapacityBoundsExamples.ads5_static_lane_capacity_one
+#check Clafer.Behavioral.CapacityBoundsExamples.ads5_pigeonhole_phase_saturated_and_fixed
+#check Clafer.Behavioral.CapacityBoundsExamples.ads5_pigeonhole_slack_and_initial
+#check Clafer.Behavioral.CapacityBoundsExamples.ads5_reduced_pool_asserts_and_possible_iff
+#check Clafer.Behavioral.CapacityBoundsExamples.cap2_leaf_quotient_sets_and_primitives_witness
+#check Clafer.Behavioral.CapacityBoundsExamples.cap2_leaf_collapse_and_identity_observability_boundary
+#check Clafer.Behavioral.CapacityBoundsExamples.cap2_drop_global_scope_unsound_when_K_gt_S

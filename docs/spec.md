@@ -1291,6 +1291,22 @@ meanings:
   1-step guarded safety over `scopedBehavioralModel` with strict `extract`
   definedness and T2 signed cancellation, and the infinite-state countdown
   boundary.
+- **Temporal per-parent capacity bounds, slot-pool restriction, and single-leaf
+  quotient:** formalize per-parent `EverLiveUnder` bounds under T1 `WithinScope`
+  and fixed-parent `Identities`—static `final`-chain capacity
+  (`StaticFinalChain`, `≤ min(scope, card.high)`) and pigeonhole bounds from
+  initial parents (`card.low ≥ l` or `initial` with `l = 1`, `≤ S - (M - 1) * l`,
+  exact saturation at `S = M` yielding statically fixed containment)—and prove
+  renaming/carrier-embedding invariance lifting per-parent bounds to reduced
+  slot-pool `Asserts`/`Possible` equivalence (`Observation.sets` and generic
+  `EmbeddingEquivariantObs`). Formalize the `SingleLeaf` (`0..1` optional and
+  `1..1` mandatory) canonical 1-slot quotient (`collapseLeaf`) preserving
+  structural/group validity, modifiers, and T1 scopes, prove `Asserts`/`Possible`
+  equivalence for syntactically leaf-unobservable `Observation.sets` and
+  `PartialObservation.primitives` constraints while retaining the global
+  `WithinScope` check (and proving that check redundant whenever `K ≤ S`), and
+  witness the exact soundness boundaries for identity-observing formulas
+  (Boundary A) and dropping the global check when `K > S` (Boundary B).
 
 Follow the [k-induction contract](behavioral-k-induction.md).
 
