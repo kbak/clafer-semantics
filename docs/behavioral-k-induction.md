@@ -62,6 +62,41 @@ over an arbitrary (possibly infinite) state type `S`:
   (even when `init` and shorter prefixes `< k` are satisfiable), and
   `finite_noRun_iff_noInitPath` proves completeness (`k ≤ Fintype.card S`) on
   finite state spaces.
+- **Generalized Büchi `l2s` product:** `IsFairRun`, `FairObsCongruence`, and
+  `HasFairViolatingLasso` lift Biere's liveness-to-safety reduction to arbitrary
+  finite Büchi fairness families `Fin m → S → Prop` and observational quotients
+  `obs : S → O`. `fair_lasso_certifies_fair_counterexample` proves that any
+  observationally closed fair violating lasso unrolls into a genuine fair
+  infinite run (valid on arbitrary, possibly infinite state spaces), while
+  `finite_buchi_l2s_sound` proves that ruling out fair violating lassos proves
+  fair safety whenever `[Fintype O]`. `L2SState`, `l2sSystem`, `l2sBad`, and
+  `l2sObs` formalize the product machine (`saved`, `savedObs`, `seenViol`,
+  `seenFair`), with exact reachability equivalence
+  (`l2sSystem_reachable_bad_iff_fairLasso`), observational congruence
+  (`l2sSystem_obsCongruence`), refutation soundness
+  (`l2sSystem_bad_certifies_fair_counterexample`), finite-state proof soundness
+  (`finite_l2sSystem_proves_fair_safety`), and direct k-induction proof
+  soundness (`finite_l2sSystem_kInduction_proves_fair_safety`).
+- **Captured-`previous` 1-step Markov history extension:** `PrevState O S`,
+  `prevObs`, and `prevHistorySystem` extend a transition system with the
+  observable predecessor state (`Option O`, representing `(hasPrev, prevObs)`).
+  `prevHistorySystem_isRun_iff` and `prevHistorySystem_run_prev_eq` prove exact
+  run equivalence; `prevHistorySystem_obsCongruence` and
+  `prevHistorySystem_fairObsCongruence` prove that including `(hasPrev, prevObs)`
+  in state equality restores `ObsCongruence` and `FairObsCongruence` (preventing
+  unsound simple-path pruning when a constraint mixes `let`/quantifier captures
+  with `previous`); `prevHistorySystem_lasso_loop_ge_one` proves that closing
+  `prevObs` on an init-anchored lasso forces `loop ≥ 1` and predecessor
+  agreement.
+- **Captured-`next` registered 1-step edge latch:** `edgeLatchSystem` and
+  `edgeLatchObs` add a Boolean 1-step latch `v = true ↔ edge s s'` with zero
+  Büchi fairness (`edgeLatchSystem_isRun_iff`, `edgeLatchSystem_lift`),
+  preserving `ObsCongruence` and `FairObsCongruence`
+  (`edgeLatchSystem_obsCongruence`, `edgeLatchSystem_fairObsCongruence`).
+  `edgeLatchSystem_lasso_boundary` and `edgeLatchSystem_nestedNext_lasso_boundary`
+  prove that registering captured-`next` latches in the observable state fixes
+  terminal boundary values across loop closure even when composed under outer
+  `X`, `F`, `G`, or `historically`.
 
 ### Counterexample certification and dead ends
 
@@ -195,16 +230,50 @@ the compositional Pnueli–Zaks temporal-tester construction over Clafer's lower
     prove `¬ m.Possible scenario` over all infinite traces from `NoInitPath k`
     on the compiled model-plus-scenario system, handling contradictions that arise
     after arbitrarily many transitions (`k ≥ 1`).
+  - `compileAssertionTester`, `compileFairProduct`, and `compileFairProduct_viol`
+    compose `compileModelSystem` with an arbitrary full-LTL assertion tester;
+    `compiled_l2s_proves_assertion` proves arbitrary Clafer assertions
+    (liveness `F`, `U`, `GF`, `FG`, safety under fair models, and strict
+    `Defined`) on finite observable quotients `[Fintype O]` from
+    `ReachInvariant (¬ l2sBad)`, and `compiled_l2s_certifies_counterexample`
+    certifies genuine infinite-trace `Properties.Model.Counterexample` witnesses
+    from reachable `l2sBad` on arbitrary (possibly infinite) state spaces.
   - Generic modular hooks (`kInduction_proves_assertion`,
     `kInduction_proves_assertion_split`, `bmc_certifies_counterexample`) remain
     available for custom abstractions and split `Defined`/`Truth` checks.
 
+## Java-to-Lean correspondence obligations
+
+The Lean 4 modules kernel-check the mathematical soundness of k-induction,
+T1 `everAlive` scoping, compositional temporal testers, deterministic safety
+duality, generalized Büchi `l2s`, captured-`previous` history extension, and
+captured-`next` registered edge latches. The following correspondence
+obligations connect the `clafer-z3` Java implementation (`chocosolver/z3`) to
+these theorems and remain outside the Lean kernel (verified instead via unit,
+differential, and corpus tests):
+
+| Component (`org.clafer.z3`) | Lean counterpart | Remaining implementation correspondence obligation |
+| --- | --- | --- |
+| `StructuralEncoder` + `TemporalTester` T1 `everAlive` latches | `structuralSystem_isRun_iff`, `scopedSystem_lift` / `scopedSystem_projects` | Bit-exact lowering of Clafer IR structural rules, slot allocation, inheritance/reference tables, and monotone `everAlive` cardinality bounds into Z3 formulas. |
+| `TemporalTester` (`compileCore`, `fairnessSignals`) | `compileCore_canonical`, `compileCore_exact_fair`, `compileCore_positiveSafety_sound` | Java AST traversal (`Ir.Expr` → Z3 `BoolExpr` latches and T2-guarded Büchi fairness signals) matches `Formula.checkedCore` and `compileCore` across all operators, quantifiers, and partial definedness checks. |
+| `TemporalTester.sameObservableState` (`hasPrev`, `prevFrame0`) | `prevHistorySystem_obsCongruence`, `prevHistorySystem_lasso_loop_ge_one` | Tracking `usesCapturedPrevious` whenever a non-state-local `previous` occurs and comparing every live observable slot, `everAlive` latch, registered tester latch, and predecessor observation in simple-path and loop-closure formulas. |
+| `TemporalTester.compileStepLatch` | `edgeLatchSystem_isRun_iff`, `edgeLatchSystem_lasso_boundary`, `edgeLatchSystem_nestedNext_lasso_boundary` | Routing every captured `X` (`let`, symbolic/primitive quantifier, value-level `default`) through registered 1-step truth/definedness latches with no unconstrained terminal boundary variables and rejecting unsupported multi-step captures as `INCONCLUSIVE`. |
+| `SafetyAssertionCompiler` | `SafetySpec.compile_exact`, `SafetySpec.of*_holds_iff`, `SafetyDuality` | Deterministic past-monitor lowering for safety truth and strict definedness (`Defined`/`Truth` split) plus upfront `isStateLocal` gating before invoking callbacks. |
+| `KInductionChecker` + `CandidateInvariantSynthesizer` | `kInduction_obs_sound`, `kInduction_strengthened`, `noInitPath_proves_scenario_impossible`, `bmc_refutes_of_lassoSuffix` | Soundness of Z3 `Solver` `UNSAT` verdicts, Houdini 1-inductive subset filtering (each retained candidate verified 1-inductive before strengthening), simultaneous assertion shrinking, and lasso-certification model reconstruction. |
+| `SpacerChcChecker` | `Invariant` / `ReachInvariant` inductive-invariant soundness (`Refines.invariant`) | Exact translation of the 1-step Markov transition system (`init`, `trans`, `bad`) into universally quantified CHC rules for Z3 `Fixedpoint` (`engine=spacer`, `spacer.global=true`), and soundness of Z3 Spacer `UNSAT` proofs. |
+| `L2SChecker` (`L2SProduct`, `isProvablyFiniteState`) | `l2sSystem_reachable_bad_iff_fairLasso`, `compiled_l2s_proves_assertion`, `compiled_l2s_certifies_counterexample` | Exact encoding of `L2SProduct` (`saved`, `savedObs`, `seenViol`, `seenFair`) and soundness of `isProvablyFiniteState()` (verifying that no unbounded `String`/`Real`/`Double` slot exists and every live `Int`/`Decimal` reference slot is bounded into a finite discrete box by a base-system 1-inductive invariant before allowing `PROVED` via `l2s`). |
+
 ## Explicit boundaries and future work
 
-1. **Liveness-to-safety (`l2s`) boundary:** `finite_l2s_sound` proves that on a
-   finite state space `[Fintype S]`, ruling out bad lassos (`¬ HasBadLasso`)
-   soundly establishes `F (¬ bad)`. On infinite state spaces (unbounded
-   `Int`/`Real`/`Decimal`/`String`), `l2s` is **unsound for proving liveness**:
+1. **Liveness-to-safety (`l2s`) boundary:** `finite_buchi_l2s_sound` and
+   `compiled_l2s_proves_assertion` prove that on a finite observable quotient
+   `[Fintype O]`, ruling out fair violating lassos (or proving `¬ l2sBad`
+   reach-invariant on `l2sSystem`) soundly proves arbitrary Clafer LTL
+   assertions. Conversely, `fair_lasso_certifies_fair_counterexample` and
+   `compiled_l2s_certifies_counterexample` certify genuine infinite-trace
+   counterexamples on arbitrary (possibly infinite) state spaces. On infinite
+   state spaces (unbounded `Int`/`Real`/`Decimal`/`String`), `l2s` remains
+   **unsound for proving liveness**:
    [`KInductionExamples.lean`](../Clafer/Behavioral/KInductionExamples.lean)
    kernel-checks `l2s_unsound_on_infinite_state` (`x₀ = 0`, `x' = x + 1`,
    property `F (x < 0)`), where no bad lasso exists yet the property fails.
@@ -249,5 +318,12 @@ the compositional Pnueli–Zaks temporal-tester construction over Clafer's lower
   relaxation, finite vs. infinite `l2s`, end-to-end compiled `Properties.Model`
   safety proof (`G`), compiled T2 parent cancellation (`X`), compiled
   `IsPositiveSafety` certified lasso counterexample, multi-step compiled
-  scenario impossibility (`NoInitPath 2` with satisfiable `k = 0, 1`), and the
-  infinite-state countdown boundary.
+  scenario impossibility (`NoInitPath 2` with satisfiable `k = 0, 1`), the
+  infinite-state countdown boundary, generalized Büchi `l2s` fair-safety proof
+  (`buchiTrap_l2s_proves_fair_safety`) and infinite-state fair-lasso
+  certification (`buchiReturnInf_l2s_certifies_fair_counterexample`),
+  captured-`previous` history congruence and lasso regressions
+  (`prevRepro_*`, `prevDecrease_noInitPath2_and_no_lasso`), and captured-`next`
+  registered 1-step edge latch loop-boundary regressions
+  (`capturedNext_registered_prevents_bogus_lasso`,
+  `capturedNext_unregistered_admits_bogus_loop`).

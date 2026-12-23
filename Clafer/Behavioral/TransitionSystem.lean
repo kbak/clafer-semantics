@@ -549,5 +549,696 @@ theorem finite_noRun_iff_noInitPath [Fintype S] :
   · rintro ⟨k, _, hk⟩
     exact ts.noRun_of_noInitPath hk
 
+/-! ## Generalized Büchi `l2s` (liveness-to-safety) product -/
+
+-- [impl->req~behavioral-k-induction~1]
+/-- An infinite run satisfying every Büchi fairness condition `GF (fair r)` in a finite family. -/
+def IsFairRun {m : Nat} (fair : Fin m → S → Prop) (σ : Nat → S) : Prop :=
+  ts.IsRun σ ∧ ∀ r : Fin m, ∀ t, ∃ j, t ≤ j ∧ fair r (σ j)
+
+/-- Observational congruence respecting transitions, violation predicate, and all Büchi
+fairness obligations. -/
+structure FairObsCongruence (obs : S → O) {m : Nat}
+    (fair : Fin m → S → Prop) (viol : S → Prop) : Prop where
+  trans : ∀ s₁ s₂ s', obs s₁ = obs s₂ → (ts.trans s₁ s' ↔ ts.trans s₂ s')
+  viol : ∀ s₁ s₂, obs s₁ = obs s₂ → (viol s₁ ↔ viol s₂)
+  fair : ∀ r s₁ s₂, obs s₁ = obs s₂ → (fair r s₁ ↔ fair r s₂)
+
+/-- A finite generalized-Büchi violating lasso up to observational congruence `obs`:
+an initial path closing `obs (p (prefixLen + cycleLen + 1)) = obs (p prefixLen)`,
+witnessing `viol` somewhere along `0 .. prefixLen + cycleLen`, and visiting every
+fairness predicate `fair r` at least once inside the cycle `prefixLen .. prefixLen + cycleLen`. -/
+def HasFairViolatingLasso (obs : S → O) {m : Nat}
+    (fair : Fin m → S → Prop) (viol : S → Prop) : Prop :=
+  ∃ (prefixLen cycleLen : Nat) (p : Nat → S),
+    ts.IsInitPath (prefixLen + cycleLen + 1) p ∧
+    obs (p (prefixLen + cycleLen + 1)) = obs (p prefixLen) ∧
+    (∃ t, t ≤ prefixLen + cycleLen ∧ viol (p t)) ∧
+    ∀ r : Fin m, ∃ t, prefixLen ≤ t ∧ t ≤ prefixLen + cycleLen ∧ fair r (p t)
+
+-- [proof->req~behavioral-k-induction~1]
+/-- Fair-lasso certification soundness (valid on arbitrary, possibly infinite state spaces):
+any observationally closed fair violating lasso unrolls into a genuine fair infinite
+counterexample run of `ts`. -/
+theorem fair_lasso_certifies_fair_counterexample {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {viol : S → Prop}
+    (hcong : ts.FairObsCongruence obs fair viol)
+    (hlasso : ts.HasFairViolatingLasso obs fair viol) :
+    ∃ σ, ts.IsFairRun fair σ ∧ ∃ t, viol (σ t) := by
+  obtain ⟨prefixLen, cycleLen, p, hpath, hclose, ⟨tv, htv, hviol⟩, hfair⟩ := hlasso
+  let c := cycleLen + 1
+  have hcpos : 0 < c := Nat.succ_pos cycleLen
+  -- Use `p (prefixLen + 1) .. p (prefixLen + cycleLen + 1)` as the periodic body so
+  -- the back-edge `(prefixLen + cycleLen + 1) → (prefixLen + 1)` needs only left congruence.
+  let σ : Nat → S := fun t =>
+    if t ≤ prefixLen then p t else p (prefixLen + 1 + (t - (prefixLen + 1)) % c)
+  have hσ_init : ts.init (σ 0) := by
+    have h0 : 0 ≤ prefixLen := Nat.zero_le _
+    simpa [σ, h0] using hpath.1
+  have hσ_step : ∀ t, ts.trans (σ t) (σ (t + 1)) := by
+    intro t
+    by_cases hlt : t < prefixLen
+    · have h1 : t ≤ prefixLen := Nat.le_of_lt hlt
+      have h2 : t + 1 ≤ prefixLen := hlt
+      simpa [σ, h1, h2] using hpath.2 t (by omega)
+    · by_cases heq : t = prefixLen
+      · subst heq
+        have h1 : t ≤ t := le_rfl
+        have h2 : ¬ (t + 1 ≤ t) := by omega
+        have hmod : (t + 1 - (t + 1)) % c = 0 := by simp
+        simpa [σ, h1, h2, hmod] using hpath.2 t (by omega)
+      · have h1 : ¬ (t ≤ prefixLen) := by omega
+        have h2 : ¬ (t + 1 ≤ prefixLen) := by omega
+        let r := (t - (prefixLen + 1)) % c
+        have hr_lt : r < c := Nat.mod_lt _ hcpos
+        have hsucc_eq : t + 1 - (prefixLen + 1) = (t - (prefixLen + 1)) + 1 := by omega
+        by_cases hwrap : r + 1 < c
+        · have h1c : 1 < c := by omega
+          have hsucc_eq' : t - prefixLen = (t - (prefixLen + 1)) + 1 := by omega
+          have hmod_next : (t - prefixLen) % c = r + 1 := by
+            rw [hsucc_eq', Nat.add_mod, Nat.mod_eq_of_lt h1c]
+            exact Nat.mod_eq_of_lt hwrap
+          have hidx : prefixLen + 1 + (r + 1) = (prefixLen + 1 + r) + 1 := by omega
+          simpa [σ, h1, h2, r, hmod_next, hidx] using hpath.2 (prefixLen + 1 + r) (by omega)
+        · have hreq : r = cycleLen := by omega
+          have hsucc_eq' : t - prefixLen = (t - (prefixLen + 1)) + 1 := by omega
+          have hmod_next : (t - prefixLen) % c = 0 := by
+            have hdiv : c ∣ (t - (prefixLen + 1)) + 1 := by
+              have hq := Nat.div_add_mod (t - (prefixLen + 1)) c
+              refine ⟨(t - (prefixLen + 1)) / c + 1, ?_⟩
+              rw [Nat.mul_add, Nat.mul_one]
+              have hr_eq : (t - (prefixLen + 1)) % c = cycleLen := hreq
+              omega
+            rw [hsucc_eq']
+            exact Nat.mod_eq_zero_of_dvd hdiv
+          have hstep0 : ts.trans (p prefixLen) (p (prefixLen + 1)) := hpath.2 prefixLen (by omega)
+          have hstep_wrap : ts.trans (p (prefixLen + cycleLen + 1)) (p (prefixLen + 1)) :=
+            (hcong.trans (p (prefixLen + cycleLen + 1)) (p prefixLen) (p (prefixLen + 1)) hclose).mpr hstep0
+          have hidx1 : prefixLen + 1 + r = prefixLen + cycleLen + 1 := by omega
+          simpa [σ, h1, h2, r, hmod_next, hidx1] using hstep_wrap
+  have hσ_prefix : ∀ t, t ≤ prefixLen + cycleLen + 1 → σ t = p t := by
+    intro t ht
+    by_cases hle : t ≤ prefixLen
+    · simp [σ, hle]
+    · have hlt : t - (prefixLen + 1) < c := by omega
+      have hmod : (t - (prefixLen + 1)) % c = t - (prefixLen + 1) := Nat.mod_eq_of_lt hlt
+      have hback : prefixLen + 1 + (t - (prefixLen + 1)) = t := by omega
+      simp [σ, hle, hmod, hback]
+  have hσ_fair : ∀ r : Fin m, ∀ t, ∃ j, t ≤ j ∧ fair r (σ j) := by
+    intro r t
+    obtain ⟨tf, htf_lo, htf_hi, htf⟩ := hfair r
+    -- Map `tf ∈ [prefixLen .. prefixLen + cycleLen]` to a representative in `[prefixLen + 1 .. prefixLen + cycleLen + 1]`.
+    let rep : Nat := if tf = prefixLen then prefixLen + cycleLen + 1 else tf
+    have hrep_lo : prefixLen + 1 ≤ rep := by
+      dsimp [rep]; split_ifs <;> omega
+    have hrep_hi : rep ≤ prefixLen + cycleLen + 1 := by
+      dsimp [rep]; split_ifs <;> omega
+    have hrep_fair : fair r (p rep) := by
+      dsimp [rep]
+      split_ifs with heq
+      · rw [heq] at htf
+        exact (hcong.fair r (p (prefixLen + cycleLen + 1)) (p prefixLen) hclose).mpr htf
+      · exact htf
+    let offset := rep - (prefixLen + 1)
+    have hoff_lt : offset < c := by omega
+    let q := (t / c) + 1
+    let j := prefixLen + 1 + offset + q * c
+    have hj_ge : t ≤ j := by
+      have hq : t < q * c := by
+        have hdm := Nat.div_add_mod t c
+        have hlt := Nat.mod_lt t hcpos
+        change t < (t / c + 1) * c
+        rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm (t / c) c]
+        omega
+      omega
+    have hj_gt : ¬ (j ≤ prefixLen) := by omega
+    have hj_sub : j - (prefixLen + 1) = offset + q * c := by omega
+    have hj_mod : (j - (prefixLen + 1)) % c = offset := by
+      rw [hj_sub, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hoff_lt]
+    have hj_val : σ j = p rep := by
+      have hback : prefixLen + 1 + offset = rep := by omega
+      simp [σ, hj_gt, hj_mod, hback]
+    exact ⟨j, hj_ge, hj_val ▸ hrep_fair⟩
+  refine ⟨σ, ⟨⟨hσ_init, hσ_step⟩, hσ_fair⟩, ⟨tv, ?_⟩⟩
+  rw [hσ_prefix tv (by omega)]
+  exact hviol
+
+private theorem exists_fintype_upperBound {α : Type*} [Fintype α] (f : α → Nat) :
+    ∃ M, ∀ a : α, f a ≤ M := by
+  classical
+  have h : ∀ s : Finset α, ∃ M, ∀ a ∈ s, f a ≤ M := by
+    intro s
+    induction s using Finset.induction_on with
+    | empty => exact ⟨0, by simp⟩
+    | insert x s _ ih =>
+      obtain ⟨M, hM⟩ := ih
+      refine ⟨max (f x) M, fun a ha => ?_⟩
+      rcases Finset.mem_insert.mp ha with rfl | has
+      · exact le_max_left _ _
+      · exact le_trans (hM a has) (le_max_right _ _)
+  obtain ⟨M, hM⟩ := h Finset.univ
+  exact ⟨M, fun a => hM a (Finset.mem_univ a)⟩
+
+/-- Finite-state generalized Büchi `l2s` soundness: when the observable quotient `O`
+is finite, ruling out all fair violating lassos proves that NO fair infinite run ever
+visits `viol`. Generalizes `finite_l2s_sound` to arbitrary Büchi fairness families
+and observational quotients. -/
+theorem finite_buchi_l2s_sound [Fintype O] {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {viol : S → Prop}
+    (hno : ¬ ts.HasFairViolatingLasso obs fair viol) :
+    ∀ σ, ts.IsFairRun fair σ → ∀ t, ¬ viol (σ t) := by
+  classical
+  intro σ hσ tv hviol
+  -- Pigeonhole over finite `O`: some observable state `o*` appears infinitely often in `σ`.
+  have hinf : ∃ o : O, ∀ N, ∃ j, N ≤ j ∧ obs (σ j) = o := by
+    by_contra hnone
+    push Not at hnone
+    let bound : O → Nat := fun o => Classical.choose (hnone o)
+    have hbound : ∀ o j, bound o ≤ j → obs (σ j) ≠ o := fun o => Classical.choose_spec (hnone o)
+    obtain ⟨M, hM⟩ := exists_fintype_upperBound bound
+    exact hbound (obs (σ M)) M (hM (obs (σ M))) rfl
+  obtain ⟨oStar, hoStar⟩ := hinf
+  obtain ⟨prefixLen, hpref_ge, hpref_obs⟩ := hoStar tv
+  -- Collect one witness `t_r ≥ prefixLen` for every fairness obligation `r : Fin m`.
+  let witness : Fin m → Nat := fun r => Classical.choose (hσ.2 r prefixLen)
+  have hwitness : ∀ r : Fin m, prefixLen ≤ witness r ∧ fair r (σ (witness r)) :=
+    fun r => Classical.choose_spec (hσ.2 r prefixLen)
+  obtain ⟨W, hW⟩ := exists_fintype_upperBound witness
+  let M := max prefixLen W
+  obtain ⟨endIdx, hend_ge, hend_obs⟩ := hoStar (M + 1)
+  have hprefix_lt : prefixLen < endIdx := by
+    have : prefixLen ≤ M := le_max_left _ _
+    omega
+  let cycleLen := endIdx - prefixLen - 1
+  have hsum : prefixLen + cycleLen + 1 = endIdx := by omega
+  refine hno ⟨prefixLen, cycleLen, σ, ?_, ?_, ?_, ?_⟩
+  · rw [hsum]
+    exact hσ.1.isInitPath endIdx
+  · rw [hsum, hend_obs, hpref_obs]
+  · exact ⟨tv, by omega, hviol⟩
+  · intro r
+    have hr_le : witness r ≤ M := le_trans (hW r) (le_max_right _ _)
+    exact ⟨witness r, (hwitness r).1, by omega, (hwitness r).2⟩
+
+/-- State of Biere's generalized-Büchi liveness-to-safety (`l2s`) product machine
+(matching `L2SChecker.L2SProduct`): base state `cur`, loop-snapshot trigger `saved`,
+frozen loop-entry observation `savedObs`, cumulative violation latch `seenViol`, and
+per-fairness cycle accumulators `seenFair`. -/
+structure L2SState (S : Type u) (O : Type v) (m : Nat) where
+  cur : S
+  saved : Bool
+  savedObs : Option O
+  seenViol : Bool
+  seenFair : Fin m → Bool
+
+/-- Biere `l2s` product transition system over `ts` with observational projection `obs`,
+Büchi fairness family `fair`, and violation predicate `viol`. -/
+def l2sSystem (obs : S → O) {m : Nat} (fair : Fin m → S → Prop) (viol : S → Prop) :
+    System (L2SState S O m) where
+  init st :=
+    ts.init st.cur ∧
+    st.saved = false ∧
+    st.savedObs = none ∧
+    st.seenViol = false ∧
+    ∀ r, st.seenFair r = false
+  trans st st' :=
+    ts.trans st.cur st'.cur ∧
+    (st.saved = true → st'.saved = true) ∧
+    (st'.seenViol = true ↔ (st.seenViol = true ∨ viol st.cur)) ∧
+    -- Before saving (`saved' = false`): shadow state stays canonical (`none`, all `false`).
+    (st'.saved = false → st'.savedObs = none ∧ ∀ r, st'.seenFair r = false) ∧
+    -- Loop snapshot (`saved = false ∧ saved' = true`): freeze `obs cur` and seed `seenFair`.
+    (st.saved = false → st'.saved = true →
+      st'.savedObs = some (obs st.cur) ∧ ∀ r, st'.seenFair r = true ↔ fair r st.cur) ∧
+    -- Inside cycle (`saved = true`): keep `savedObs` constant and accumulate `seenFair`.
+    (st.saved = true →
+      st'.savedObs = st.savedObs ∧ ∀ r, st'.seenFair r = true ↔ (st.seenFair r = true ∨ fair r st.cur))
+
+/-- The safety bad-lasso state predicate of Biere `l2s`: loop closed back to `savedObs`,
+violation already witnessed, and every Büchi fairness condition seen inside the cycle. -/
+def l2sBad (obs : S → O) {m : Nat} (st : L2SState S O m) : Prop :=
+  st.saved = true ∧
+  st.savedObs = some (obs st.cur) ∧
+  st.seenViol = true ∧
+  ∀ r : Fin m, st.seenFair r = true
+
+/-- Exact characterization of Biere `l2s`: `l2sBad` is reachable in `l2sSystem` if and
+only if `ts` admits a fair violating lasso (`HasFairViolatingLasso`). -/
+theorem l2sSystem_reachable_bad_iff_fairLasso {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {viol : S → Prop} :
+    (∃ st, (ts.l2sSystem obs fair viol).Reachable st ∧ l2sBad obs st) ↔
+    ts.HasFairViolatingLasso obs fair viol := by
+  classical
+  constructor
+  · rintro ⟨st, ⟨n, q, hq, hqn⟩, hbad⟩
+    -- Extract the underlying base path `p t := (q t).cur`.
+    let p : Nat → S := fun t => (q t).cur
+    have hp_init : ts.init (p 0) := hq.1.1
+    have hp_path : ts.IsPath n p := fun i hi => (hq.2 i hi).1
+    -- Monotone `saved` starts `false` at `0` and is `true` at `n`: locate first `true` index.
+    have hsaved0 : (q 0).saved = false := hq.1.2.1
+    have hsavedn : (q n).saved = true := hqn ▸ hbad.1
+    have hex_saved : ∃ k, k ≤ n ∧ (q k).saved = true := ⟨n, le_rfl, hsavedn⟩
+    let firstSaved := Nat.find hex_saved
+    have hfs_spec : firstSaved ≤ n ∧ (q firstSaved).saved = true := Nat.find_spec hex_saved
+    have hfs_pos : 0 < firstSaved := by
+      by_contra h0
+      have heq0 : firstSaved = 0 := by omega
+      rw [heq0, hsaved0] at hfs_spec
+      cases hfs_spec.2
+    let prefixLen := firstSaved - 1
+    have hfs_eq : firstSaved = prefixLen + 1 := by omega
+    have hpref_false : (q prefixLen).saved = false := by
+      have hlt : prefixLen < firstSaved := by omega
+      have hnot := Nat.find_min hex_saved hlt
+      push Not at hnot
+      have hne : (q prefixLen).saved ≠ true := hnot (by omega)
+      cases h : (q prefixLen).saved
+      · rfl
+      · exact (hne h).elim
+    -- For every `t` in `[firstSaved .. n]`, `saved` stays `true`, `savedObs = some (obs (p prefixLen))`,
+    -- and `seenFair r = true ↔ ∃ j ∈ [prefixLen .. t - 1], fair r (p j)`.
+    have hcycle_inv : ∀ d, firstSaved + d ≤ n →
+        (q (firstSaved + d)).saved = true ∧
+        (q (firstSaved + d)).savedObs = some (obs (p prefixLen)) ∧
+        ∀ r, (q (firstSaved + d)).seenFair r = true ↔
+          ∃ j, prefixLen ≤ j ∧ j < firstSaved + d ∧ fair r (p j) := by
+      intro d
+      induction d with
+      | zero =>
+        intro hle
+        have hstep := hq.2 prefixLen (by omega)
+        have hsnap := hstep.2.2.2.2.1 hpref_false (by simpa [hfs_eq] using hfs_spec.2)
+        refine ⟨by simpa using hfs_spec.2, by simpa [hfs_eq] using hsnap.1, fun r => ?_⟩
+        constructor
+        · intro hr
+          have hf := (hsnap.2 r).mp (by simpa [hfs_eq] using hr)
+          exact ⟨prefixLen, le_rfl, by omega, hf⟩
+        · rintro ⟨j, hj1, hj2, hfj⟩
+          have hjeq : j = prefixLen := by omega
+          subst hjeq
+          simpa [hfs_eq] using (hsnap.2 r).mpr hfj
+      | succ d ih =>
+        intro hle
+        obtain ⟨hs, hobs, hsf⟩ := ih (by omega)
+        have hstep := hq.2 (firstSaved + d) (by omega)
+        have hs' : (q (firstSaved + d + 1)).saved = true := hstep.2.1 hs
+        have hhold := hstep.2.2.2.2.2 hs
+        refine ⟨hs', by simpa [Nat.add_assoc, hobs] using hhold.1, fun r => ?_⟩
+        rw [show firstSaved + (d + 1) = firstSaved + d + 1 by omega, hhold.2 r, hsf r]
+        constructor
+        · rintro (⟨j, hj1, hj2, hfj⟩ | hcur)
+          · exact ⟨j, hj1, by omega, hfj⟩
+          · exact ⟨firstSaved + d, by omega, by omega, hcur⟩
+        · rintro ⟨j, hj1, hj2, hfj⟩
+          by_cases hlt : j < firstSaved + d
+          · exact Or.inl ⟨j, hj1, hlt, hfj⟩
+          · have hjeq : j = firstSaved + d := by omega
+            subst hjeq
+            exact Or.inr hfj
+    -- `seenViol` invariant on `0 .. n`: `seenViol (q k) = true ↔ ∃ t < k, viol (p t)`.
+    have hviol_inv : ∀ k, k ≤ n →
+        ((q k).seenViol = true ↔ ∃ t, t < k ∧ viol (p t)) := by
+      intro k
+      induction k with
+      | zero =>
+        intro _
+        constructor
+        · intro h; rw [hq.1.2.2.2.1] at h; cases h
+        · rintro ⟨t, ht, _⟩; omega
+      | succ k ih =>
+        intro hle
+        have hstep := hq.2 k (by omega)
+        rw [hstep.2.2.1, ih (by omega)]
+        constructor
+        · rintro (⟨t, ht, hv⟩ | hcur)
+          · exact ⟨t, by omega, hv⟩
+          · exact ⟨k, by omega, hcur⟩
+        · rintro ⟨t, ht, hv⟩
+          by_cases hlt : t < k
+          · exact Or.inl ⟨t, hlt, hv⟩
+          · have hteq : t = k := by omega
+            subst hteq
+            exact Or.inr hv
+    let cycleLen := n - firstSaved
+    have hn_eq : prefixLen + cycleLen + 1 = n := by omega
+    have hfin := hcycle_inv cycleLen (by omega)
+    have hfin_idx : firstSaved + cycleLen = n := by omega
+    rw [hfin_idx, hqn] at hfin
+    have hclose_some : some (obs (p n)) = some (obs (p prefixLen)) := by
+      have h1 : st.savedObs = some (obs (p n)) := by simpa [p, hqn] using hbad.2.1
+      exact h1.symm.trans hfin.2.1
+    have hclose : obs (p (prefixLen + cycleLen + 1)) = obs (p prefixLen) := by
+      rw [hn_eq]
+      exact Option.some.inj hclose_some
+    obtain ⟨tv, htv, hv⟩ := (hviol_inv n le_rfl).mp (hqn ▸ hbad.2.2.1)
+    refine ⟨prefixLen, cycleLen, p, ?_, hclose, ⟨tv, by omega, hv⟩, fun r => ?_⟩
+    · rw [hn_eq]; exact ⟨hp_init, hp_path⟩
+    · obtain ⟨j, hj1, hj2, hfj⟩ := (hfin.2.2 r).mp (hbad.2.2.2 r)
+      exact ⟨j, hj1, by omega, hfj⟩
+  · rintro ⟨prefixLen, cycleLen, p, hpath, hclose, ⟨tv, htv, hviol⟩, hfair⟩
+    let n := prefixLen + cycleLen + 1
+    -- Construct the witnessing path `q` in `l2sSystem` that snaps at `t = prefixLen`.
+    let q : Nat → L2SState S O m := fun t =>
+      { cur := p t
+        saved := decide (prefixLen < t)
+        savedObs := if prefixLen < t then some (obs (p prefixLen)) else none
+        seenViol := decide (∃ j, j < t ∧ viol (p j))
+        seenFair := fun r => decide (prefixLen < t ∧ ∃ j, prefixLen ≤ j ∧ j < t ∧ fair r (p j)) }
+    have hq_init : (ts.l2sSystem obs fair viol).init (q 0) := by
+      refine ⟨hpath.1, ?_, ?_, ?_, fun r => ?_⟩ <;> simp [q]
+    have hq_path : (ts.l2sSystem obs fair viol).IsPath n q := by
+      intro i hi
+      refine ⟨hpath.2 i hi, ?_, ?_, ?_, ?_, ?_⟩
+      · intro hs
+        have hlt : prefixLen < i := of_decide_eq_true hs
+        exact decide_eq_true (by omega)
+      · simp only [q, decide_eq_true_eq]
+        constructor
+        · rintro ⟨j, hj, hv⟩
+          by_cases hlt : j < i
+          · exact Or.inl ⟨j, hlt, hv⟩
+          · have : j = i := by omega
+            subst this; exact Or.inr hv
+        · rintro (⟨j, hj, hv⟩ | hv)
+          · exact ⟨j, by omega, hv⟩
+          · exact ⟨i, by omega, hv⟩
+      · intro hnot
+        have hle : ¬ (prefixLen < i + 1) := by simpa [q] using hnot
+        refine ⟨by simp [q, hle], fun r => by simp [q, hle]⟩
+      · intro h0 h1
+        have hle : ¬ (prefixLen < i) := by simpa [q] using h0
+        have hgt : prefixLen < i + 1 := by simpa [q] using h1
+        have hieq : i = prefixLen := by omega
+        subst hieq
+        refine ⟨by simp [q], fun r => ?_⟩
+        simp only [q, decide_eq_true_eq]
+        constructor
+        · rintro ⟨_, j, hj1, hj2, hfj⟩
+          have : j = i := by omega
+          subst this; exact hfj
+        · intro hfj
+          exact ⟨by omega, i, le_rfl, by omega, hfj⟩
+      · intro hs
+        have hlt : prefixLen < i := by simpa [q] using hs
+        have hlt' : prefixLen < i + 1 := by omega
+        refine ⟨by simp [q, hlt, hlt'], fun r => ?_⟩
+        simp only [q, decide_eq_true_eq]
+        constructor
+        · rintro ⟨_, j, hj1, hj2, hfj⟩
+          by_cases hji : j < i
+          · exact Or.inl ⟨hlt, j, hj1, hji, hfj⟩
+          · have : j = i := by omega
+            subst this; exact Or.inr hfj
+        · rintro (⟨_, j, hj1, hj2, hfj⟩ | hfj)
+          · exact ⟨hlt', j, hj1, by omega, hfj⟩
+          · exact ⟨hlt', i, by omega, by omega, hfj⟩
+    have hbadn : l2sBad obs (q n) := by
+      have hgt : prefixLen < n := by omega
+      refine ⟨by simp [q, hgt], ?_, ?_, fun r => ?_⟩
+      · simp [q, hgt, n, hclose]
+      · simp only [q, decide_eq_true_eq]
+        exact ⟨tv, by omega, hviol⟩
+      · simp only [q, decide_eq_true_eq]
+        obtain ⟨j, hj1, hj2, hfj⟩ := hfair r
+        exact ⟨hgt, j, hj1, by omega, hfj⟩
+    exact ⟨q n, ⟨n, q, ⟨hq_init, hq_path⟩, rfl⟩, hbadn⟩
+
+/-- Biere `l2s` refutation soundness (valid on arbitrary, possibly infinite state spaces):
+reaching `l2sBad` in `l2sSystem` certifies a genuine fair infinite counterexample run. -/
+theorem l2sSystem_bad_certifies_fair_counterexample {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {viol : S → Prop}
+    (hcong : ts.FairObsCongruence obs fair viol)
+    {st : L2SState S O m}
+    (hreach : (ts.l2sSystem obs fair viol).Reachable st)
+    (hbad : l2sBad obs st) :
+    ∃ σ, ts.IsFairRun fair σ ∧ ∃ t, viol (σ t) :=
+  ts.fair_lasso_certifies_fair_counterexample hcong
+    (ts.l2sSystem_reachable_bad_iff_fairLasso.mp ⟨st, hreach, hbad⟩)
+
+/-- Observational projection for `L2SState`, collapsing the underlying base state via `obs`
+while keeping the Biere `l2s` shadow latches (`saved`, `savedObs`, `seenViol`, `seenFair`). -/
+def l2sObs (obs : S → O) {m : Nat} (st : L2SState S O m) :
+    O × Bool × Option O × Bool × (Fin m → Bool) :=
+  (obs st.cur, st.saved, st.savedObs, st.seenViol, st.seenFair)
+
+/-- Observational congruence on `l2sSystem`: whenever `ts` satisfies `FairObsCongruence`,
+`l2sObs` is an observational congruence for `¬ l2sBad`, justifying `SimpleStepObs` pruning
+inside `L2SChecker` k-induction. -/
+theorem l2sSystem_obsCongruence {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {viol : S → Prop}
+    (hcong : ts.FairObsCongruence obs fair viol) :
+    (ts.l2sSystem obs fair viol).ObsCongruence (fun st => ¬ l2sBad obs st) (l2sObs obs) where
+  trans st₁ st₂ st' heq := by
+    change (obs st₁.cur, st₁.saved, st₁.savedObs, st₁.seenViol, st₁.seenFair) =
+      (obs st₂.cur, st₂.saved, st₂.savedObs, st₂.seenViol, st₂.seenFair) at heq
+    rcases Prod.mk.inj heq with ⟨hobs, hrest⟩
+    rcases Prod.mk.inj hrest with ⟨hsaved, hrest⟩
+    rcases Prod.mk.inj hrest with ⟨hsavedObs, hrest⟩
+    rcases Prod.mk.inj hrest with ⟨hseenViol, hseenFair⟩
+    have htr := hcong.trans st₁.cur st₂.cur st'.cur hobs
+    have hv := hcong.viol st₁.cur st₂.cur hobs
+    have hf := fun r => hcong.fair r st₁.cur st₂.cur hobs
+    simp [l2sSystem, htr, hobs, hsaved, hsavedObs, hseenViol, hseenFair, hv, hf]
+  pred st₁ st₂ heq := by
+    change (obs st₁.cur, st₁.saved, st₁.savedObs, st₁.seenViol, st₁.seenFair) =
+      (obs st₂.cur, st₂.saved, st₂.savedObs, st₂.seenViol, st₂.seenFair) at heq
+    rcases Prod.mk.inj heq with ⟨hobs, hrest⟩
+    rcases Prod.mk.inj hrest with ⟨hsaved, hrest⟩
+    rcases Prod.mk.inj hrest with ⟨hsavedObs, hrest⟩
+    rcases Prod.mk.inj hrest with ⟨hseenViol, hseenFair⟩
+    simp [l2sBad, hobs, hsaved, hsavedObs, hseenViol, hseenFair]
+
+/-- Biere `l2s` finite-state proof soundness: when `O` is finite, proving `¬ l2sBad`
+reach-invariant on `l2sSystem` (via k-induction `kInduction_obs_sound` or CHC/Spacer)
+soundly proves that NO fair infinite run of `ts` ever violates the property. -/
+theorem finite_l2sSystem_proves_fair_safety [Fintype O] {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {viol : S → Prop}
+    (hinv : (ts.l2sSystem obs fair viol).ReachInvariant (fun st => ¬ l2sBad obs st)) :
+    ∀ σ, ts.IsFairRun fair σ → ∀ t, ¬ viol (σ t) := by
+  apply ts.finite_buchi_l2s_sound (obs := obs)
+  intro hlasso
+  obtain ⟨st, hreach, hbad⟩ := ts.l2sSystem_reachable_bad_iff_fairLasso.mpr hlasso
+  exact hinv st hreach hbad
+
+/-- Direct k-induction soundness on `l2sSystem`: passing `BaseHolds` and `SimpleStepObs`
+for `¬ l2sBad` on `l2sSystem` over a finite observable quotient `O` proves that no fair
+infinite run of `ts` visits `viol`. -/
+theorem finite_l2sSystem_kInduction_proves_fair_safety [Fintype O] {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {viol : S → Prop}
+    (hcong : ts.FairObsCongruence obs fair viol) {k : Nat}
+    (hbase : (ts.l2sSystem obs fair viol).BaseHolds (fun st => ¬ l2sBad obs st) k)
+    (hstep : (ts.l2sSystem obs fair viol).SimpleStepObs (l2sObs obs) (fun st => ¬ l2sBad obs st) k) :
+    ∀ σ, ts.IsFairRun fair σ → ∀ t, ¬ viol (σ t) :=
+  ts.finite_l2sSystem_proves_fair_safety
+    ((ts.l2sSystem obs fair viol).kInduction_obs_sound (ts.l2sSystem_obsCongruence hcong) hbase hstep)
+
+/-! ## Captured-`previous` 1-step Markov history extension -/
+
+-- [impl->req~behavioral-k-induction~1]
+/-- 1-step observable predecessor history state `(hasPrev, prevObs, cur)` represented via
+`Option O × S`, matching `TemporalTester.sameObservableState` when
+`usesCapturedPrevious = true` (comparing `hasPrev` and live observable predecessor slots
+while ignoring unobservable dead-slot reference values). -/
+structure PrevState (O : Type v) (S : Type u) where
+  prev : Option O
+  cur : S
+
+/-- Observational projection for `PrevState` recording both `hasPrev`/predecessor observation
+and current observation. -/
+def prevObs (obs : S → O) (st : PrevState O S) : Option O × O :=
+  (st.prev, obs st.cur)
+
+/-- 1-step history transition system over an initial predicate `init0` and history-dependent
+transition relation `R prevObs cur next` (e.g., captured `previous` in a Clafer constraint). -/
+def prevHistorySystem (obs : S → O) (init0 : S → Prop) (R : Option O → S → S → Prop) :
+    System (PrevState O S) where
+  init st := st.prev = none ∧ init0 st.cur
+  trans st st' := st'.prev = some (obs st.cur) ∧ R st.prev st.cur st'.cur
+
+/-- Trace-level observable predecessor lookup (`none` at `t = 0`, `some (obs (τ (t - 1)))` at `t ≥ 1`). -/
+def tracePrevObs (obs : S → O) (τ : Nat → S) : Nat → Option O
+  | 0 => none
+  | t + 1 => some (obs (τ t))
+
+-- [proof->req~behavioral-k-induction~1]
+/-- Exact run equivalence between `prevHistorySystem` and infinite traces satisfying
+`init0` and the 1-step observable-history relation `R`. -/
+theorem prevHistorySystem_isRun_iff {obs : S → O} {init0 : S → Prop}
+    {R : Option O → S → S → Prop} {τ : Nat → S} :
+    (init0 (τ 0) ∧ ∀ t, R (tracePrevObs obs τ t) (τ t) (τ (t + 1))) ↔
+    (prevHistorySystem obs init0 R).IsRun (fun t => ⟨tracePrevObs obs τ t, τ t⟩) := by
+  constructor
+  · rintro ⟨h0, hstep⟩
+    exact ⟨⟨rfl, h0⟩, fun t => ⟨rfl, hstep t⟩⟩
+  · rintro ⟨⟨_, h0⟩, hstep⟩
+    exact ⟨h0, fun t => (hstep t).2⟩
+
+/-- On any run of `prevHistorySystem`, the `prev` component is uniquely determined by
+`tracePrevObs` of the `cur` sequence. -/
+theorem prevHistorySystem_run_prev_eq {obs : S → O} {init0 : S → Prop}
+    {R : Option O → S → S → Prop} {ρ : Nat → PrevState O S}
+    (hρ : (prevHistorySystem obs init0 R).IsRun ρ) (t : Nat) :
+    (ρ t).prev = tracePrevObs obs (fun j => (ρ j).cur) t := by
+  cases t with
+  | zero => exact hρ.1.1
+  | succ t => exact (hρ.2 t).1
+
+/-- Observational congruence of `prevObs`: whenever `R` depends on `cur` only through `obs`
+and `P` respects `prevObs`, `prevObs obs` satisfies `ObsCongruence` on `prevHistorySystem`,
+justifying `SimpleStepObs` pruning in `TemporalTester.sameObservableState`. -/
+theorem prevHistorySystem_obsCongruence {obs : S → O} {init0 : S → Prop}
+    {R : Option O → S → S → Prop} {P : PrevState O S → Prop}
+    (hR : ∀ po c₁ c₂ n, obs c₁ = obs c₂ → (R po c₁ n ↔ R po c₂ n))
+    (hP : ∀ st₁ st₂, prevObs obs st₁ = prevObs obs st₂ → (P st₁ ↔ P st₂)) :
+    (prevHistorySystem obs init0 R).ObsCongruence P (prevObs obs) where
+  trans st₁ st₂ st' heq := by
+    have hp : st₁.prev = st₂.prev := congrArg Prod.fst heq
+    have hc : obs st₁.cur = obs st₂.cur := congrArg Prod.snd heq
+    constructor
+    · rintro ⟨hprev', hrel⟩
+      exact ⟨hc ▸ hprev', hp ▸ (hR st₁.prev st₁.cur st₂.cur st'.cur hc).mp hrel⟩
+    · rintro ⟨hprev', hrel⟩
+      exact ⟨hc.symm ▸ hprev', hp.symm ▸ (hR st₂.prev st₂.cur st₁.cur st'.cur hc.symm).mp hrel⟩
+  pred st₁ st₂ heq := hP st₁ st₂ heq
+
+/-- Fair observational congruence of `prevObs` for generalized Büchi `l2s` certification
+under captured `previous`. -/
+theorem prevHistorySystem_fairObsCongruence {obs : S → O} {init0 : S → Prop}
+    {R : Option O → S → S → Prop} {m : Nat}
+    {fair : Fin m → PrevState O S → Prop} {viol : PrevState O S → Prop}
+    (hR : ∀ po c₁ c₂ n, obs c₁ = obs c₂ → (R po c₁ n ↔ R po c₂ n))
+    (hviol : ∀ st₁ st₂, prevObs obs st₁ = prevObs obs st₂ → (viol st₁ ↔ viol st₂))
+    (hfair : ∀ r st₁ st₂, prevObs obs st₁ = prevObs obs st₂ → (fair r st₁ ↔ fair r st₂)) :
+    (prevHistorySystem obs init0 R).FairObsCongruence (prevObs obs) fair viol where
+  trans st₁ st₂ st' heq :=
+    (prevHistorySystem_obsCongruence (P := fun _ => True) hR (fun _ _ _ => Iff.rfl)).trans st₁ st₂ st' heq
+  viol := hviol
+  fair := hfair
+
+/-- On any init-anchored lasso in `prevHistorySystem`, closing `prevObs` at `L + 1` back to
+`loop` forces `loop ≥ 1` (since `hasPrev(0) = none ≠ some _ = hasPrev(L + 1)`) and enforces
+predecessor equality `obs (p (loop + cycleLen)).cur = obs (p (loop - 1)).cur`. -/
+theorem prevHistorySystem_lasso_loop_ge_one {obs : S → O} {init0 : S → Prop}
+    {R : Option O → S → S → Prop} {loop cycleLen : Nat} {p : Nat → PrevState O S}
+    (hpath : (prevHistorySystem obs init0 R).IsInitPath (loop + cycleLen + 1) p)
+    (hclose : prevObs obs (p (loop + cycleLen + 1)) = prevObs obs (p loop)) :
+    1 ≤ loop ∧ obs (p (loop + cycleLen)).cur = obs (p (loop - 1)).cur := by
+  have hprev_eq : (p (loop + cycleLen + 1)).prev = (p loop).prev := congrArg Prod.fst hclose
+  have hprev_end : (p (loop + cycleLen + 1)).prev = some (obs (p (loop + cycleLen)).cur) :=
+    (hpath.2 (loop + cycleLen) (by omega)).1
+  cases loop with
+  | zero =>
+    have hprev0 : (p 0).prev = none := hpath.1.1
+    rw [hprev_end, hprev0] at hprev_eq
+    cases hprev_eq
+  | succ k =>
+    have hprev_loop : (p (k + 1)).prev = some (obs (p k).cur) :=
+      (hpath.2 k (by omega)).1
+    rw [hprev_end, hprev_loop] at hprev_eq
+    exact ⟨Nat.succ_le_succ (Nat.zero_le k), Option.some.inj hprev_eq⟩
+
+/-! ## Captured-`next` registered 1-step edge latch -/
+
+-- [impl->req~behavioral-k-induction~1]
+/-- Registered 1-step edge latch extension (`compileStepLatch`): adds a Boolean latch `v`
+constrained by `v = true ↔ edge s s'` on every transition, with zero Büchi fairness. -/
+def edgeLatchSystem (edge : S → S → Prop) : System (S × Bool) where
+  init p := ts.init p.1
+  trans p q := ts.trans p.1 q.1 ∧ (p.2 = true ↔ edge p.1 q.1)
+
+/-- Observational projection including the registered 1-step edge latch `v`
+(matching `TemporalTester.allLatches`). -/
+def edgeLatchObs (obs : S → O) (p : S × Bool) : O × Bool :=
+  (obs p.1, p.2)
+
+-- [proof->req~behavioral-k-induction~1]
+/-- Every infinite run of `edgeLatchSystem` uniquely sets `v t ↔ edge (σ t) (σ (t + 1))`
+with zero Büchi fairness, and every run of `ts` lifts canonically. -/
+theorem edgeLatchSystem_isRun_iff {edge : S → S → Prop} {σ : Nat → S} {v : Nat → Bool} :
+    (ts.edgeLatchSystem edge).IsRun (fun t => (σ t, v t)) ↔
+    ts.IsRun σ ∧ ∀ t, v t = true ↔ edge (σ t) (σ (t + 1)) := by
+  constructor
+  · rintro ⟨h0, hstep⟩
+    exact ⟨⟨h0, fun t => (hstep t).1⟩, fun t => (hstep t).2⟩
+  · rintro ⟨⟨h0, hstep⟩, hv⟩
+    exact ⟨h0, fun t => ⟨hstep t, hv t⟩⟩
+
+/-- Canonical lifting of any run of `ts` into `edgeLatchSystem`. -/
+theorem edgeLatchSystem_lift {edge : S → S → Prop} {σ : Nat → S} (hσ : ts.IsRun σ) :
+    ∃ v : Nat → Bool, (ts.edgeLatchSystem edge).IsRun (fun t => (σ t, v t)) ∧
+      ∀ t, v t = true ↔ edge (σ t) (σ (t + 1)) := by
+  classical
+  let v : Nat → Bool := fun t => decide (edge (σ t) (σ (t + 1)))
+  have hv : ∀ t, v t = true ↔ edge (σ t) (σ (t + 1)) := fun t => by simp [v]
+  exact ⟨v, (ts.edgeLatchSystem_isRun_iff).mpr ⟨hσ, hv⟩, hv⟩
+
+/-- Observational congruence of `edgeLatchObs`: including the registered latch `v` in the
+observable state preserves `ObsCongruence` for any `obs`-respecting `edge`. -/
+theorem edgeLatchSystem_obsCongruence {obs : S → O} {edge : S → S → Prop} {P : S × Bool → Prop}
+    (hcong : ts.ObsCongruence (fun _ => True) obs)
+    (hedge : ∀ s₁ s₂ s', obs s₁ = obs s₂ → (edge s₁ s' ↔ edge s₂ s'))
+    (hP : ∀ p₁ p₂, edgeLatchObs obs p₁ = edgeLatchObs obs p₂ → (P p₁ ↔ P p₂)) :
+    (ts.edgeLatchSystem edge).ObsCongruence P (edgeLatchObs obs) where
+  trans p₁ p₂ q heq := by
+    change (obs p₁.1, p₁.2) = (obs p₂.1, p₂.2) at heq
+    rcases Prod.mk.inj heq with ⟨hs, hv⟩
+    constructor
+    · rintro ⟨ht, he⟩
+      exact ⟨(hcong.trans p₁.1 p₂.1 q.1 hs).mp ht, hv ▸ he.trans (hedge p₁.1 p₂.1 q.1 hs)⟩
+    · rintro ⟨ht, he⟩
+      exact ⟨(hcong.trans p₁.1 p₂.1 q.1 hs).mpr ht, hv.symm ▸ he.trans (hedge p₁.1 p₂.1 q.1 hs).symm⟩
+  pred p₁ p₂ heq := hP p₁ p₂ heq
+
+/-- Fair observational congruence of `edgeLatchObs` for generalized Büchi `l2s`
+over systems extended with a registered 1-step edge latch. -/
+theorem edgeLatchSystem_fairObsCongruence {obs : S → O} {edge : S → S → Prop} {m : Nat}
+    {fair : Fin m → S × Bool → Prop} {viol : S × Bool → Prop}
+    (hcong : ts.ObsCongruence (fun _ => True) obs)
+    (hedge : ∀ s₁ s₂ s', obs s₁ = obs s₂ → (edge s₁ s' ↔ edge s₂ s'))
+    (hviol : ∀ p₁ p₂, edgeLatchObs obs p₁ = edgeLatchObs obs p₂ → (viol p₁ ↔ viol p₂))
+    (hfair : ∀ r p₁ p₂, edgeLatchObs obs p₁ = edgeLatchObs obs p₂ → (fair r p₁ ↔ fair r p₂)) :
+    (ts.edgeLatchSystem edge).FairObsCongruence (edgeLatchObs obs) fair viol where
+  trans p₁ p₂ q heq :=
+    (ts.edgeLatchSystem_obsCongruence (P := fun _ => True) hcong hedge (fun _ _ _ => Iff.rfl)).trans p₁ p₂ q heq
+  viol := hviol
+  fair := hfair
+
+/-- Loop-boundary consistency of the registered captured-`next` latch:
+on any init path of `edgeLatchSystem` closing `edgeLatchObs obs (p (L + 1)) = edgeLatchObs obs (p loop)`,
+the terminal latch value `(p (L + 1)).2` is fixed to `edge (p loop).1 (p (loop + 1)).1`,
+preventing unconstrained terminal boundary values when composed under outer `X` / `F` / `G` / `historically`. -/
+theorem edgeLatchSystem_lasso_boundary {obs : S → O} {edge : S → S → Prop}
+    {loop cycleLen : Nat} {p : Nat → S × Bool}
+    (hpath : (ts.edgeLatchSystem edge).IsInitPath (loop + cycleLen + 1) p)
+    (hclose : edgeLatchObs obs (p (loop + cycleLen + 1)) = edgeLatchObs obs (p loop)) :
+    (p (loop + cycleLen + 1)).2 = true ↔ edge (p loop).1 (p (loop + 1)).1 := by
+  change (obs (p (loop + cycleLen + 1)).1, (p (loop + cycleLen + 1)).2) =
+    (obs (p loop).1, (p loop).2) at hclose
+  have hv_eq : (p (loop + cycleLen + 1)).2 = (p loop).2 := (Prod.mk.inj hclose).2
+  rw [hv_eq]
+  exact (hpath.2 loop (by omega)).2
+
+/-- Nested-`X` loop-boundary consistency (directly matching the Phase 3 P1 fix for
+`X (let old = x.dref in X (...))`): stacking an outer `Next` latch `w` (`w = true ↔ v' = true`)
+on top of `edgeLatchSystem edge` fixes the outer latch at the last cycle state `loop + cycleLen`
+to `edge (p loop).1.1 (p (loop + 1)).1.1` across the loop back-edge. -/
+theorem edgeLatchSystem_nestedNext_lasso_boundary {obs : S → O} {edge : S → S → Prop}
+    {loop cycleLen : Nat} {p : Nat → (S × Bool) × Bool}
+    (hpath : ((ts.edgeLatchSystem edge).edgeLatchSystem (fun _ q => q.2 = true)).IsInitPath
+      (loop + cycleLen + 1) p)
+    (hclose : edgeLatchObs (edgeLatchObs obs) (p (loop + cycleLen + 1)) =
+      edgeLatchObs (edgeLatchObs obs) (p loop)) :
+    (p (loop + cycleLen)).2 = true ↔ edge (p loop).1.1 (p (loop + 1)).1.1 := by
+  have houter_last : (p (loop + cycleLen)).2 = true ↔ (p (loop + cycleLen + 1)).1.2 = true :=
+    (hpath.2 (loop + cycleLen) (by omega)).2
+  have hinner_path : (ts.edgeLatchSystem edge).IsInitPath (loop + cycleLen + 1) (fun t => (p t).1) :=
+    ⟨hpath.1, fun i hi => (hpath.2 i hi).1⟩
+  have hinner_close : edgeLatchObs obs (p (loop + cycleLen + 1)).1 = edgeLatchObs obs (p loop).1 := by
+    change (edgeLatchObs obs (p (loop + cycleLen + 1)).1, (p (loop + cycleLen + 1)).2) =
+      (edgeLatchObs obs (p loop).1, (p loop).2) at hclose
+    exact congrArg Prod.fst hclose
+  exact houter_last.trans (ts.edgeLatchSystem_lasso_boundary hinner_path hinner_close)
+
 end System
 end Clafer.Behavioral.TransitionSystem

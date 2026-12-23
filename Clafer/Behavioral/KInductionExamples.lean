@@ -31,6 +31,16 @@ boundaries for `TransitionSystem`, `TraceSystem` and `TemporalTester`:
    `IsPositiveSafety` certified lasso counterexample, multi-step compiled
    scenario impossibility (`NoInitPath 2` with satisfiable `k = 0, 1`), and the
    infinite-state countdown boundary.
+8. Generalized Büchi `l2s` product: finite-state proof of safety under `GF`
+   fairness (`finite_l2sSystem_proves_fair_safety`) and fair-lasso certification
+   on both finite and infinite state spaces (`l2sSystem_bad_certifies_fair_counterexample`).
+9. Captured-`previous` history extension: Phase 1 P1 regressions proving naive
+   `cur`-only projection breaks `ObsCongruence` while `prevObs` restores it,
+   and `prevHistorySystem_lasso_loop_ge_one` + `NoInitPath 2` block bogus loops.
+10. Captured-`next` registered 1-step edge latch: Phase 3 P1 regression proving
+    `edgeLatchSystem_nestedNext_lasso_boundary` fixes the terminal latch across
+    loop closure, contrasted with an unregistered terminal bit admitting a bogus
+    single-state loop.
 -/
 
 @[expose] public section
@@ -1101,5 +1111,284 @@ theorem countdown_no_run_yet_all_prefixes :
     refine hno (fun t => k - t) ⟨trivial, fun i hi => ?_⟩
     change k - i = k - (i + 1) + 1
     omega
+
+/-! ## 8. Generalized Büchi `l2s` proof soundness and fair-lasso certification -/
+
+/-- Three-state system (`0 = ok`, `1 = goal`, `2 = absorbing trap`):
+`0 → 1 | 2`, `1 → 0`, `2 → 2`. Under Büchi fairness `GF (s = 1)`, `s = 2` is
+unreachable on fair runs even though unfair runs `0 → 2 → 2 → …` exist. -/
+def buchiTrapTS : System (Fin 3) where
+  init s := s = 0
+  trans s s' :=
+    (s = 0 ∧ (s' = 1 ∨ s' = 2)) ∨
+    (s = 1 ∧ s' = 0) ∨
+    (s = 2 ∧ s' = 2)
+
+def buchiFair : Fin 1 → Fin 3 → Prop
+  | _, s => s = 1
+
+def buchiViol (s : Fin 3) : Prop := s = 2
+
+-- [utest->req~behavioral-k-induction~1]
+/-- Finite-state generalized Büchi `l2s` proof: `¬ l2sBad` is reach-invariant on
+`buchiTrapTS.l2sSystem`, so `finite_l2sSystem_proves_fair_safety` proves that no
+fair run ever visits the trap state `2`. -/
+theorem buchiTrap_l2s_proves_fair_safety :
+    ∀ σ, buchiTrapTS.IsFairRun buchiFair σ → ∀ t, σ t ≠ 2 := by
+  have hinv : (buchiTrapTS.l2sSystem id buchiFair buchiViol).ReachInvariant
+      (fun st => ¬ System.l2sBad id st) := by
+    rintro st ⟨n, q, hq, rfl⟩
+    -- Inductive invariant along `0 .. n`: once `seenViol = true`, `cur = 2`,
+    -- and if `savedObs = some 2` then `seenFair 0 = false`.
+    have hloop : ∀ k, k ≤ n →
+        ((q k).seenViol = true → (q k).cur = 2) ∧
+        ((q k).saved = true → (q k).savedObs = some 2 → (q k).cur = 2 ∧ (q k).seenFair 0 = false) := by
+      intro k
+      induction k with
+      | zero =>
+        intro _
+        constructor
+        · intro hv; rw [hq.1.2.2.2.1] at hv; cases hv
+        · intro hs; rw [hq.1.2.1] at hs; cases hs
+      | succ k ih =>
+        intro hle
+        obtain ⟨ihv, ihs⟩ := ih (by omega)
+        have hstep := hq.2 k (by omega)
+        have htrap : (q k).cur = 2 → (q (k + 1)).cur = 2 := by
+          intro h2
+          rcases hstep.1 with ⟨h0, _⟩ | ⟨h1, _⟩ | ⟨_, h2'⟩
+          · rw [h2] at h0; cases h0
+          · rw [h2] at h1; cases h1
+          · exact h2'
+        constructor
+        · intro hv'
+          rcases hstep.2.2.1.mp hv' with hv | hcur2
+          · exact htrap (ihv hv)
+          · exact htrap hcur2
+        · intro hs' hobs'
+          by_cases hsk : (q k).saved = true
+          · have hhold := hstep.2.2.2.2.2 hsk
+            have hobs_k : (q k).savedObs = some 2 := hhold.1.symm.trans hobs'
+            obtain ⟨hcur2, hfair0⟩ := ihs hsk hobs_k
+            refine ⟨htrap hcur2, ?_⟩
+            cases hf : (q (k + 1)).seenFair 0
+            · rfl
+            · rcases (hhold.2 0).mp hf with hf_prev | hf_cur
+              · rw [hfair0] at hf_prev; cases hf_prev
+              · change (q k).cur = 1 at hf_cur
+                rw [hcur2] at hf_cur; cases hf_cur
+          · have hsf : (q k).saved = false := by
+              cases h : (q k).saved
+              · rfl
+              · exact (hsk h).elim
+            have hsnap := hstep.2.2.2.2.1 hsf hs'
+            have hcur2 : (q k).cur = 2 := Option.some.inj (hsnap.1.symm.trans hobs')
+            refine ⟨htrap hcur2, ?_⟩
+            cases hf : (q (k + 1)).seenFair 0
+            · rfl
+            · have h1 : (q k).cur = 1 := (hsnap.2 0).mp hf
+              rw [hcur2] at h1; cases h1
+    intro hbad
+    obtain ⟨hv_imp, hs_imp⟩ := hloop n le_rfl
+    have hcur2 : (q n).cur = 2 := hv_imp hbad.2.2.1
+    have hobs2 : (q n).savedObs = some 2 := by simpa [hcur2] using hbad.2.1
+    have hfair_false : (q n).seenFair 0 = false := (hs_imp hbad.1 hobs2).2
+    have hfair_true : (q n).seenFair 0 = true := hbad.2.2.2 0
+    rw [hfair_false] at hfair_true
+    cases hfair_true
+  exact buchiTrapTS.finite_l2sSystem_proves_fair_safety hinv
+
+/-- Variant of `buchiTrapTS` with an infinite unobservable dead-slot integer component
+(`Fin 3 × Int`) and a return edge `2 → 1`: demonstrates that fair-lasso certification
+(`l2sSystem_bad_certifies_fair_counterexample`) works even on an INFINITE state space
+via `FairObsCongruence`. -/
+def buchiReturnInfTS : System (Fin 3 × Int) where
+  init p := p.1 = 0 ∧ p.2 = 0
+  trans p q :=
+    (p.1 = 0 ∧ (q.1 = 1 ∨ q.1 = 2)) ∨
+    (p.1 = 1 ∧ q.1 = 0) ∨
+    (p.1 = 2 ∧ q.1 = 1)
+
+def buchiReturnObs (p : Fin 3 × Int) : Fin 3 := p.1
+
+-- [utest->req~behavioral-k-induction~1]
+theorem buchiReturnInf_l2s_certifies_fair_counterexample :
+    ∃ σ, buchiReturnInfTS.IsFairRun (fun (_ : Fin 1) p => p.1 = 1) σ ∧ ∃ t, (σ t).1 = 2 := by
+  let fair : Fin 1 → Fin 3 × Int → Prop := fun _ p => p.1 = 1
+  let viol : Fin 3 × Int → Prop := fun p => p.1 = 2
+  have hcong : buchiReturnInfTS.FairObsCongruence buchiReturnObs fair viol := by
+    refine ⟨?_, ?_, ?_⟩
+    · intro p₁ p₂ q heq
+      change p₁.1 = p₂.1 at heq
+      simp [buchiReturnInfTS, heq]
+    · intro p₁ p₂ heq
+      change p₁.1 = p₂.1 at heq
+      simp [viol, heq]
+    · intro _ p₁ p₂ heq
+      change p₁.1 = p₂.1 at heq
+      simp [fair, heq]
+  -- Explicit 3-step `l2sSystem` path `(0,0) → (2,1) → (1,2) → (0,3)` snapping at `t = 0`:
+  -- closes observationally `obs (0,3) = 0 = obs (0,0)` despite distinct unobservable `Int` payloads.
+  let q : Nat → System.L2SState (Fin 3 × Int) (Fin 3) 1
+    | 0 => ⟨(0, 0), false, none, false, fun _ => false⟩
+    | 1 => ⟨(2, 1), true, some 0, false, fun _ => false⟩
+    | 2 => ⟨(1, 2), true, some 0, true, fun _ => false⟩
+    | _ + 3 => ⟨(0, 3), true, some 0, true, fun _ => true⟩
+  have hpath : (buchiReturnInfTS.l2sSystem buchiReturnObs fair viol).IsInitPath 3 q := by
+    refine ⟨⟨⟨rfl, rfl⟩, rfl, rfl, rfl, fun _ => rfl⟩, fun i hi => ?_⟩
+    have hi_cases : i = 0 ∨ i = 1 ∨ i = 2 := by omega
+    rcases hi_cases with rfl | rfl | rfl
+    · refine ⟨Or.inl ⟨rfl, Or.inr rfl⟩, ?_, ?_, ?_, ?_, ?_⟩
+      · intro h; cases h
+      · simp [q, viol]
+      · intro h; cases h
+      · intro _ _; exact ⟨rfl, fun _ => by simp [q, fair]⟩
+      · intro h; cases h
+    · refine ⟨Or.inr (Or.inr ⟨rfl, rfl⟩), fun _ => rfl, ?_, ?_, ?_, ?_⟩
+      · simp [q, viol]
+      · intro h; cases h
+      · intro h _; cases h
+      · intro _; exact ⟨rfl, fun _ => by simp [q, fair]⟩
+    · refine ⟨Or.inr (Or.inl ⟨rfl, rfl⟩), fun _ => rfl, ?_, ?_, ?_, ?_⟩
+      · simp [q, viol]
+      · intro h; cases h
+      · intro h _; cases h
+      · intro _; exact ⟨rfl, fun _ => by simp [q, fair]⟩
+  have hbad : System.l2sBad buchiReturnObs (q 3) :=
+    ⟨rfl, rfl, rfl, fun _ => rfl⟩
+  exact buchiReturnInfTS.l2sSystem_bad_certifies_fair_counterexample hcong ⟨3, q, hpath, rfl⟩ hbad
+
+/-! ## 9. Captured-`previous` history extension and observational congruence -/
+
+/-- Phase 1 P1 Repro 1A: `x ∈ {0, 1, 2, 3}`, `initially x = 3`, and
+`if x = 0 then (if previous (x = 3) then X (x = 1) else X (x = 2))
+ else X (x = if x = 3 || x = 1 then 0 else 2)`. -/
+def prevReproR : Option (Fin 4) → Fin 4 → Fin 4 → Prop
+  | prev, 0, next => if prev = some 3 then next = 1 else next = 2
+  | _, 1, next => next = 0
+  | _, 2, next => next = 2
+  | _, 3, next => next = 0
+
+def prevReproTS : System (System.PrevState (Fin 4) (Fin 4)) :=
+  System.prevHistorySystem id (fun x => x = 3) prevReproR
+
+-- [utest->req~behavioral-k-induction~1]
+/-- Dropping predecessor history from the observable state (`fun st => st.cur`) breaks
+`ObsCongruence` on `prevReproTS` (the root cause of the Phase 1 P1 false `PROVED` at `k = 3`). -/
+theorem prevRepro_curOnly_fails_obsCongruence :
+    ¬ prevReproTS.ObsCongruence (fun st => st.cur ≠ 2) (fun st => st.cur) := by
+  intro hcong
+  have hiff := hcong.trans ⟨some 3, 0⟩ ⟨some 1, 0⟩ ⟨some 0, 1⟩ rfl
+  have hl : prevReproTS.trans ⟨some 3, 0⟩ ⟨some 0, 1⟩ := ⟨rfl, by simp [prevReproR]⟩
+  have hr := hiff.mp hl
+  simp [prevReproTS, System.prevHistorySystem, prevReproR] at hr
+
+/-- Recording `(hasPrev, prevObs)` via `prevObs id` restores `ObsCongruence` on `prevReproTS`. -/
+theorem prevRepro_prevObs_obsCongruence :
+    prevReproTS.ObsCongruence (fun st => st.cur ≠ 2) (System.prevObs id) :=
+  System.prevHistorySystem_obsCongruence
+    (fun _ c₁ c₂ _ hc => by
+      change c₁ = c₂ at hc
+      subst hc; exact Iff.rfl)
+    (fun st₁ st₂ heq => by
+      change (st₁.prev, st₁.cur) = (st₂.prev, st₂.cur) at heq
+      have hc : st₁.cur = st₂.cur := (Prod.mk.inj heq).2
+      rw [hc])
+
+/-- The concrete infinite trace `3 → 0 → 1 → 0 → 2 → 2 → …` is a valid run of
+`prevReproTS` reaching `cur = 2` at `t = 4`. -/
+theorem prevRepro_valid_run_reaches_2 :
+    ∃ ρ, prevReproTS.IsRun ρ ∧ (ρ 4).cur = 2 := by
+  let τ : Nat → Fin 4
+    | 0 => 3
+    | 1 => 0
+    | 2 => 1
+    | 3 => 0
+    | _ + 4 => 2
+  refine ⟨fun t => ⟨System.tracePrevObs id τ t, τ t⟩,
+    (System.prevHistorySystem_isRun_iff).mp ⟨rfl, fun t => ?_⟩, rfl⟩
+  rcases t with _ | _ | _ | _ | t <;> simp [τ, System.tracePrevObs, prevReproR]
+
+/-- Phase 1 P1 Repro 1B: `x ∈ {0, 1}` with `!(previous (x <= now))` (strictly decreasing
+after `t = 0`): `NoInitPath 2` proves no infinite run exists, and `prevObs` blocks
+bogus single-state constant loops (`prevHistorySystem_lasso_loop_ge_one`). -/
+def prevDecreaseR (prev : Option (Fin 2)) (cur next : Fin 2) : Prop :=
+  (match prev with | none => True | some p => cur < p) ∧ next < cur
+
+def prevDecreaseTS : System (System.PrevState (Fin 2) (Fin 2)) :=
+  System.prevHistorySystem id (fun _ => True) prevDecreaseR
+
+-- [utest->req~behavioral-k-induction~1]
+theorem prevDecrease_noInitPath2_and_no_lasso :
+    prevDecreaseTS.NoInitPath 2 ∧
+    (∀ σ, ¬ prevDecreaseTS.IsRun σ) ∧
+    ¬ ∃ (loop cycleLen : Nat) (p : Nat → System.PrevState (Fin 2) (Fin 2)),
+        prevDecreaseTS.IsInitPath (loop + cycleLen + 1) p ∧
+        System.prevObs id (p (loop + cycleLen + 1)) = System.prevObs id (p loop) := by
+  have hno2 : prevDecreaseTS.NoInitPath 2 := by
+    intro p hp
+    have h01 : (p 1).cur < (p 0).cur := (hp.2 0 (by omega)).2.2
+    have h12 : (p 2).cur < (p 1).cur := (hp.2 1 (by omega)).2.2
+    omega
+  refine ⟨hno2, prevDecreaseTS.noRun_of_noInitPath hno2, ?_⟩
+  rintro ⟨loop, cycleLen, p, hpath, hclose⟩
+  obtain ⟨hge1, _⟩ := System.prevHistorySystem_lasso_loop_ge_one hpath hclose
+  exact hno2 p ⟨hpath.1, fun i hi => hpath.2 i (by omega)⟩
+
+/-! ## 10. Captured-`next` registered 1-step edge latch and loop-boundary consistency -/
+
+/-- Phase 3 P1 Repro: `x = 0` everywhere, inner captured-`next` `edge s s' := s' = s`
+(`let old = x.dref in X (x = old)`), composed under an outer `X` latch (`w = true ↔ v' = true`). -/
+def constZeroTS : System Int where
+  init x := x = 0
+  trans x x' := x = 0 ∧ x' = 0
+
+def constZeroNestedTS : System ((Int × Bool) × Bool) :=
+  (constZeroTS.edgeLatchSystem (fun x x' => x' = x)).edgeLatchSystem (fun _ q => q.2 = true)
+
+-- [utest->req~behavioral-k-induction~1]
+/-- With registered 1-step edge latches (`edgeLatchObs`), NO closed lasso of
+`constZeroNestedTS` can set the outer `X` latch `w = false` across the loop cycle
+(preventing the Phase 3 P1 false counterexample to `F (X (let old = x.dref in X (x = old)))`). -/
+theorem capturedNext_registered_prevents_bogus_lasso :
+    (∀ σ, constZeroNestedTS.IsRun σ → ∀ t, (σ t).2 = true) ∧
+    ¬ ∃ (loop cycleLen : Nat) (p : Nat → (Int × Bool) × Bool),
+        constZeroNestedTS.IsInitPath (loop + cycleLen + 1) p ∧
+        System.edgeLatchObs (System.edgeLatchObs id) (p (loop + cycleLen + 1)) =
+          System.edgeLatchObs (System.edgeLatchObs id) (p loop) ∧
+        (p (loop + cycleLen)).2 = false := by
+  constructor
+  · intro σ hσ t
+    have hstep0 := hσ.2 t
+    have hstep1 := hσ.2 (t + 1)
+    have hx1 : (σ (t + 1)).1.1 = 0 := hstep0.1.1.2
+    have hx2 : (σ (t + 2)).1.1 = 0 := hstep1.1.1.2
+    have hv1 : (σ (t + 1)).1.2 = true := hstep1.1.2.mpr (hx2.trans hx1.symm)
+    exact hstep0.2.mpr hv1
+  · rintro ⟨loop, cycleLen, p, hpath, hclose, hfalse⟩
+    have hbd := constZeroTS.edgeLatchSystem_nestedNext_lasso_boundary (obs := id) hpath hclose
+    have hstep_loop := hpath.2 loop (by omega)
+    have hxeq : (p (loop + 1)).1.1 = (p loop).1.1 :=
+      hstep_loop.1.1.2.trans hstep_loop.1.1.1.symm
+    have htrue : (p (loop + cycleLen)).2 = true := hbd.mpr hxeq
+    rw [hfalse] at htrue
+    cases htrue
+
+/-- Contrast: omitting the inner captured-`next` latch from loop-closure equality
+(the exact Phase 3 P1 unconstrained terminal `bndXT` bug) DOES admit a bogus
+single-state loop `p 0 = ((0, true), false) → p 1 = ((0, false), false)` closing
+on the base state `0 = 0` and outer latch `false = false`. -/
+theorem capturedNext_unregistered_admits_bogus_loop :
+    ∃ p : Nat → (Int × Bool) × Bool,
+      constZeroNestedTS.IsInitPath 1 p ∧
+      (p 1).1.1 = (p 0).1.1 ∧
+      (p 1).2 = (p 0).2 ∧
+      (p 0).2 = false := by
+  let p : Nat → (Int × Bool) × Bool := fun t =>
+    if t = 0 then ((0, true), false) else ((0, false), false)
+  refine ⟨p, ⟨rfl, fun i hi => ?_⟩, rfl, rfl, rfl⟩
+  have hi0 : i = 0 := by omega
+  subst hi0
+  refine ⟨⟨⟨rfl, rfl⟩, by simp [p]⟩, by simp [p]⟩
 
 end Clafer.Behavioral.KInductionExamples

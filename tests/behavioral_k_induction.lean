@@ -17,6 +17,24 @@ compositional temporal-tester verification foundation. -/
 #check Clafer.Behavioral.TransitionSystem.System.bmc_refutes_of_reachLeftTotal
 #check Clafer.Behavioral.TransitionSystem.System.bmc_refutes_of_lassoSuffix
 #check Clafer.Behavioral.TransitionSystem.System.finite_l2s_sound
+#check Clafer.Behavioral.TransitionSystem.System.fair_lasso_certifies_fair_counterexample
+#check Clafer.Behavioral.TransitionSystem.System.finite_buchi_l2s_sound
+#check Clafer.Behavioral.TransitionSystem.System.l2sSystem_reachable_bad_iff_fairLasso
+#check Clafer.Behavioral.TransitionSystem.System.l2sSystem_obsCongruence
+#check Clafer.Behavioral.TransitionSystem.System.l2sSystem_bad_certifies_fair_counterexample
+#check Clafer.Behavioral.TransitionSystem.System.finite_l2sSystem_proves_fair_safety
+#check Clafer.Behavioral.TransitionSystem.System.finite_l2sSystem_kInduction_proves_fair_safety
+#check Clafer.Behavioral.TransitionSystem.System.prevHistorySystem_isRun_iff
+#check Clafer.Behavioral.TransitionSystem.System.prevHistorySystem_run_prev_eq
+#check Clafer.Behavioral.TransitionSystem.System.prevHistorySystem_obsCongruence
+#check Clafer.Behavioral.TransitionSystem.System.prevHistorySystem_fairObsCongruence
+#check Clafer.Behavioral.TransitionSystem.System.prevHistorySystem_lasso_loop_ge_one
+#check Clafer.Behavioral.TransitionSystem.System.edgeLatchSystem_isRun_iff
+#check Clafer.Behavioral.TransitionSystem.System.edgeLatchSystem_lift
+#check Clafer.Behavioral.TransitionSystem.System.edgeLatchSystem_obsCongruence
+#check Clafer.Behavioral.TransitionSystem.System.edgeLatchSystem_fairObsCongruence
+#check Clafer.Behavioral.TransitionSystem.System.edgeLatchSystem_lasso_boundary
+#check Clafer.Behavioral.TransitionSystem.System.edgeLatchSystem_nestedNext_lasso_boundary
 #check Clafer.Behavioral.TransitionSystem.System.extendDet_lift
 #check Clafer.Behavioral.TransitionSystem.System.noRun_of_noInitPath
 #check Clafer.Behavioral.TransitionSystem.System.finite_noRun_iff_noInitPath
@@ -70,6 +88,8 @@ compositional temporal-tester verification foundation. -/
 #check Clafer.Behavioral.TemporalTester.kInduction_proves_assertion
 #check Clafer.Behavioral.TemporalTester.kInduction_proves_assertion_split
 #check Clafer.Behavioral.TemporalTester.bmc_certifies_counterexample
+#check Clafer.Behavioral.TemporalTester.compiled_l2s_proves_assertion
+#check Clafer.Behavioral.TemporalTester.compiled_l2s_certifies_counterexample
 
 #check Clafer.Behavioral.KInductionExamples.counter_nonneg
 #check Clafer.Behavioral.KInductionExamples.counter_no_lasso
@@ -97,3 +117,11 @@ compositional temporal-tester verification foundation. -/
 #check Clafer.Behavioral.KInductionExamples.compiled_cancelModel_certified_lasso_counterexample
 #check Clafer.Behavioral.KInductionExamples.compiled_multistep_scenario_impossible
 #check Clafer.Behavioral.KInductionExamples.countdown_no_run_yet_all_prefixes
+#check Clafer.Behavioral.KInductionExamples.buchiTrap_l2s_proves_fair_safety
+#check Clafer.Behavioral.KInductionExamples.buchiReturnInf_l2s_certifies_fair_counterexample
+#check Clafer.Behavioral.KInductionExamples.prevRepro_curOnly_fails_obsCongruence
+#check Clafer.Behavioral.KInductionExamples.prevRepro_prevObs_obsCongruence
+#check Clafer.Behavioral.KInductionExamples.prevRepro_valid_run_reaches_2
+#check Clafer.Behavioral.KInductionExamples.prevDecrease_noInitPath2_and_no_lasso
+#check Clafer.Behavioral.KInductionExamples.capturedNext_registered_prevents_bogus_lasso
+#check Clafer.Behavioral.KInductionExamples.capturedNext_unregistered_admits_bogus_loop
