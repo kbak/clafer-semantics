@@ -1054,7 +1054,13 @@ with the required value cannot discharge the original identity's obligation.
 Distinguish lexical capture avoidance from retaining an evaluated value across
 time. Preserve the [let comparison boundary](behavioral-formulas.md#let-capture-and-substitution):
 prove a sufficient stable-domain law for moving total capture through next and
-retain a valid-trace counterexample when the domain changes. An unused partial
+retain a valid-trace counterexample when the domain changes. Formalize the exact
+equivalence and strict-D3 definedness boundary for rewriting equality-guarded
+primitive quantifiers (`all v : integer | x = v => ...`, guarded conjunctions,
+and immediate/eventual transition sugar) to `let` capture across relational,
+coerced, and strict-extraction equality modes, absent and multi-valued LHS
+values, and partial bodies, with kernel-checked witnesses and counterexamples.
+An unused partial
 binding still requires a defined RHS at its binding state; erasing it cannot
 establish D3 agreement. Named-syntax substitution and alpha-renaming correctness
 remain frontend obligations. Record the deliberate departure from the paper's

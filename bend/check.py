@@ -725,6 +725,54 @@ def check_behavioral_verification(command, environment, out):
     run_slice(BEHAVIORAL_VERIFICATION_SPEC, command, environment, out)
 
 
+BEHAVIORAL_LET_REWRITE_SPEC = SliceSpec(
+    name='behavioral_let_rewrite',
+    label='Clafer/Behavioral/LetRewrite equality-guarded quantifier vs. let-capture rewrite boundary',
+    directory='Clafer/Behavioral/LetRewrite',
+    modules=(
+        'Rewrite.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'undefined_satisfies_neither',
+        'res_and_defined_iff',
+        'res_imp_defined_iff',
+        'mask_eq_refl_and_sound',
+        'parent_cancel_next_defined',
+        'extract_empty_eq_none',
+        'coerce_empty_eq_zero',
+        'quant_defined_implies_head_body_defined',
+        'quant_head_match_tail_vacuous',
+        'div_zero_quant_rejected',
+        'observations',
+    ),
+    expected=[1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1],
+    mutated=[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    mutation_file='Clafer/Behavioral/LetRewrite/Candidate.bend',
+    mutation_before='def check_universal_definedness() -> Bool:\n  True{}',
+    mutation_after='def check_universal_definedness() -> Bool:\n  False{}',
+    mutation_location='div_zero_quant_rejected',
+    lean_oracle='tests/bend_behavioral_let_rewrite_comparison.lean',
+    mutant_files=(
+        'Rewrite.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{LetCapture,LetCaptureExamples}',
+)
+
+
+# [utest->req~behavioral-environments~1]
+# [utest->req~behavioral-reference-atoms~1]
+def check_behavioral_let_rewrite(command, environment, out):
+    run_slice(BEHAVIORAL_LET_REWRITE_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
@@ -738,6 +786,7 @@ SLICES = (
     check_behavioral_patterns,
     check_behavioral_initializers,
     check_behavioral_verification,
+    check_behavioral_let_rewrite,
 )
 
 

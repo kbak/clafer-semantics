@@ -123,6 +123,43 @@ It does not license moving a partial binding past a cancelled next: the original
 binding still has a definedness obligation at t. `letSet_truth_defined` and
 `letSet_undefined_neither` retain that obligation even for an unused binding.
 
+[LetCapture](../Clafer/Behavioral/LetCapture.lean) also formalizes the exact
+equivalence and strict-D3 definedness boundary for rewriting equality-guarded
+primitive quantifiers (`all v : integer | x = v => body(v)`, guarded
+conjunctions `(x = v && g) => body(v)`, and `Transitions.Chain` sugar
+`x = v -[ g ]-> body(v)` / `x = v -[ g ]->> body(v)`) to value-capturing `let`:
+
+- **Equality and extraction mode:** Under relational set equality
+  (`relEqAtom`), both empty (`no x`) and multi-valued (`|x| ≥ 2`) LHS values
+  make `x = v` defined and false (vacuously true `all`), so bare `let v = x`
+  requires a singleton integer (`prim_relEq_singleton_satisfies_iff_letSet`),
+  while `some x => let v = x` requires a subsingleton integer
+  (`prim_relEq_subsingleton_satisfies_iff_inhabited_letSet`, still failing on
+  multi-valued `x`). Under coerced integer equality (`coerceEqAtom`), empty `x`
+  coerces to `0` (`prim_coerceEq_empty_binds_zero`, NOT vacuous) and finite
+  multi-valued sets coerce to their sum, matching
+  `let v = .integer (.coerce x)` across every finite integer subset
+  (`prim_coerceEq_finite_satisfies_iff_letSet_coerce`). Under strict singleton
+  extraction (`extractEqAtom`), empty and multi-valued `x` make both `all` and
+  `let v = .integer (.extract x)` undefined (`prim_extractEq_nonSingleton_undefined`).
+- **Transition sugar:** For immediate arrows (`-->` / `-[ g ]->`), `x = v`
+  eliminates cleanly into `let v = lhs in X body(v)` or `let v = lhs in (g => X body(v))`
+  (`quant_all_transition_immediate_iff_letSet`). For eventual arrows
+  (`->>` / `-[ g ]->>`), the entry test eliminates while `x = v` must remain in
+  the `strongUntil` persistence LHS `(ctx && x = v) U body(v)`
+  (`quant_all_transition_eventual_iff_letSet`).
+- **Strict `Defined` incomparability:** Under strict D3 definedness,
+  `all v : integer | x = v => body(v)` demands `body(v)` be defined for every
+  `v ∈ R.domain`, whereas `let v = lhs in body(v)` demands definedness only at
+  the captured value (`quant_all_implies_defined_implies_letSet_defined`,
+  `quant_all_implies_satisfies_iff_letSet`); T2 parent cancellation restores
+  agreement under `next` (`quant_all_implies_next_cancelled_satisfies_iff_letSet`).
+  Conversely, `some x => let v = x in body(v)` demands `body(∅)` defined when
+  `no x` even though `all` only checks singleton members `v ∈ R.domain`.
+  [LetCaptureExamples](../Clafer/Behavioral/LetCaptureExamples.lean) kernel-checks
+  witnesses for all cases, including the two-way definedness counterexamples
+  (`10 / v > 0` at `x = {5}` and `extract(v) = extract(v)` at `x = ∅`).
+
 [LetCaptureExamples](../Clafer/Behavioral/LetCaptureExamples.lean) uses the
 independently admitted cycling trace to prove that target capture before X
 succeeds while capture inside X fails, with a surviving parent and distinct
