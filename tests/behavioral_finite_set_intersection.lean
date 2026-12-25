@@ -1,0 +1,88 @@
+module
+
+import Clafer.Behavioral.FiniteSetIntersectionExamples
+
+/-! Regression checks for finite-domain set-intersection PB lowering, exact
+disjoint clique-cover bounds, and strictly monotonic lookup comparison rewrites (#447). -/
+
+-- [utest->req~behavioral-reference-atoms~1]
+#check Clafer.Behavioral.FiniteSetIntersection.CardOp
+#check Clafer.Behavioral.FiniteSetIntersection.CardOp.eval
+#check Clafer.Behavioral.FiniteSetIntersection.CardOp.flip
+#check Clafer.Behavioral.FiniteSetIntersection.pbCount
+#check Clafer.Behavioral.FiniteSetIntersection.IndicatorModel
+#check Clafer.Behavioral.FiniteSetIntersection.pbCount_eq_card_filter
+#check Clafer.Behavioral.FiniteSetIntersection.pbCount_le_card
+#check Clafer.Behavioral.FiniteSetIntersection.indicatorModel_sum_eq_pbCount
+#check Clafer.Behavioral.FiniteSetIntersection.finsetCard_inter_eq_pbCount
+#check Clafer.Behavioral.FiniteSetIntersection.ncard_inter_eq_pbCount
+#check Clafer.Behavioral.FiniteSetIntersection.encard_inter_eq_pbCount
+#check Clafer.Behavioral.FiniteSetIntersection.finiteCard_inter_eq_pbCount
+#check Clafer.Behavioral.FiniteSetIntersection.cardOp_inter_iff_pbCount
+#check Clafer.Behavioral.FiniteSetIntersection.cardOp_inter_iff_indicatorSum
+#check Clafer.Behavioral.FiniteSetIntersection.pbCount_neg_k_bounds
+#check Clafer.Behavioral.FiniteSetIntersection.pbCount_zero_k_bounds
+#check Clafer.Behavioral.FiniteSetIntersection.pbCount_gt_card_bounds
+#check Clafer.Behavioral.FiniteSetIntersection.no_inter_iff_pb
+#check Clafer.Behavioral.FiniteSetIntersection.no_inter_iff_twoSat
+#check Clafer.Behavioral.FiniteSetIntersection.no_inter_iff_pbCount_zero
+#check Clafer.Behavioral.FiniteSetIntersection.some_inter_iff_pb
+#check Clafer.Behavioral.FiniteSetIntersection.some_inter_iff_pbCount_ge_one
+#check Clafer.Behavioral.FiniteSetIntersection.lone_inter_iff_pb
+#check Clafer.Behavioral.FiniteSetIntersection.subsingleton_inter_iff_pbCount_le_one
+#check Clafer.Behavioral.FiniteSetIntersection.one_inter_iff_pb
+#check Clafer.Behavioral.FiniteSetIntersection.unique_inter_iff_pbCount_eq_one
+#check Clafer.Behavioral.FiniteSetIntersection.pbCount_undercounts_of_uncovered
+#check Clafer.Behavioral.FiniteSetIntersection.partialInterCard
+#check Clafer.Behavioral.FiniteSetIntersection.guardedPbInterCard
+#check Clafer.Behavioral.FiniteSetIntersection.partialInterCard_defined_iff
+#check Clafer.Behavioral.FiniteSetIntersection.partialInterCard_eq_guardedPb_of_covered
+#check Clafer.Behavioral.FiniteSetIntersection.partialInterCard_none_ne_some_true
+#check Clafer.Behavioral.FiniteSetIntersection.prim_inter_less_eq_partialInterCard
+#check Clafer.Behavioral.FiniteSetIntersection.prim_inter_gt_eq_partialInterCard
+#check Clafer.Behavioral.FiniteSetIntersection.prim_inter_eq_eq_partialInterCard
+#check Clafer.Behavioral.FiniteSetIntersection.prim_inter_le_undefined_neither
+#check Clafer.Behavioral.FiniteSetIntersection.prim_inter_le_satisfies_iff_pbCount
+#check Clafer.Behavioral.FiniteSetIntersection.prim_inter_some_satisfies_iff_pbCount
+
+#check Clafer.Behavioral.FiniteSetIntersection.disjoint_clique_sum_le_card
+#check Clafer.Behavioral.FiniteSetIntersection.disjoint_clique_unsat_of_sum_gt
+#check Clafer.Behavioral.FiniteSetIntersection.disjoint_clique_biUnion_eq_domain
+#check Clafer.Behavioral.FiniteSetIntersection.disjoint_clique_exact_cover
+#check Clafer.Behavioral.FiniteSetIntersection.disjoint_clique_exact_unique_cover
+#check Clafer.Behavioral.FiniteSetIntersection.disjoint_clique_lower_sum_le_card
+#check Clafer.Behavioral.FiniteSetIntersection.disjoint_clique_lower_exact_tight
+#check Clafer.Behavioral.FiniteSetIntersection.pairwise_disjoint_of_pbCount_zero
+
+#check Clafer.Behavioral.FiniteSetIntersection.strictMonoOn_lt_iff
+#check Clafer.Behavioral.FiniteSetIntersection.strictMonoOn_le_iff
+#check Clafer.Behavioral.FiniteSetIntersection.strictMonoOn_eq_iff
+#check Clafer.Behavioral.FiniteSetIntersection.strictMonoOn_ne_iff
+#check Clafer.Behavioral.FiniteSetIntersection.strictMonoOn_gt_iff
+#check Clafer.Behavioral.FiniteSetIntersection.strictMonoOn_ge_iff
+#check Clafer.Behavioral.FiniteSetIntersection.strictMonoOn_cardOp_iff
+#check Clafer.Behavioral.FiniteSetIntersection.strictAntiOn_lt_iff
+#check Clafer.Behavioral.FiniteSetIntersection.strictAntiOn_le_iff
+#check Clafer.Behavioral.FiniteSetIntersection.strictAntiOn_eq_iff
+#check Clafer.Behavioral.FiniteSetIntersection.strictAntiOn_ne_iff
+#check Clafer.Behavioral.FiniteSetIntersection.strictAntiOn_gt_iff
+#check Clafer.Behavioral.FiniteSetIntersection.strictAntiOn_ge_iff
+#check Clafer.Behavioral.FiniteSetIntersection.strictAntiOn_cardOp_iff
+#check Clafer.Behavioral.FiniteSetIntersection.plateau_breaks_all_cardOps
+#check Clafer.Behavioral.FiniteSetIntersection.strictMono_fin_iff_adjacent
+#check Clafer.Behavioral.FiniteSetIntersection.strictAnti_fin_iff_adjacent
+#check Clafer.Behavioral.FiniteSetIntersection.partial_strictMonoOn_cardOp_eq
+#check Clafer.Behavioral.FiniteSetIntersection.partial_strictAntiOn_cardOp_eq
+
+#check Clafer.Behavioral.FiniteSetIntersectionExamples.pb_cardOp_all_thresholds_witness
+#check Clafer.Behavioral.FiniteSetIntersectionExamples.no_inter_twoSat_witness
+#check Clafer.Behavioral.FiniteSetIntersectionExamples.quantifiers_zero_one_two_witness
+#check Clafer.Behavioral.FiniteSetIntersectionExamples.missing_domain_coverage_counterexample
+#check Clafer.Behavioral.FiniteSetIntersectionExamples.undefined_operand_d3_counterexample
+#check Clafer.Behavioral.FiniteSetIntersectionExamples.disjoint_clique_slack_witness
+#check Clafer.Behavioral.FiniteSetIntersectionExamples.disjoint_clique_exact_cover_witness
+#check Clafer.Behavioral.FiniteSetIntersectionExamples.disjoint_clique_over_capacity_unsat
+#check Clafer.Behavioral.FiniteSetIntersectionExamples.non_disjoint_clique_sum_exceeds_card_witness
+#check Clafer.Behavioral.FiniteSetIntersectionExamples.strict_increasing_table_witness
+#check Clafer.Behavioral.FiniteSetIntersectionExamples.strict_decreasing_table_witness
+#check Clafer.Behavioral.FiniteSetIntersectionExamples.non_strict_monotone_plateau_counterexample
