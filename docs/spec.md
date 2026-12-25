@@ -999,8 +999,15 @@ disappearance without a future obligation.
 Follow the [formula contract](behavioral-formulas.md), behavioral paper §5
 Definitions 4–5 and §6.1 as changed by T2/T3/T7. Prove operator lowering and
 context/lifetime rules and provide valid-trace cancellation, reappearance,
-source-versus-parent attachment, U/W and anchor witnesses. Keep ordinary temporal
-logic separate from the source signs and from any finite representation.
+source-versus-parent attachment, U/W and anchor witnesses. Formalize general
+`X`-distribution equivalences across all Boolean connectives and conditionals
+(`not`, `and`, `or`, `implies`, `iff`, `xor`, `ite`) for arbitrary temporal
+subformulas under T2 parent cancellation and strict D3 definedness, executable
+common-`X` extraction (`extractCommonNext` and maximal iterated `extractNextDepth`),
+past-disjunct factoring (`p || X a` ↔ `!p => X a`), and concrete negative
+boundary witnesses for mutable `let`/quantifiers and non-`X` future combinations.
+Keep ordinary temporal logic separate from the source signs and from any finite
+representation.
 
 Covers:
 - `intent~formalization-foundation~1`
@@ -1025,7 +1032,11 @@ Supply contrasting valid-trace witnesses where F error and its source negation
 both hold after parent cancellation, where negating the lowered F fails, and a
 theorem excluding both F polarities for a total atom under persistent-parent
 assumptions. Include nested negation, Boolean combinations and quantifier/counting
-boundaries. Apply the [signed formula contract](behavioral-formulas.md#signed-source-meaning-and-normalization)
+boundaries. Prove universal signed polarity coverage (`f⁺ ∨ f⁻`), strict
+classicality and `+`/`-` disjointness on `IsClassicalPast` (past-only without
+`initially`) vs. `initially` polarity overlap inside conditionals, and the
+`Formula.raw` (`one`/`lone` counting-barrier) and negative-`.truth` boundaries
+for `X`-distribution under parent death. Apply the [signed formula contract](behavioral-formulas.md#signed-source-meaning-and-normalization)
 and pinned temporal erratum T2; do not infer unrestricted classical contradiction
 for source negation or claim compiler preservation from normalization alone.
 

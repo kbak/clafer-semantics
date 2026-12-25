@@ -965,6 +965,57 @@ def check_behavioral_k_induction(command, environment, out):
     run_slice(BEHAVIORAL_K_INDUCTION_SPEC, command, environment, out)
 
 
+BEHAVIORAL_NEXT_DISTRIBUTION_SPEC = SliceSpec(
+    name='behavioral_next_distribution',
+    label='Clafer/Behavioral/NextDistribution general X-distribution, extractCommonNext and polarity coverage',
+    directory='Clafer/Behavioral/NextDistribution',
+    modules=(
+        'NextDistribution.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'not_next_sat_eq',
+        'bin_next_sat_eq',
+        'ite_next_sat_eq',
+        'or_next_eq_not_imp_next',
+        'denote_polarity_cover',
+        'extract_common_next_def_sound',
+        'extract_common_next_denote_sound',
+        'extract_common_next_sound',
+        'extract_next_depth_sound',
+        'mutable_let_breaks_next_pull',
+        'mutable_quant_breaks_next_pull',
+        'observations',
+    ),
+    expected=[1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+    mutated=[0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+    mutation_file='Clafer/Behavioral/NextDistribution/Candidate.bend',
+    mutation_before='    case ND.FLetDom{body}: None{}',
+    mutation_after='    case ND.FLetDom{body}: map_let_dom(extract_common_next(body))',
+    mutation_location='extract_common_next_def_sound',
+    lean_oracle='tests/bend_behavioral_next_distribution_comparison.lean',
+    mutant_files=(
+        'NextDistribution.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{NextDistribution,NextDistributionExamples}',
+)
+
+
+# [utest->req~behavioral-formula-denotation~1]
+# [utest->req~behavioral-signed-normalization~1]
+# [utest->req~behavioral-reference-atoms~1]
+# [utest->req~behavioral-past-formulas~1]
+def check_behavioral_next_distribution(command, environment, out):
+    run_slice(BEHAVIORAL_NEXT_DISTRIBUTION_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
@@ -982,6 +1033,7 @@ SLICES = (
     check_behavioral_guarded_safety,
     check_behavioral_capacity_bounds,
     check_behavioral_k_induction,
+    check_behavioral_next_distribution,
 )
 
 
