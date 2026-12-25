@@ -659,6 +659,23 @@ atoms have neither source polarity at active observations. Do not infer presence
 from every arithmetic comparison or promise elimination of unrelated trace
 symmetries.
 
+Extend primitive behavioral observations with fixed-width bitvectors (`bv<w>`,
+`w ≥ 1`) in [`BitVector`](../Clafer/Behavioral/BitVector.lean) while keeping
+unbounded mathematical integers unchanged: explicit finite bitvector realizations
+(`BitVec w ≃ Fin (2 ^ w)`), D3 strict exact-singleton scalar extraction without
+empty-to-zero or multi-element coercion (explicitly contrasted with S11 integer
+coercion), same-width modular wrapping arithmetic, bitwise operators, total
+SMT-LIB2 shifts, modulo-`w` rotates (proving inverse/period laws and the
+non-power-of-2 negative-count boundary on `bv6`), D3 strict partial
+`udiv`/`urem`/`sdiv`/`srem` returning undefined at divisor zero (contrasted with
+SMT-LIB2 total `bvudiv`/`bvsdiv` and defined wrapping `sdiv INT_MIN (-1)`),
+unsigned/signed comparisons, width-changing `slice`/`concat`/`zext`/`sext`,
+integer conversions (`toUInt`, `toSInt`, `ofInt`, `literalFits`), wrapping
+occurrence-indexed folds (`sum`/`product`), and unsigned `min`/`max` extrema
+whose empty result stays defined empty and fails strict extraction. Provide
+kernel-checked Lean witnesses and a Bend 2 companion slice with BendTT proofs,
+zero-divisor mutation gate, and direct Lean oracle comparison.
+
 Covers:
 - `intent~formalization-foundation~1`
 
@@ -1307,6 +1324,14 @@ meanings:
   `WithinScope` check (and proving that check redundant whenever `K ≤ S`), and
   witness the exact soundness boundaries for identity-observing formulas
   (Boundary A) and dropping the global check when `K > S` (Boundary B).
+- **Finite-state `l2s` and bounded-prefix completeness for fixed-width bitvectors:**
+  lift `BitVec w ≃ Fin (2 ^ w)` to observable projections combining finite
+  structural/Boolean slots with finite indexed families of total or optional
+  fixed-width bitvector registers (`BitVectorVerification`), proving that
+  generalized Büchi `l2s` safety/liveness soundness, simple-path k-induction
+  completeness, and `NoInitPath` scenario completeness apply soundly without
+  requiring explicit `--minint`/`--maxint` integer bounds, with kernel-checked
+  `BitVec w` / `BitVec 4` wrapping-counter `l2s` and `NoInitPath 16` witnesses.
 
 Follow the [k-induction contract](behavioral-k-induction.md).
 

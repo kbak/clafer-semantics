@@ -15,7 +15,8 @@ run_cmd do
          `Clafer.Behavioral.FinitePartial, `Clafer.Behavioral.FiniteComposition,
          `Clafer.Behavioral.TransitionSystem, `Clafer.Behavioral.TraceSystem,
          `Clafer.Behavioral.TemporalTester, `Clafer.Behavioral.ModelVerification,
-         `Clafer.Behavioral.KInductionExamples ].any
+         `Clafer.Behavioral.KInductionExamples,
+         `Clafer.Behavioral.BitVectorVerification ].any
          (fun executionModule => executionModule.isPrefixOf name) then
       throwError "behavioral source semantics imported {name}"
 
@@ -35,6 +36,14 @@ run_cmd do
 #check Clafer.Behavioral.Arithmetic.defined_iff
 #check Clafer.Behavioral.Aggregate.fold_defined_iff
 #check Clafer.Behavioral.Aggregate.select_singleton
+#check Clafer.Behavioral.BitVector.Realization.extract_empty_contrasts_integer_coerce
+#check Clafer.Behavioral.BitVector.Binary.defined_iff
+#check Clafer.Behavioral.BitVector.udiv_vs_smtUDiv
+#check Clafer.Behavioral.BitVector.sdiv_intMin_negOne
+#check Clafer.Behavioral.BitVector.rotl_negOne_bv6_boundary
+#check Clafer.Behavioral.BitVector.literalFits_exact
+#check Clafer.Behavioral.BitVector.foldBV_defined_iff
+#check Clafer.Behavioral.BitVector.empty_extremeBV_operand
 #check Clafer.Behavioral.Structural.valid_iff_common
 #check Clafer.Behavioral.Structural.Valid.refined_reference_agrees
 #check Clafer.Behavioral.StructuralBinding.Resolution.ofRoles

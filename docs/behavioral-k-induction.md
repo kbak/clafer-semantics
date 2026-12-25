@@ -418,6 +418,35 @@ across [`TemporalTester.lean`](../Clafer/Behavioral/TemporalTester.lean) and
     `bmc_certifies_counterexample`) remain available for custom base systems
     and trace domains.
 
+### Finite-state `l2s` for fixed-width bitvectors
+
+Because fixed-width bitvectors (`BitVec w`, formalized in
+[`BitVector.lean`](../Clafer/Behavioral/BitVector.lean)) carry the canonical
+bijection `equivFin : BitVec w ≃ Fin (2 ^ w)` (`instFintypeBitVec`,
+`card_bitVec : Fintype.card (BitVec w) = 2 ^ w`), any model whose observable
+state combines finite structural/Boolean slots with a finite indexed family of
+total or optional fixed-width bitvector registers is intrinsically finite-state.
+[`BitVectorVerification.lean`](../Clafer/Behavioral/BitVectorVerification.lean)
+formalizes this bridge without importing verification code into the pure
+`Clafer.Behavioral` entry point:
+
+- `BitVecObsState Slot widths` (`Slot × ((i : I) → Option (BitVec (widths i)))`)
+  and `TotalBitVecObsState Slot widths` (`Slot × ((i : I) → BitVec (widths i))`)
+  synthesize `Fintype` automatically (`card_bitVecObsState`,
+  `card_totalBitVecObsState`) with no explicit `--minint`/`--maxint` integer
+  bound assumptions.
+- `bitVecObs_l2sSystem_proves_fair_safety`,
+  `totalBitVecObs_l2sSystem_proves_fair_safety`,
+  `bitVecObs_l2sSystem_kInduction_proves_fair_safety`, and
+  `bitVecObs_compiled_behavioral_l2s_asserts` lift generalized Büchi `l2s` proof
+  soundness (`finite_l2sSystem_proves_fair_safety`,
+  `compiled_behavioral_l2s_asserts`) directly to bitvector-register observable
+  projections.
+- `bitVecObs_kInduction_complete`, `bitVecState_noRun_iff_noInitPath`, and
+  `totalBitVecState_noRun_iff_noInitPath` lift simple-path k-induction
+  completeness and bounded-horizon `NoInitPath` scenario completeness directly to
+  finite bitvector state spaces.
+
 ## Java-to-Lean correspondence obligations
 
 The Lean 4 modules kernel-check the mathematical soundness of k-induction,
@@ -438,7 +467,8 @@ kernel (verified instead via unit, differential, and corpus tests):
 | `SafetyAssertionCompiler` | `SafetySpec.compile_exact`, `SafetySpec.of*_holds_iff`, `SafetyDuality` | Deterministic past-monitor lowering for safety truth and strict definedness (`Defined`/`Truth` split, including `alive`-guarded `finally` death transitions) plus upfront `isStateLocal` gating before invoking callbacks. |
 | `KInductionChecker` + `CandidateInvariantSynthesizer` | `kInduction_obs_sound`, `kInduction_strengthened`, `compiled_behavioral_scenario_not_possible`, `bmc_refutes_of_lassoSuffix` | Soundness of Z3 `Solver` `UNSAT` verdicts, Houdini 1-inductive subset filtering (each retained candidate verified 1-inductive before strengthening), simultaneous assertion shrinking, and lasso-certification model reconstruction. |
 | `SpacerChcChecker` | `Invariant` / `ReachInvariant` inductive-invariant soundness (`Refines.invariant`) | Exact translation of the 1-step Markov transition system (`init`, `trans`, `bad`) into universally quantified CHC rules for Z3 `Fixedpoint` (`engine=spacer`, `spacer.global=true`), and soundness of Z3 Spacer `UNSAT` proofs. |
-| `L2SChecker` (`L2SProduct`, `isProvablyFiniteState`) | `l2sSystem_reachable_bad_iff_fairLasso`, `compiled_behavioral_l2s_asserts`, `compiled_behavioral_l2s_counterexample` | Exact encoding of `L2SProduct` (`saved`, `savedObs`, `seenViol`, `seenFair`) and soundness of `isProvablyFiniteState()` (verifying that no unbounded `String`/`Real`/`Double` slot exists and every live `Int`/`Decimal` reference slot is bounded into a finite discrete box by a base-system 1-inductive invariant before allowing `PROVED` via `l2s`). |
+| `L2SChecker` (`L2SProduct`, `isProvablyFiniteState`) | `l2sSystem_reachable_bad_iff_fairLasso`, `compiled_behavioral_l2s_asserts`, `compiled_behavioral_l2s_counterexample`, `bitVecObs_l2sSystem_proves_fair_safety`, `bitVecObs_compiled_behavioral_l2s_asserts` | Exact encoding of `L2SProduct` (`saved`, `savedObs`, `seenViol`, `seenFair`) and soundness of `isProvablyFiniteState()` (verifying that no unbounded `String`/`Real`/`Double` slot exists, every live `Int`/`Decimal` reference slot is bounded into a finite discrete box by a base-system 1-inductive invariant, and recognizing fixed-width `bv<w>` slots as intrinsically finite without `--minint`/`--maxint` bounds before allowing `PROVED` via `l2s`). |
+| `BitVec` + `NumericEncoding` + `ExpressionEncoder` (`bv<w>`) | `BitVector.Realization.extract`, `BitVector.Binary.apply`, `BitVector.Compare`, `BitVector.slice`/`concat`/`zext`/`sext`, `BitVector.Fold.evalBV`, `BitVector.Extreme.selectBV` | Enforcing positive widths `1 ≤ w ≤ 65536`, strict D3 singleton extraction (no empty-to-0 coercion), explicit `y ≠ 0#w` definedness guards on `bvudiv`/`bvurem`/`bvsdiv`/`bvsrem` (rather than exposing SMT-LIB2 total zero-divisor values), unsigned modulo-`w` rotate counts (accounting for the non-power-of-2 negative-count boundary), `literalFits` range checks, wrapping folds, and unsigned extrema. |
 
 ## Explicit boundaries and future work
 
@@ -518,3 +548,10 @@ kernel (verified instead via unit, differential, and corpus tests):
   observability (`cap2_leaf_collapse_and_identity_observability_boundary`), and
   Boundary B `K > S` global-scope omission
   (`cap2_drop_global_scope_unsound_when_K_gt_S`).
+- [`BitVectorExamples.lean`](../Clafer/Behavioral/BitVectorExamples.lean) and
+  [`tests/behavioral_bitvector.lean`](../tests/behavioral_bitvector.lean)
+  kernel-check finite-state `l2s` liveness over wrapping `BitVec w` counters
+  (`bvWrapCounter_l2s_never_bad`, `bvWrapCounter_reaches_allOnes`,
+  `bv4Counter_reaches_15_via_l2s`) and bounded-horizon `NoInitPath 16`
+  termination over `BitVec 4` (`bv4StrictDec_noInitPath16`, `bv4StrictDec_noRun`)
+  without requiring explicit integer bounds.

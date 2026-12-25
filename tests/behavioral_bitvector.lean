@@ -1,0 +1,97 @@
+module
+
+import Clafer.Behavioral.BitVectorExamples
+
+/-! Regression checks for fixed-width bitvectors (`bv<w>`, `w ≥ 1`), D3 strict
+partiality, wrapping aggregates/extrema, and finite-state `l2s` soundness (#442). -/
+
+-- [utest->req~behavioral-reference-atoms~1]
+#check Clafer.Behavioral.BitVector.equivFin
+#check Clafer.Behavioral.BitVector.card_bitVec
+#check Clafer.Behavioral.BitVector.Realization.domain_finite
+#check Clafer.Behavioral.BitVector.Realization.extract_eq_some_iff
+#check Clafer.Behavioral.BitVector.Realization.extract_empty
+#check Clafer.Behavioral.BitVector.Realization.extract_multiple
+#check Clafer.Behavioral.BitVector.Realization.extract_wrong_domain
+#check Clafer.Behavioral.BitVector.Realization.extract_empty_contrasts_integer_coerce
+#check Clafer.Behavioral.BitVector.Realization.extract_pair_contrasts_integer_coerce
+#check Clafer.Behavioral.BitVector.Binary.defined_iff
+#check Clafer.Behavioral.BitVector.udiv_zero
+#check Clafer.Behavioral.BitVector.urem_zero
+#check Clafer.Behavioral.BitVector.sdiv_zero
+#check Clafer.Behavioral.BitVector.srem_zero
+#check Clafer.Behavioral.BitVector.udiv_vs_smtUDiv
+#check Clafer.Behavioral.BitVector.sdiv_vs_smtSDiv
+#check Clafer.Behavioral.BitVector.udiv_urem_identity
+#check Clafer.Behavioral.BitVector.sdiv_srem_identity
+#check Clafer.Behavioral.BitVector.sdiv_intMin_negOne
+#check Clafer.Behavioral.BitVector.srem_toInt
+#check Clafer.Behavioral.BitVector.shl_ge_width
+#check Clafer.Behavioral.BitVector.lshr_ge_width
+#check Clafer.Behavioral.BitVector.ashr_ge_width
+#check Clafer.Behavioral.BitVector.rotlNat_mod
+#check Clafer.Behavioral.BitVector.rotrNat_mod
+#check Clafer.Behavioral.BitVector.rotrNat_rotlNat
+#check Clafer.Behavioral.BitVector.rotlNat_rotrNat
+#check Clafer.Behavioral.BitVector.rotr_rotl
+#check Clafer.Behavioral.BitVector.rotl_rotr
+#check Clafer.Behavioral.BitVector.rotrNat_eq_rotlNat_sub
+#check Clafer.Behavioral.BitVector.rotl_negOne_eq_rotr_one_of_dvd
+#check Clafer.Behavioral.BitVector.rotl_negOne_bv6_boundary
+#check Clafer.Behavioral.BitVector.Compare.defined_iff
+#check Clafer.Behavioral.BitVector.Compare.ult_iff
+#check Clafer.Behavioral.BitVector.Compare.ule_iff
+#check Clafer.Behavioral.BitVector.Compare.slt_iff
+#check Clafer.Behavioral.BitVector.Compare.sle_iff
+#check Clafer.Behavioral.BitVector.slice_getElem
+#check Clafer.Behavioral.BitVector.toUInt_concat
+#check Clafer.Behavioral.BitVector.slice_concat_low
+#check Clafer.Behavioral.BitVector.slice_concat_high
+#check Clafer.Behavioral.BitVector.concat_slice_split
+#check Clafer.Behavioral.BitVector.zext_toUInt
+#check Clafer.Behavioral.BitVector.sext_toSInt
+#check Clafer.Behavioral.BitVector.ofInt_toUInt
+#check Clafer.Behavioral.BitVector.ofInt_toSInt
+#check Clafer.Behavioral.BitVector.toUInt_ofInt_of_lt
+#check Clafer.Behavioral.BitVector.toSInt_ofInt_of_range
+#check Clafer.Behavioral.BitVector.literalFits_exact
+#check Clafer.Behavioral.BitVector.ofInt_wrap
+#check Clafer.Behavioral.BitVector.finsetSum_eq_ofNat_sum
+#check Clafer.Behavioral.BitVector.finsetProd_eq_ofNat_prod
+#check Clafer.Behavioral.BitVector.foldBV_defined_iff
+#check Clafer.Behavioral.BitVector.sumBV_empty
+#check Clafer.Behavioral.BitVector.productBV_empty
+#check Clafer.Behavioral.BitVector.selectBV_defined_iff
+#check Clafer.Behavioral.BitVector.selectBV_singleton
+#check Clafer.Behavioral.BitVector.empty_extremeBV_operand
+
+-- [utest->req~behavioral-k-induction~1]
+#check Clafer.Behavioral.BitVectorVerification.card_totalBitVecObsState
+#check Clafer.Behavioral.BitVectorVerification.card_bitVecObsState
+#check Clafer.Behavioral.BitVectorVerification.bitVecObs_l2sSystem_proves_fair_safety
+#check Clafer.Behavioral.BitVectorVerification.totalBitVecObs_l2sSystem_proves_fair_safety
+#check Clafer.Behavioral.BitVectorVerification.bitVecObs_l2sSystem_kInduction_proves_fair_safety
+#check Clafer.Behavioral.BitVectorVerification.bitVecObs_kInduction_complete
+#check Clafer.Behavioral.BitVectorVerification.bitVecState_noRun_iff_noInitPath
+#check Clafer.Behavioral.BitVectorVerification.totalBitVecState_noRun_iff_noInitPath
+#check Clafer.Behavioral.BitVectorVerification.bitVecObs_compiled_behavioral_l2s_asserts
+
+#check Clafer.Behavioral.BitVectorExamples.strict_extract_witnesses
+#check Clafer.Behavioral.BitVectorExamples.d3_strict_vs_s11_integer_coercion
+#check Clafer.Behavioral.BitVectorExamples.wrapping_arithmetic_and_bitwise
+#check Clafer.Behavioral.BitVectorExamples.smtlib2_overshift_witnesses
+#check Clafer.Behavioral.BitVectorExamples.d3_div_zero_vs_smtlib2_and_intMin
+#check Clafer.Behavioral.BitVectorExamples.signed_truncating_div_rem_bv4
+#check Clafer.Behavioral.BitVectorExamples.undefined_propagation_bv4
+#check Clafer.Behavioral.BitVectorExamples.rotl_negOne_bv4_agrees_with_rotr_one
+#check Clafer.Behavioral.BitVectorExamples.rotl_negOne_bv6_diverges
+#check Clafer.Behavioral.BitVectorExamples.unsigned_vs_signed_comparison_bv4
+#check Clafer.Behavioral.BitVectorExamples.width_changing_and_conversions
+#check Clafer.Behavioral.BitVectorExamples.literalFits_bv4_boundaries
+#check Clafer.Behavioral.BitVectorExamples.wrapping_folds_bv4
+#check Clafer.Behavioral.BitVectorExamples.unsigned_extrema_and_empty_strictness
+#check Clafer.Behavioral.BitVectorExamples.bvWrapCounter_l2s_never_bad
+#check Clafer.Behavioral.BitVectorExamples.bvWrapCounter_reaches_allOnes
+#check Clafer.Behavioral.BitVectorExamples.bv4Counter_reaches_15_via_l2s
+#check Clafer.Behavioral.BitVectorExamples.bv4StrictDec_noInitPath16
+#check Clafer.Behavioral.BitVectorExamples.bv4StrictDec_noRun
