@@ -41,6 +41,12 @@ def Laws.rel_of_owner_is_lone(nP, nT, owners):
 def Laws.rel_of_total_owner_is_one(nP, nT, owners, hall):
   SSP.rel_of_total_owner_is_one(nP, nT, owners, hall)
 
+def Laws.owner_of_one_is_total(nP, nT, rel, hone):
+  SSP.owner_of_one_is_total(nP, nT, rel, hone)
+
+def Laws.is_one_implies_is_lone(nP, nT, rel, hone):
+  SSP.is_one_implies_is_lone(nP, nT, rel, hone)
+
 def Laws.bin_packing_partial_conservation(bins, items, hnd, hin):
   SSP.bin_packing_partial_conservation(bins, items, hnd, hin)
 

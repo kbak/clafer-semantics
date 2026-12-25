@@ -556,6 +556,24 @@ variable {P : Type u} {T : Type v} {U : Type u}
 def RelationScoped (liveP liveT : Set U) (rel : U → U → Prop) : Prop :=
   ∀ s v, rel s v → s ∈ liveP ∧ v ∈ liveT
 
+-- [proof->req~behavioral-reference-atoms~1]
+-- [proof->req~behavioral-integer-aggregates~1]
+/-- Under `Structural.Valid`, the inherited-target membership relation
+`fun s v => v ∈ inheritedTargets m τ t d s` is scoped to the live heads of the
+parent declaration `p` and the target declaration `c`. -/
+theorem inheritedTargets_relationScoped {k : Nat} {m : Structural.Core k} {τ : Trace (Fin k) U}
+    (valid : Structural.Valid m τ) {d p o c : Fin k}
+    (hparent : m.family.parent d = some p)
+    (owner : InheritedReference.Owner m.family d o)
+    (htarget : (m.family.reference o).target = some c) (t : Nat) :
+    RelationScoped ((τ.raw m.toEffectiveCore t).head p) ((τ.raw m.toEffectiveCore t).head c)
+      (fun s v => v ∈ inheritedTargets m τ t d s) := by
+  intro s v ⟨x, hx, hlink⟩
+  refine ⟨?_, valid.target_typed owner htarget hlink⟩
+  obtain ⟨_, p', hp', hs⟩ := (valid.states t).typed.1 d s x hx
+  have heq : p' = p := Option.some.inj (hp'.symm.trans hparent)
+  exact heq ▸ hs
+
 -- [impl->req~behavioral-integer-aggregates~1]
 /-- Total functional partition (`all v : T | one s : P | rel s v`): every live target
 belongs to a unique live parent bin. -/
@@ -1040,7 +1058,7 @@ theorem nonPartition_shared_item_breaks_conservation {liveP liveT : Set U}
 
 end FunctionalPartition
 
-/-! ## 4. Optional-parent guarding boundary (PR #223 `concatRefs` false-UNSAT boundary) -/
+/-! ## 4. Optional-parent guarding boundary (downstream `concatRefs` optional-parent false-UNSAT boundary) -/
 
 section OptionalParentGuarding
 

@@ -260,11 +260,13 @@ sums, bin-packing functional-partition duals and optional-parent constraint guar
   `bag_duplicate_head_strictly_greater` proves that dropping multiplicity weights
   strictly undercounts whenever two distinct heads share a positive-weight target.
 - **Functional-partition duality (`one`/`lone` and bin packing):**
-  `totalPartitionEquiv` / `scopedTotalPartitionEquiv` biject
-  `FunctionalPartitionTotal` (`all v : T | one s : P | v in s.r.dref`) with total
-  assignments `owner : T → P` (and `partialPartitionEquiv` / `scopedPartialPartitionEquiv`
-  biject `FunctionalPartitionPartial` (`lone`) with partial `owner : T → Option P`,
-  where `none` models an unassigned/`Unused` bin). `formula_all_one_iff_functionalPartitionTotal`
+  `inheritedTargets_relationScoped` scopes a `Structural.Valid` inherited-target
+  relation to live parent and target heads, while `totalPartitionEquiv` /
+  `scopedTotalPartitionEquiv` biject `FunctionalPartitionTotal`
+  (`all v : T | one s : P | v in s.r.dref`) with total assignments `owner : T → P`
+  (and `partialPartitionEquiv` / `scopedPartialPartitionEquiv` biject
+  `FunctionalPartitionPartial` (`lone`) with partial `owner : T → Option P`, where
+  `none` models an unassigned/`Unused` bin). `formula_all_one_iff_functionalPartitionTotal`
   and `formula_all_lone_iff_functionalPartitionPartial` tie these predicates directly
   to positive `Formula.denote`. Under live-scoped `owner`, `binLoad_eq_weightedIndicatorSum`
   matches each bin's indicator sum to `binLoad`, `binLoad_and_card_absent_parent`
@@ -284,12 +286,15 @@ sums, bin-packing functional-partition duals and optional-parent constraint guar
   parent absent) into false UNSAT.
 
 The admitted [set-sum and partition witnesses](../Clafer/Behavioral/SetSumPartitionExamples.lean)
-instantiate all three boundaries on `Structural.Admissible` models: set-reference
-`sum this.r.w = some 8` with unselected `none` tolerance, bag-reference duplicate
-heads (`some 10` vs unweighted indicator `some 5`, multiplicity-weighted `2 * 5 = 10`,
-and `Structural.Keys` rejection under `.referenceSet`), `one` (`8 + 7 = 15`) and
-`lone` (`3 + 5 = 8`, `8 + 7 = 15`) bin packing vs a shared-item counterexample
-(`20 > 15`), and an optional parent (`Opt 0..1`) with mandatory `Item 1..1` showing
+instantiate all three boundaries on `Structural.Admissible` traces: set-reference
+`sum this.r.w = some 8` with unselected `none` tolerance, selected-target `none`
+propagation and signed negative weights (`-3 + 5 = 2`, `2 + (-7) = -5`),
+bag-reference duplicate heads (`some 10` vs unweighted indicator `some 5`,
+multiplicity-weighted `2 * 5 = 10` via `targetOf`, and `Structural.Keys` rejection
+under `.referenceSet`), `one` (`totalSetTrace`, `8 + 7 = 15`) and `lone`
+(`partialSetTrace`, `3 + 5 = 8`, `8 + 7 = 15`) `Formula.denote` bin-packing
+witnesses vs a `Structural.Admissible` shared-item counterexample (`sharedSetTrace`,
+`20 > 15`), and an optional parent (`Opt 0..1`) with mandatory `Item 1..1` showing
 guarded SAT with `Opt` absent versus false UNSAT when the parent guard is dropped.
 
 ## Candidate initializer equations

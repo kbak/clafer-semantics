@@ -104,6 +104,22 @@ law rel_of_total_owner_is_one:
   {SSP.is_one_partition(nP, nT, SSP.rel_of_owner(nP, nT, owners)) == True{} : Bool}
 
 # [proof->req~behavioral-integer-aggregates~1]
+law owner_of_one_is_total:
+  for +nP: Nat
+  for +nT: Nat
+  for +rel: FinLib.Vec(FinLib.Vec(Bool, nP), nT)
+  for +hone: {SSP.is_one_partition(nP, nT, rel) == True{} : Bool}
+  {SSP.all_owners_some(nP, nT, SSP.owner_of_rel(nP, nT, rel)) == True{} : Bool}
+
+# [proof->req~behavioral-integer-aggregates~1]
+law is_one_implies_is_lone:
+  for +nP: Nat
+  for +nT: Nat
+  for +rel: FinLib.Vec(FinLib.Vec(Bool, nP), nT)
+  for +hone: {SSP.is_one_partition(nP, nT, rel) == True{} : Bool}
+  {SSP.is_lone_partition(nP, nT, rel) == True{} : Bool}
+
+# [proof->req~behavioral-integer-aggregates~1]
 law bin_packing_partial_conservation:
   for +bins: List<&2, Nat>
   for +items: List<&2, SSP.ItemAssign>

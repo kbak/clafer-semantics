@@ -12,14 +12,19 @@ exercising `Clafer.Behavioral.SetSumPartition` (issue #446):
 
 1. `binModel true` (`r -> Item`): set-reference `sum this.r.w` equals weighted
    target-membership indicator sum (`some 8`), unselected `none` attributes do not
-   invalidate the fold, `one` total partition (`8 + 7 = 15`) and `lone` partial
-   partition with `Unused` bin (`3 + 5 = 8`, `8 + 7 = 15`).
+   invalidate the fold, selected-target `none` yields `none`, negative weights
+   conserve signed sums (`-3 + 5 = 2`, `2 + (-7) = -5`), `one` total partition on
+   `totalSetTrace` (`8 + 7 = 15`) and `lone` partial partition on `partialSetTrace`
+   with `Unused` bin (`3 + 5 = 8`, `8 + 7 = 15`), tied directly to `inheritedTargets`
+   and `Formula.denote`.
 2. `binModel false` (`r ->> Item`): bag-reference duplicate-head counterexample
    where occurrence-indexed `sum this.r.w = some 10` strictly exceeds the unweighted
-   target-indicator sum `some 5`, while multiplicity weighting (`2 * 5 = 10`) agrees,
-   and `Structural.Keys` rejects the same trace under `binModel true`.
-3. Shared-item non-partition counterexample violating `lone` and breaking global
-   bin-packing load conservation (`20 > 15`).
+   target-indicator sum `some 5`, while multiplicity weighting (`2 * 5 = 10`, via
+   `targetOf`) agrees, and `Structural.Keys` rejects the same trace under `binModel true`.
+3. `sharedSetTrace` (`Structural.Admissible (binModel true)`): shared-item
+   non-partition counterexample where `bin0` and `bin1` each satisfy `.referenceSet`
+   `Structural.Keys` yet share `item1`, violating `lone` (`Formula.denote`) and
+   breaking global bin-packing load conservation (`20 > 15`).
 4. `optModel` (`Opt 0..1`, mandatory `Item 1..1`, `r -> Item` under `Opt`):
    guarded `Constraint.nested` is satisfiable with `Opt` absent (and `r` empty),
    whereas unguarded root-level `¬ member` produces false UNSAT across all valid traces.
@@ -30,7 +35,7 @@ namespace Clafer.Behavioral.SetSumPartitionExamples
 open SetSumPartition Semantics Constraints DPGraph.Predicates
 open scoped BigOperators Classical
 
-/-! ## Part 1: Set-reference vs. bag-reference bin-packing model (`Fin 12 ⊕ Int`) -/
+/-! ## Part 1: Set-reference vs. bag-reference bin-packing model (`Fin 13 ⊕ Int`) -/
 
 /-- Declarations: `0 = root`, `1 = Bin`, `2 = r` (ref to `Item`), `3 = Item`,
 `4 = w` (set-ref to `int`), `5 = int`. -/
@@ -58,7 +63,7 @@ def binModel (isSet : Bool) : Structural.Core 6 where
   group _ := unrestricted
   authoredAbstract _ := false
 
-abbrev BinObj := Fin 12 ⊕ Int
+abbrev BinObj := Fin 13 ⊕ Int
 
 def binRoot : BinObj := .inl 0
 def bin0 : BinObj := .inl 1
@@ -72,6 +77,7 @@ def wHead2 : BinObj := .inl 8
 def refHead0 : BinObj := .inl 9
 def refHead1 : BinObj := .inl 10
 def refHead2 : BinObj := .inl 11
+def refHead3 : BinObj := .inl 12
 
 def binIntegers : IntegerRealization BinObj where
   encode := ⟨Sum.inr, Sum.inr_injective⟩
@@ -95,7 +101,7 @@ def binPool : Identities (Fin 6) BinObj where
       else if i = 7 then some item1
       else if i = 8 then some item2
       else if i = 9 ∨ i = 10 then some bin0
-      else if i = 11 then some bin1
+      else if i = 11 ∨ i = 12 then some bin1
       else some binRoot
     | .inr _ => some binRoot
 
@@ -113,33 +119,74 @@ def itemWeightOpt (x : BinObj) : Option Int :=
 def itemWeightPartial (x : BinObj) : Option Int :=
   if x = item0 then some 3 else if x = item1 then some 5 else none
 
-/-- Total set-ref partition trace: `bin0 ↦ {item0, item1}`, `bin1 ↦ {item2}`. -/
+/-- Partial attribute where selected `item1` is `none`. -/
+def itemWeightMissingSelected (x : BinObj) : Option Int :=
+  if x = item0 then some 3 else if x = item2 then some 7 else none
+
+/-- Signed integer weights with negative values (`item0 ↦ -3`, `item1 ↦ 5`, `item2 ↦ -7`). -/
+def itemWeightSignedInt (x : BinObj) : Int :=
+  if x = item0 then -3 else if x = item1 then 5 else if x = item2 then -7 else 0
+
+def itemWeightSignedOpt (x : BinObj) : Option Int :=
+  if x = item0 then some (-3) else if x = item1 then some 5 else if x = item2 then some (-7) else none
+
+/-- Total set-ref partition trace: `refHead3` absent; `bin0 ↦ {item0, item1}`, `bin1 ↦ {item2}`. -/
 def totalSetTrace : Trace (Fin 6) BinObj where
   identities := binPool
-  live _ := Set.univ
+  live _ := {x | x ≠ refHead3}
   deref _ d x y :=
     (d = 2 ∧ ((x = refHead0 ∧ y = item0) ∨ (x = refHead1 ∧ y = item1) ∨
               (x = refHead2 ∧ y = item2))) ∨
     (d = 4 ∧ weightDeref x y)
 
-/-- Partial (`lone`) set-ref partition trace: `refHead1` absent; `bin0 ↦ {item0}`,
+/-- Partial (`lone`) set-ref partition trace: `refHead1` and `refHead3` absent; `bin0 ↦ {item0}`,
 `bin1 ↦ {item1}`, `item2` unassigned (`Unused` bin). -/
 def partialSetTrace : Trace (Fin 6) BinObj where
   identities := binPool
-  live _ := {x | x ≠ refHead1}
+  live _ := {x | x ≠ refHead1 ∧ x ≠ refHead3}
   deref _ d x y :=
     (d = 2 ∧ ((x = refHead0 ∧ y = item0) ∨ (x = refHead2 ∧ y = item1))) ∨
     (d = 4 ∧ weightDeref x y)
 
-/-- Bag-ref duplicate-head trace: `refHead0 ≠ refHead1` under `bin0` BOTH target `item1` (weight 5),
-while `refHead2` under `bin1` targets `item2`. -/
-def bagDupTrace : Trace (Fin 6) BinObj where
+/-- Shared-item set-ref trace: `bin0` has `refHead0 ↦ item0`, `refHead1 ↦ item1` and `bin1`
+has `refHead2 ↦ item1`, `refHead3 ↦ item2`. Each bin's fiber is injective (`Structural.Keys`
+for `.referenceSet` holds), yet `item1` is shared across `bin0` and `bin1`. -/
+def sharedSetTrace : Trace (Fin 6) BinObj where
   identities := binPool
   live _ := Set.univ
+  deref _ d x y :=
+    (d = 2 ∧ ((x = refHead0 ∧ y = item0) ∨ (x = refHead1 ∧ y = item1) ∨
+              (x = refHead2 ∧ y = item1) ∨ (x = refHead3 ∧ y = item2))) ∨
+    (d = 4 ∧ weightDeref x y)
+
+/-- Bag-ref duplicate-head trace: `refHead0 ≠ refHead1` under `bin0` BOTH target `item1` (weight 5),
+while `refHead2` under `bin1` targets `item2` (`refHead3` absent). -/
+def bagDupTrace : Trace (Fin 6) BinObj where
+  identities := binPool
+  live _ := {x | x ≠ refHead3}
   deref _ d x y :=
     (d = 2 ∧ ((x = refHead0 ∧ y = item1) ∨ (x = refHead1 ∧ y = item1) ∨
               (x = refHead2 ∧ y = item2))) ∨
     (d = 4 ∧ weightDeref x y)
+
+theorem binOwner2 (isSet : Bool) : InheritedReference.Owner (binModel isSet).family 2 2 :=
+  .declared (by cases isSet <;> simp [binModel])
+
+def binObs (τ : Trace (Fin 6) BinObj) :
+    Observation (SetAtom (Fin 6)) (SetExpr (Fin 6)) BinObj :=
+  Observation.sets (binModel true).toEffectiveCore (Structural.observed (binModel true) τ)
+
+/-- Resolved formula `all v : Item | one s : Bin | v in s.r.dref`. -/
+def allItemOneBinFormula : Formula (SetAtom (Fin 6)) (SetExpr (Fin 6)) 0 :=
+  .quant .all (.extent 3)
+    (.quant .one (.extent 1)
+      (.atom (.subset (.var 1) (.step (.deref 2) (.step (.child 2) (.var 0))))))
+
+/-- Resolved formula `all v : Item | lone s : Bin | v in s.r.dref`. -/
+def allItemLoneBinFormula : Formula (SetAtom (Fin 6)) (SetExpr (Fin 6)) 0 :=
+  .quant .all (.extent 3)
+    (.quant .lone (.extent 1)
+      (.atom (.subset (.var 1) (.step (.deref 2) (.step (.child 2) (.var 0))))))
 
 /-- Resolved Clafer `PrimitiveExpression` for `this.r.w` on a captured head `var 0`. -/
 def headTargetWeightExpr : IntegerExpr (Fin 6) 1 :=
@@ -217,6 +264,7 @@ private theorem binPool_identitiesValid (isSet : Bool) (τ : Trace (Fin 6) BinOb
       · simp [binPool] at hp; subst hp; exact ⟨1, by simp [binModel, binPool], .refl⟩
       · simp [binPool] at hp; subst hp; exact ⟨1, by simp [binModel, binPool], .refl⟩
       · simp [binPool] at hp; subst hp; exact ⟨1, by simp [binModel, binPool], .refl⟩
+      · simp [binPool] at hp; subst hp; exact ⟨1, by simp [binModel, binPool], .refl⟩
     | inr z =>
       simp [binPool] at hp; subst hp; exact ⟨0, by simp [binModel, binPool], .refl⟩
 
@@ -277,13 +325,14 @@ private theorem bin_reaches_common (isSet : Bool) (τ : Trace (Fin 6) BinObj)
     · exact rb0.tail ⟨2, step bin0 refHead0 2 hbin0 hx rfl rfl (by decide)⟩
     · exact rb0.tail ⟨2, step bin0 refHead1 2 hbin0 hx rfl rfl (by decide)⟩
     · exact rb1.tail ⟨2, step bin1 refHead2 2 hbin1 hx rfl rfl (by decide)⟩
+    · exact rb1.tail ⟨2, step bin1 refHead3 2 hbin1 hx rfl rfl (by decide)⟩
   | inr z =>
     exact r0.tail ⟨5, step binRoot (.inr z) 5 hroot hx rfl rfl (by decide)⟩
 
 private theorem bin_directType_cases (x : BinObj) :
     (binPool.directType x = 0 ↔ x = binRoot) ∧
     (binPool.directType x = 1 ↔ x = bin0 ∨ x = bin1) ∧
-    (binPool.directType x = 2 ↔ x = refHead0 ∨ x = refHead1 ∨ x = refHead2) ∧
+    (binPool.directType x = 2 ↔ x = refHead0 ∨ x = refHead1 ∨ x = refHead2 ∨ x = refHead3) ∧
     (binPool.directType x = 3 ↔ x = item0 ∨ x = item1 ∨ x = item2) ∧
     (binPool.directType x = 4 ↔ x = wHead0 ∨ x = wHead1 ∨ x = wHead2) ∧
     (binPool.directType x = 5 ↔ ∃ z : Int, x = .inr z) := by
@@ -291,10 +340,24 @@ private theorem bin_directType_cases (x : BinObj) :
   | inl i =>
     fin_cases i <;>
       simp [binPool, binRoot, bin0, bin1, item0, item1, item2, wHead0, wHead1, wHead2,
-        refHead0, refHead1, refHead2]
+        refHead0, refHead1, refHead2, refHead3]
   | inr z =>
     simp [binPool, binRoot, bin0, bin1, item0, item1, item2, wHead0, wHead1, wHead2,
-      refHead0, refHead1, refHead2]
+      refHead0, refHead1, refHead2, refHead3]
+
+private theorem bin_core_live_parent (τ : Trace (Fin 6) BinObj) (t : Nat)
+    (hcore : ∀ x, binPool.directType x ≠ 2 → x ∈ τ.live t) :
+    ∀ x p, x ∈ τ.live t → binPool.parent x = some p → p ∈ τ.live t := by
+  intro x p _ hp
+  apply hcore p
+  cases x with
+  | inl i =>
+    fin_cases i <;> simp [binPool, binRoot, bin0, bin1, item0, item1, item2] at hp <;>
+      subst hp <;> simp [binPool, binRoot, bin0, bin1, item0, item1, item2]
+  | inr z =>
+    simp [binPool] at hp
+    subst hp
+    simp [binPool, binRoot]
 
 private theorem bin_parents_valid (isSet : Bool) (τ : Trace (Fin 6) BinObj)
     (hid : τ.identities = binPool) (t : Nat)
@@ -341,6 +404,9 @@ private theorem bin_parents_valid (isSet : Bool) (τ : Trace (Fin 6) BinObj)
     · refine ⟨bin1, (bin_raw_contains_iff isSet τ hid t d bin1 refHead2).mpr
         ⟨hpl _ _ hx.1 rfl, hx.1, rfl, hx.2, hne⟩, fun y hy => ?_⟩
       exact (Option.some.inj ((bin_raw_contains_iff isSet τ hid t d y refHead2).mp hy).2.2.1).symm
+    · refine ⟨bin1, (bin_raw_contains_iff isSet τ hid t d bin1 refHead3).mpr
+        ⟨hpl _ _ hx.1 rfl, hx.1, rfl, hx.2, hne⟩, fun y hy => ?_⟩
+      exact (Option.some.inj ((bin_raw_contains_iff isSet τ hid t d y refHead3).mp hy).2.2.1).symm
   | inr z =>
     refine ⟨binRoot, (bin_raw_contains_iff isSet τ hid t d binRoot (.inr z)).mpr
       ⟨hpl _ _ hx.1 rfl, hx.1, rfl, hx.2, hne⟩, fun y hy => ?_⟩
@@ -383,6 +449,8 @@ private theorem bin_typed_contains (isSet : Bool) (τ : Trace (Fin 6) BinObj)
       exact ⟨1, rfl, (bin_raw_head_iff isSet τ hid t 1 bin0).mpr ⟨hpLive, rfl⟩⟩
     · simp [binPool] at hpar hty; subst hpar; subst hty
       exact ⟨1, rfl, (bin_raw_head_iff isSet τ hid t 1 bin1).mpr ⟨hpLive, rfl⟩⟩
+    · simp [binPool] at hpar hty; subst hpar; subst hty
+      exact ⟨1, rfl, (bin_raw_head_iff isSet τ hid t 1 bin1).mpr ⟨hpLive, rfl⟩⟩
   | inr z =>
     simp [binPool] at hpar hty; subst hpar; subst hty
     exact ⟨0, rfl, (bin_raw_head_iff isSet τ hid t 0 binRoot).mpr ⟨hpLive, rfl⟩⟩
@@ -393,14 +461,31 @@ private theorem bin_owner_eq (isSet : Bool) {d o : Fin 6}
   | declared _ => rfl
   | inherited _ hedge _ => cases hedge
 
+private theorem totalSetTrace_core_live (t : Nat) :
+    ∀ x, binPool.directType x ≠ 2 → x ∈ totalSetTrace.live t := by
+  intro x hx hEq; subst hEq; exact hx rfl
+
+private theorem partialSetTrace_core_live (t : Nat) :
+    ∀ x, binPool.directType x ≠ 2 → x ∈ partialSetTrace.live t := by
+  intro x hx
+  exact ⟨fun h => by subst h; exact hx rfl, fun h => by subst h; exact hx rfl⟩
+
+private theorem sharedSetTrace_core_live (t : Nat) :
+    ∀ x, binPool.directType x ≠ 2 → x ∈ sharedSetTrace.live t :=
+  fun _ _ => trivial
+
+private theorem bagDupTrace_core_live (t : Nat) :
+    ∀ x, binPool.directType x ≠ 2 → x ∈ bagDupTrace.live t := by
+  intro x hx hEq; subst hEq; exact hx rfl
+
 -- [utest->req~behavioral-structural-compatibility~1]
 -- [utest->req~behavioral-reference-atoms~1]
 theorem totalSetTrace_admissible : Structural.Admissible (binModel true) totalSetTrace := by
   refine ⟨binModel_wellFormed true, ?_⟩
   constructor
   · exact binPool_identitiesValid true totalSetTrace rfl
-  · intro _; trivial
-  · intro _ _ _ _ _; trivial
+  · intro t; exact totalSetTrace_core_live t binRoot (by simp [binPool, binRoot])
+  · intro t; exact bin_core_live_parent totalSetTrace t (totalSetTrace_core_live t)
   · intro t
     constructor
     · constructor
@@ -408,27 +493,34 @@ theorem totalSetTrace_admissible : Structural.Admissible (binModel true) totalSe
       · intro d x y h
         rcases h with ⟨rfl, h2⟩ | ⟨rfl, h4⟩
         · rcases h2 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-            exact ⟨(bin_raw_head_iff true totalSetTrace rfl t 2 _).mpr ⟨trivial, rfl⟩,
-              3, rfl, (bin_raw_head_iff true totalSetTrace rfl t 3 _).mpr ⟨trivial, rfl⟩⟩
+            exact ⟨(bin_raw_head_iff true totalSetTrace rfl t 2 _).mpr
+                ⟨by simp [totalSetTrace, refHead0, refHead1, refHead2, refHead3], rfl⟩,
+              3, rfl, (bin_raw_head_iff true totalSetTrace rfl t 3 _).mpr
+                ⟨totalSetTrace_core_live t _ (by simp [binPool, item0, item1, item2]), rfl⟩⟩
         · rcases h4 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-            exact ⟨(bin_raw_head_iff true totalSetTrace rfl t 4 _).mpr ⟨trivial, rfl⟩,
-              5, rfl, (bin_raw_head_iff true totalSetTrace rfl t 5 _).mpr ⟨trivial, rfl⟩⟩
+            exact ⟨(bin_raw_head_iff true totalSetTrace rfl t 4 _).mpr
+                ⟨totalSetTrace_core_live t _ (by simp [binPool, wHead0, wHead1, wHead2]), rfl⟩,
+              5, rfl, (bin_raw_head_iff true totalSetTrace rfl t 5 _).mpr
+                ⟨totalSetTrace_core_live t _ (by simp [binPool]), rfl⟩⟩
     · intro x
       rw [bin_raw_head_iff true totalSetTrace rfl]
-      exact ⟨fun h => (bin_directType_cases x).1.mp h.2, fun h => ⟨trivial, (bin_directType_cases x).1.mpr h⟩⟩
+      exact ⟨fun h => (bin_directType_cases x).1.mp h.2,
+        fun h => ⟨by subst h; exact totalSetTrace_core_live t binRoot (by simp [binPool, binRoot]),
+          (bin_directType_cases x).1.mpr h⟩⟩
     · intro d hd hx
       rw [bin_raw_head_iff true totalSetTrace rfl] at hx
       exact hd hx.2.symm
     · intro d s hs; cases hs
     · intro d hd; cases hd
-    · exact bin_parents_valid true totalSetTrace rfl t (fun _ _ _ _ => trivial)
+    · exact bin_parents_valid true totalSetTrace rfl t
+        (bin_core_live_parent totalSetTrace t (totalSetTrace_core_live t))
     · intro d c hd x hx
       rw [bin_raw_head_iff true totalSetTrace rfl] at hx
       fin_cases d
       · simp [binModel, MCS.ReferenceTo.target] at hd
       · simp [binModel, MCS.ReferenceTo.target] at hd
       · have hxs := (bin_directType_cases x).2.2.1.mp hx.2
-        rcases hxs with rfl | rfl | rfl
+        rcases hxs with rfl | rfl | rfl | rfl
         · refine ⟨item0, Or.inl ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩, fun y hy => ?_⟩
           rcases hy with ⟨_, ⟨_, rfl⟩ | ⟨hbad, _⟩ | ⟨hbad, _⟩⟩ | ⟨hbad, _⟩
           · rfl
@@ -447,6 +539,7 @@ theorem totalSetTrace_admissible : Structural.Admissible (binModel true) totalSe
           · cases hbad
           · rfl
           · cases hbad
+        · exact (hx.1 rfl).elim
       · simp [binModel, MCS.ReferenceTo.target] at hd
       · have hxs := (bin_directType_cases x).2.2.2.2.1.mp hx.2
         rcases hxs with rfl | rfl | rfl
@@ -499,20 +592,21 @@ theorem totalSetTrace_admissible : Structural.Admissible (binModel true) totalSe
       rw [bin_raw_head_iff true totalSetTrace rfl] at hd he
       exact Or.inl ((bin_ancestry true d e).mpr (hd.2.symm.trans he.2))
     · intro x hx
-      exact bin_reaches_common true totalSetTrace rfl t trivial trivial trivial trivial trivial trivial x hx
+      exact bin_reaches_common true totalSetTrace rfl t
+        (totalSetTrace_core_live t binRoot (by simp [binPool, binRoot]))
+        (totalSetTrace_core_live t bin0 (by simp [binPool, bin0]))
+        (totalSetTrace_core_live t bin1 (by simp [binPool, bin1]))
+        (totalSetTrace_core_live t item0 (by simp [binPool, item0]))
+        (totalSetTrace_core_live t item1 (by simp [binPool, item1]))
+        (totalSetTrace_core_live t item2 (by simp [binPool, item2])) x hx
 
 -- [utest->req~behavioral-structural-compatibility~1]
 theorem partialSetTrace_admissible : Structural.Admissible (binModel true) partialSetTrace := by
   refine ⟨binModel_wellFormed true, ?_⟩
-  have hpl : ∀ x p, x ∈ partialSetTrace.live 0 → binPool.parent x = some p → p ∈ partialSetTrace.live 0 := by
-    intro x p _ hp
-    cases x with
-    | inl i => fin_cases i <;> simp [binPool, partialSetTrace, binRoot, bin0, bin1, item0, item1, item2, refHead1] at hp ⊢ <;> subst hp <;> decide
-    | inr z => simp [binPool] at hp; subst hp; simp [partialSetTrace, binRoot, refHead1]
   constructor
   · exact binPool_identitiesValid true partialSetTrace rfl
-  · intro _; simp [partialSetTrace, binPool, binRoot, refHead1]
-  · intro _ x p hx hp; exact hpl x p hx hp
+  · intro t; exact partialSetTrace_core_live t binRoot (by simp [binPool, binRoot])
+  · intro t; exact bin_core_live_parent partialSetTrace t (partialSetTrace_core_live t)
   · intro t
     constructor
     · constructor
@@ -520,39 +614,46 @@ theorem partialSetTrace_admissible : Structural.Admissible (binModel true) parti
       · intro d x y h
         rcases h with ⟨rfl, h2⟩ | ⟨rfl, h4⟩
         · rcases h2 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-            exact ⟨(bin_raw_head_iff true partialSetTrace rfl t 2 _).mpr ⟨by simp [partialSetTrace, refHead0, refHead1, refHead2], rfl⟩,
-              3, rfl, (bin_raw_head_iff true partialSetTrace rfl t 3 _).mpr ⟨by simp [partialSetTrace, item0, item1, refHead1], rfl⟩⟩
+            exact ⟨(bin_raw_head_iff true partialSetTrace rfl t 2 _).mpr
+                ⟨by simp [partialSetTrace, refHead0, refHead1, refHead2, refHead3], rfl⟩,
+              3, rfl, (bin_raw_head_iff true partialSetTrace rfl t 3 _).mpr
+                ⟨partialSetTrace_core_live t _ (by simp [binPool, item0, item1]), rfl⟩⟩
         · rcases h4 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-            exact ⟨(bin_raw_head_iff true partialSetTrace rfl t 4 _).mpr ⟨by simp [partialSetTrace, wHead0, wHead1, wHead2, refHead1], rfl⟩,
-              5, rfl, (bin_raw_head_iff true partialSetTrace rfl t 5 _).mpr ⟨by simp [partialSetTrace, refHead1], rfl⟩⟩
+            exact ⟨(bin_raw_head_iff true partialSetTrace rfl t 4 _).mpr
+                ⟨partialSetTrace_core_live t _ (by simp [binPool, wHead0, wHead1, wHead2]), rfl⟩,
+              5, rfl, (bin_raw_head_iff true partialSetTrace rfl t 5 _).mpr
+                ⟨partialSetTrace_core_live t _ (by simp [binPool]), rfl⟩⟩
     · intro x
       rw [bin_raw_head_iff true partialSetTrace rfl]
       exact ⟨fun h => (bin_directType_cases x).1.mp h.2,
-        fun h => ⟨by subst h; simp [partialSetTrace, binPool, binRoot, refHead1], (bin_directType_cases x).1.mpr h⟩⟩
+        fun h => ⟨by subst h; exact partialSetTrace_core_live t binRoot (by simp [binPool, binRoot]),
+          (bin_directType_cases x).1.mpr h⟩⟩
     · intro d hd hx
       rw [bin_raw_head_iff true partialSetTrace rfl] at hx
       exact hd hx.2.symm
     · intro d s hs; cases hs
     · intro d hd; cases hd
-    · exact bin_parents_valid true partialSetTrace rfl t hpl
+    · exact bin_parents_valid true partialSetTrace rfl t
+        (bin_core_live_parent partialSetTrace t (partialSetTrace_core_live t))
     · intro d c hd x hx
       rw [bin_raw_head_iff true partialSetTrace rfl] at hx
       fin_cases d
       · simp [binModel, MCS.ReferenceTo.target] at hd
       · simp [binModel, MCS.ReferenceTo.target] at hd
       · have hxs := (bin_directType_cases x).2.2.1.mp hx.2
-        rcases hxs with rfl | rfl | rfl
+        rcases hxs with rfl | rfl | rfl | rfl
         · refine ⟨item0, Or.inl ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩, fun y hy => ?_⟩
           rcases hy with ⟨_, ⟨_, rfl⟩ | ⟨hbad, _⟩⟩ | ⟨hbad, _⟩
           · rfl
           · cases hbad
           · cases hbad
-        · exact (hx.1 rfl).elim
+        · exact (hx.1.1 rfl).elim
         · refine ⟨item1, Or.inl ⟨rfl, Or.inr ⟨rfl, rfl⟩⟩, fun y hy => ?_⟩
           rcases hy with ⟨_, ⟨hbad, _⟩ | ⟨_, rfl⟩⟩ | ⟨hbad, _⟩
           · cases hbad
           · rfl
           · cases hbad
+        · exact (hx.1.2 rfl).elim
       · simp [binModel, MCS.ReferenceTo.target] at hd
       · have hxs := (bin_directType_cases x).2.2.2.2.1.mp hx.2
         rcases hxs with rfl | rfl | rfl
@@ -606,12 +707,140 @@ theorem partialSetTrace_admissible : Structural.Admissible (binModel true) parti
       exact Or.inl ((bin_ancestry true d e).mpr (hd.2.symm.trans he.2))
     · intro x hx
       exact bin_reaches_common true partialSetTrace rfl t
-        (by simp [partialSetTrace, binRoot, refHead1])
-        (by simp [partialSetTrace, bin0, refHead1])
-        (by simp [partialSetTrace, bin1, refHead1])
-        (by simp [partialSetTrace, item0, refHead1])
-        (by simp [partialSetTrace, item1, refHead1])
-        (by simp [partialSetTrace, item2, refHead1]) x hx
+        (partialSetTrace_core_live t binRoot (by simp [binPool, binRoot]))
+        (partialSetTrace_core_live t bin0 (by simp [binPool, bin0]))
+        (partialSetTrace_core_live t bin1 (by simp [binPool, bin1]))
+        (partialSetTrace_core_live t item0 (by simp [binPool, item0]))
+        (partialSetTrace_core_live t item1 (by simp [binPool, item1]))
+        (partialSetTrace_core_live t item2 (by simp [binPool, item2])) x hx
+
+-- [utest->req~behavioral-structural-compatibility~1]
+-- [utest->req~behavioral-reference-atoms~1]
+/-- `sharedSetTrace` is `Structural.Admissible` under `binModel true`: `Structural.Keys`
+for `.referenceSet` checks target uniqueness per parent bin fiber, so distinct heads
+under `bin0` (`refHead1 ↦ item1`) and `bin1` (`refHead2 ↦ item1`) are structurally valid. -/
+theorem sharedSetTrace_admissible : Structural.Admissible (binModel true) sharedSetTrace := by
+  refine ⟨binModel_wellFormed true, ?_⟩
+  constructor
+  · exact binPool_identitiesValid true sharedSetTrace rfl
+  · intro _; trivial
+  · intro _ _ _ _ _; trivial
+  · intro t
+    constructor
+    · constructor
+      · exact bin_typed_contains true sharedSetTrace rfl t
+      · intro d x y h
+        rcases h with ⟨rfl, h2⟩ | ⟨rfl, h4⟩
+        · rcases h2 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+            exact ⟨(bin_raw_head_iff true sharedSetTrace rfl t 2 _).mpr ⟨trivial, rfl⟩,
+              3, rfl, (bin_raw_head_iff true sharedSetTrace rfl t 3 _).mpr ⟨trivial, rfl⟩⟩
+        · rcases h4 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+            exact ⟨(bin_raw_head_iff true sharedSetTrace rfl t 4 _).mpr ⟨trivial, rfl⟩,
+              5, rfl, (bin_raw_head_iff true sharedSetTrace rfl t 5 _).mpr ⟨trivial, rfl⟩⟩
+    · intro x
+      rw [bin_raw_head_iff true sharedSetTrace rfl]
+      exact ⟨fun h => (bin_directType_cases x).1.mp h.2,
+        fun h => ⟨trivial, (bin_directType_cases x).1.mpr h⟩⟩
+    · intro d hd hx
+      rw [bin_raw_head_iff true sharedSetTrace rfl] at hx
+      exact hd hx.2.symm
+    · intro d s hs; cases hs
+    · intro d hd; cases hd
+    · exact bin_parents_valid true sharedSetTrace rfl t (fun _ _ _ _ => trivial)
+    · intro d c hd x hx
+      rw [bin_raw_head_iff true sharedSetTrace rfl] at hx
+      fin_cases d
+      · simp [binModel, MCS.ReferenceTo.target] at hd
+      · simp [binModel, MCS.ReferenceTo.target] at hd
+      · have hxs := (bin_directType_cases x).2.2.1.mp hx.2
+        rcases hxs with rfl | rfl | rfl | rfl
+        · refine ⟨item0, Or.inl ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩, fun y hy => ?_⟩
+          rcases hy with ⟨_, ⟨_, rfl⟩ | ⟨hbad, _⟩ | ⟨hbad, _⟩ | ⟨hbad, _⟩⟩ | ⟨hbad, _⟩
+          · rfl
+          · cases hbad
+          · cases hbad
+          · cases hbad
+          · cases hbad
+        · refine ⟨item1, Or.inl ⟨rfl, Or.inr (Or.inl ⟨rfl, rfl⟩)⟩, fun y hy => ?_⟩
+          rcases hy with ⟨_, ⟨hbad, _⟩ | ⟨_, rfl⟩ | ⟨hbad, _⟩ | ⟨hbad, _⟩⟩ | ⟨hbad, _⟩
+          · cases hbad
+          · rfl
+          · cases hbad
+          · cases hbad
+          · cases hbad
+        · refine ⟨item1, Or.inl ⟨rfl, Or.inr (Or.inr (Or.inl ⟨rfl, rfl⟩))⟩, fun y hy => ?_⟩
+          rcases hy with ⟨_, ⟨hbad, _⟩ | ⟨hbad, _⟩ | ⟨_, rfl⟩ | ⟨hbad, _⟩⟩ | ⟨hbad, _⟩
+          · cases hbad
+          · cases hbad
+          · rfl
+          · cases hbad
+          · cases hbad
+        · refine ⟨item2, Or.inl ⟨rfl, Or.inr (Or.inr (Or.inr ⟨rfl, rfl⟩))⟩, fun y hy => ?_⟩
+          rcases hy with ⟨_, ⟨hbad, _⟩ | ⟨hbad, _⟩ | ⟨hbad, _⟩ | ⟨_, rfl⟩⟩ | ⟨hbad, _⟩
+          · cases hbad
+          · cases hbad
+          · cases hbad
+          · rfl
+          · cases hbad
+      · simp [binModel, MCS.ReferenceTo.target] at hd
+      · have hxs := (bin_directType_cases x).2.2.2.2.1.mp hx.2
+        rcases hxs with rfl | rfl | rfl
+        · refine ⟨.inr 3, Or.inr ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩, fun y hy => ?_⟩
+          rcases hy with ⟨hbad, _⟩ | ⟨_, ⟨_, rfl⟩ | ⟨hbad, _⟩ | ⟨hbad, _⟩⟩
+          · cases hbad
+          · rfl
+          · cases hbad
+          · cases hbad
+        · refine ⟨.inr 5, Or.inr ⟨rfl, Or.inr (Or.inl ⟨rfl, rfl⟩)⟩, fun y hy => ?_⟩
+          rcases hy with ⟨hbad, _⟩ | ⟨_, ⟨hbad, _⟩ | ⟨_, rfl⟩ | ⟨hbad, _⟩⟩
+          · cases hbad
+          · cases hbad
+          · rfl
+          · cases hbad
+        · refine ⟨.inr 7, Or.inr ⟨rfl, Or.inr (Or.inr ⟨rfl, rfl⟩)⟩, fun y hy => ?_⟩
+          rcases hy with ⟨hbad, _⟩ | ⟨_, ⟨hbad, _⟩ | ⟨hbad, _⟩ | ⟨_, rfl⟩⟩
+          · cases hbad
+          · cases hbad
+          · cases hbad
+          · rfl
+      · simp [binModel, MCS.ReferenceTo.target] at hd
+    · intro d e x y z hy hz
+      rcases hy with ⟨rfl, hy2⟩ | ⟨rfl, hy4⟩ <;> rcases hz with ⟨rfl, hz2⟩ | ⟨rfl, hz4⟩
+      · rcases hy2 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+          rcases hz2 with ⟨h1, rfl⟩ | ⟨h1, rfl⟩ | ⟨h1, rfl⟩ | ⟨h1, rfl⟩ <;> first | rfl | cases h1
+      · rcases hy2 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+          rcases hz4 with ⟨h1, rfl⟩ | ⟨h1, rfl⟩ | ⟨h1, rfl⟩ <;> cases h1
+      · rcases hy4 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+          rcases hz2 with ⟨h1, rfl⟩ | ⟨h1, rfl⟩ | ⟨h1, rfl⟩ | ⟨h1, rfl⟩ <;> cases h1
+      · rcases hy4 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+          rcases hz4 with ⟨h1, rfl⟩ | ⟨h1, rfl⟩ | ⟨h1, rfl⟩ <;> first | rfl | cases h1
+    · intro d o ho _ p y x z hx hxy hz hzy
+      have hdo := bin_owner_eq true ho
+      subst hdo
+      have hpx := ((bin_raw_contains_iff true sharedSetTrace rfl t d p x).mp hx).2.2.1
+      have hpz := ((bin_raw_contains_iff true sharedSetTrace rfl t d p z).mp hz).2.2.1
+      have hraw1 := ((InheritedReference.deref_owner ho x y).mp hxy).2
+      have hraw2 := ((InheritedReference.deref_owner ho z y).mp hzy).2
+      rcases hraw1 with ⟨rfl, h1⟩ | ⟨rfl, h1⟩
+      · rcases hraw2 with ⟨_, h2⟩ | ⟨hbad, _⟩
+        · rcases h1 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+            rcases h2 with ⟨rfl, he⟩ | ⟨rfl, he⟩ | ⟨rfl, he⟩ | ⟨rfl, he⟩ <;>
+            first
+            | rfl
+            | (cases he; done)
+            | (have h := hpx.trans hpz.symm; simp [binPool, refHead1, refHead2, bin0, bin1] at h)
+        · cases hbad
+      · rcases hraw2 with ⟨hbad, _⟩ | ⟨_, h2⟩
+        · cases hbad
+        · rcases h1 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+            rcases h2 with ⟨rfl, he⟩ | ⟨rfl, he⟩ | ⟨rfl, he⟩ <;> first | rfl | cases he
+    · intro _ _ _ _ _; exact unrestricted_range _
+    · intro _ _ _; exact unrestricted_range _
+    · intro d e x hd he
+      rw [bin_raw_head_iff true sharedSetTrace rfl] at hd he
+      exact Or.inl ((bin_ancestry true d e).mpr (hd.2.symm.trans he.2))
+    · intro x hx
+      exact bin_reaches_common true sharedSetTrace rfl t trivial trivial trivial trivial trivial trivial x hx
 
 -- [utest->req~behavioral-structural-compatibility~1]
 -- [utest->req~behavioral-reference-atoms~1]
@@ -619,8 +848,8 @@ theorem bagDupTrace_admissible : Structural.Admissible (binModel false) bagDupTr
   refine ⟨binModel_wellFormed false, ?_⟩
   constructor
   · exact binPool_identitiesValid false bagDupTrace rfl
-  · intro _; trivial
-  · intro _ _ _ _ _; trivial
+  · intro t; exact bagDupTrace_core_live t binRoot (by simp [binPool, binRoot])
+  · intro t; exact bin_core_live_parent bagDupTrace t (bagDupTrace_core_live t)
   · intro t
     constructor
     · constructor
@@ -628,27 +857,34 @@ theorem bagDupTrace_admissible : Structural.Admissible (binModel false) bagDupTr
       · intro d x y h
         rcases h with ⟨rfl, h2⟩ | ⟨rfl, h4⟩
         · rcases h2 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-            exact ⟨(bin_raw_head_iff false bagDupTrace rfl t 2 _).mpr ⟨trivial, rfl⟩,
-              3, rfl, (bin_raw_head_iff false bagDupTrace rfl t 3 _).mpr ⟨trivial, rfl⟩⟩
+            exact ⟨(bin_raw_head_iff false bagDupTrace rfl t 2 _).mpr
+                ⟨by simp [bagDupTrace, refHead0, refHead1, refHead2, refHead3], rfl⟩,
+              3, rfl, (bin_raw_head_iff false bagDupTrace rfl t 3 _).mpr
+                ⟨bagDupTrace_core_live t _ (by simp [binPool, item1, item2]), rfl⟩⟩
         · rcases h4 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-            exact ⟨(bin_raw_head_iff false bagDupTrace rfl t 4 _).mpr ⟨trivial, rfl⟩,
-              5, rfl, (bin_raw_head_iff false bagDupTrace rfl t 5 _).mpr ⟨trivial, rfl⟩⟩
+            exact ⟨(bin_raw_head_iff false bagDupTrace rfl t 4 _).mpr
+                ⟨bagDupTrace_core_live t _ (by simp [binPool, wHead0, wHead1, wHead2]), rfl⟩,
+              5, rfl, (bin_raw_head_iff false bagDupTrace rfl t 5 _).mpr
+                ⟨bagDupTrace_core_live t _ (by simp [binPool]), rfl⟩⟩
     · intro x
       rw [bin_raw_head_iff false bagDupTrace rfl]
-      exact ⟨fun h => (bin_directType_cases x).1.mp h.2, fun h => ⟨trivial, (bin_directType_cases x).1.mpr h⟩⟩
+      exact ⟨fun h => (bin_directType_cases x).1.mp h.2,
+        fun h => ⟨by subst h; exact bagDupTrace_core_live t binRoot (by simp [binPool, binRoot]),
+          (bin_directType_cases x).1.mpr h⟩⟩
     · intro d hd hx
       rw [bin_raw_head_iff false bagDupTrace rfl] at hx
       exact hd hx.2.symm
     · intro d s hs; cases hs
     · intro d hd; cases hd
-    · exact bin_parents_valid false bagDupTrace rfl t (fun _ _ _ _ => trivial)
+    · exact bin_parents_valid false bagDupTrace rfl t
+        (bin_core_live_parent bagDupTrace t (bagDupTrace_core_live t))
     · intro d c hd x hx
       rw [bin_raw_head_iff false bagDupTrace rfl] at hx
       fin_cases d
       · simp [binModel, MCS.ReferenceTo.target] at hd
       · simp [binModel, MCS.ReferenceTo.target] at hd
       · have hxs := (bin_directType_cases x).2.2.1.mp hx.2
-        rcases hxs with rfl | rfl | rfl
+        rcases hxs with rfl | rfl | rfl | rfl
         · refine ⟨item1, Or.inl ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩, fun y hy => ?_⟩
           rcases hy with ⟨_, ⟨_, rfl⟩ | ⟨hbad, _⟩ | ⟨hbad, _⟩⟩ | ⟨hbad, _⟩
           · rfl
@@ -667,6 +903,7 @@ theorem bagDupTrace_admissible : Structural.Admissible (binModel false) bagDupTr
           · cases hbad
           · rfl
           · cases hbad
+        · exact (hx.1 rfl).elim
       · simp [binModel, MCS.ReferenceTo.target] at hd
       · have hxs := (bin_directType_cases x).2.2.2.2.1.mp hx.2
         rcases hxs with rfl | rfl | rfl
@@ -719,30 +956,40 @@ theorem bagDupTrace_admissible : Structural.Admissible (binModel false) bagDupTr
       rw [bin_raw_head_iff false bagDupTrace rfl] at hd he
       exact Or.inl ((bin_ancestry false d e).mpr (hd.2.symm.trans he.2))
     · intro x hx
-      exact bin_reaches_common false bagDupTrace rfl t trivial trivial trivial trivial trivial trivial x hx
+      exact bin_reaches_common false bagDupTrace rfl t
+        (bagDupTrace_core_live t binRoot (by simp [binPool, binRoot]))
+        (bagDupTrace_core_live t bin0 (by simp [binPool, bin0]))
+        (bagDupTrace_core_live t bin1 (by simp [binPool, bin1]))
+        (bagDupTrace_core_live t item0 (by simp [binPool, item0]))
+        (bagDupTrace_core_live t item1 (by simp [binPool, item1]))
+        (bagDupTrace_core_live t item2 (by simp [binPool, item2])) x hx
 
 -- [utest->req~behavioral-reference-atoms~1]
 /-- `Structural.Keys` rejects `bagDupTrace` under the set-reference model `binModel true`. -/
 theorem setModel_rejects_bagDupTrace : ¬ Structural.Valid (binModel true) bagDupTrace := by
   intro hvalid
-  have owner2 : InheritedReference.Owner (binModel true).family 2 2 := .declared (by simp [binModel])
   have hc0 : (bagDupTrace.raw (binModel true).toEffectiveCore 0).contains 2 bin0 refHead0 :=
     (bin_raw_contains_iff true bagDupTrace rfl 0 2 bin0 refHead0).mpr
-      ⟨trivial, trivial, rfl, rfl, by decide⟩
+      ⟨by simp [bagDupTrace, bin0, refHead3], by simp [bagDupTrace, refHead0, refHead3],
+       rfl, rfl, by decide⟩
   have hc1 : (bagDupTrace.raw (binModel true).toEffectiveCore 0).contains 2 bin0 refHead1 :=
     (bin_raw_contains_iff true bagDupTrace rfl 0 2 bin0 refHead1).mpr
-      ⟨trivial, trivial, rfl, rfl, by decide⟩
+      ⟨by simp [bagDupTrace, bin0, refHead3], by simp [bagDupTrace, refHead1, refHead3],
+       rfl, rfl, by decide⟩
   have hd0 : InheritedReference.deref (binModel true).family
       (bagDupTrace.raw (binModel true).toEffectiveCore 0) 2 refHead0 item1 :=
-    (InheritedReference.deref_owner owner2 refHead0 item1).mpr
-      ⟨(bin_raw_head_iff true bagDupTrace rfl 0 2 refHead0).mpr ⟨trivial, rfl⟩,
+    (InheritedReference.deref_owner (binOwner2 true) refHead0 item1).mpr
+      ⟨(bin_raw_head_iff true bagDupTrace rfl 0 2 refHead0).mpr
+        ⟨by simp [bagDupTrace, refHead0, refHead3], rfl⟩,
        Or.inl ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩⟩
   have hd1 : InheritedReference.deref (binModel true).family
       (bagDupTrace.raw (binModel true).toEffectiveCore 0) 2 refHead1 item1 :=
-    (InheritedReference.deref_owner owner2 refHead1 item1).mpr
-      ⟨(bin_raw_head_iff true bagDupTrace rfl 0 2 refHead1).mpr ⟨trivial, rfl⟩,
+    (InheritedReference.deref_owner (binOwner2 true) refHead1 item1).mpr
+      ⟨(bin_raw_head_iff true bagDupTrace rfl 0 2 refHead1).mpr
+        ⟨by simp [bagDupTrace, refHead1, refHead3], rfl⟩,
        Or.inl ⟨rfl, Or.inr (Or.inl ⟨rfl, rfl⟩)⟩⟩
-  have heq := (hvalid.states 0).keys 2 2 owner2 rfl bin0 item1 refHead0 refHead1 hc0 hd0 hc1 hd1
+  have heq := (hvalid.states 0).keys 2 2 (binOwner2 true) rfl bin0 item1 refHead0 refHead1
+    hc0 hd0 hc1 hd1
   cases heq
 
 private theorem bin0_heads_total :
@@ -752,7 +999,7 @@ private theorem bin0_heads_total :
   simp only [ReferenceObservation.heads, Set.mem_ofPred_eq,
     bin_raw_contains_iff true totalSetTrace rfl, Set.mem_insert_iff, Set.mem_singleton_iff]
   cases x with
-  | inl i => fin_cases i <;> simp [totalSetTrace, binPool, bin0, bin1, refHead0, refHead1]
+  | inl i => fin_cases i <;> simp [totalSetTrace, binPool, bin0, bin1, refHead0, refHead1, refHead3]
   | inr z => simp [binPool, refHead0, refHead1]
 
 private theorem bin0_heads_bag :
@@ -762,12 +1009,12 @@ private theorem bin0_heads_bag :
   simp only [ReferenceObservation.heads, Set.mem_ofPred_eq,
     bin_raw_contains_iff false bagDupTrace rfl, Set.mem_insert_iff, Set.mem_singleton_iff]
   cases x with
-  | inl i => fin_cases i <;> simp [bagDupTrace, binPool, bin0, bin1, refHead0, refHead1]
+  | inl i => fin_cases i <;> simp [bagDupTrace, binPool, bin0, bin1, refHead0, refHead1, refHead3]
   | inr z => simp [binPool, refHead0, refHead1]
 
 private theorem eval_headTargetWeightExpr_gen (isSet : Bool) (τ : Trace (Fin 6) BinObj)
     (hvalid : Structural.Valid (binModel isSet) τ) (hid : τ.identities = binPool)
-    (hliveAll : ∀ x, x ∈ τ.live 0)
+    (hliveCore : ∀ x, binPool.directType x ≠ 2 → x ∈ τ.live 0)
     (hw : ∀ x y, τ.deref 0 4 x y ↔ weightDeref x y)
     {h y : BinObj}
     (hlink : InheritedReference.deref (binModel isSet).family
@@ -775,12 +1022,16 @@ private theorem eval_headTargetWeightExpr_gen (isSet : Bool) (τ : Trace (Fin 6)
     (ρ : Environment BinObj 0) :
     PrimitiveExpression.integer (binModel isSet).toEffectiveCore (Structural.observed (binModel isSet) τ)
       binIntegers (ρ.push {h}) 0 headTargetWeightExpr = itemWeightOpt y := by
-  have owner2 : InheritedReference.Owner (binModel isSet).family 2 2 :=
-    .declared (by cases isSet <;> simp [binModel])
   have owner4 : InheritedReference.Owner (binModel isSet).family 4 4 :=
     .declared (by simp [binModel])
+  have hi0 : (Sum.inl 3 : BinObj) ∈ τ.live 0 := hliveCore item0 (by simp [binPool, item0])
+  have hi1 : (Sum.inl 4 : BinObj) ∈ τ.live 0 := hliveCore item1 (by simp [binPool, item1])
+  have hi2 : (Sum.inl 5 : BinObj) ∈ τ.live 0 := hliveCore item2 (by simp [binPool, item2])
+  have hw0 : (Sum.inl 6 : BinObj) ∈ τ.live 0 := hliveCore wHead0 (by simp [binPool, wHead0])
+  have hw1 : (Sum.inl 7 : BinObj) ∈ τ.live 0 := hliveCore wHead1 (by simp [binPool, wHead1])
+  have hw2 : (Sum.inl 8 : BinObj) ∈ τ.live 0 := hliveCore wHead2 (by simp [binPool, wHead2])
   have htargetHead : y ∈ (τ.raw (binModel isSet).toEffectiveCore 0).head 3 :=
-    hvalid.target_typed owner2 (by cases isSet <;> rfl) hlink
+    hvalid.target_typed (binOwner2 isSet) (by cases isSet <;> rfl) hlink
   have hyCases := (bin_directType_cases y).2.2.2.1.mp ((bin_raw_head_iff isSet τ hid 0 3 y).mp htargetHead).2
   have hstep1 :
       (SetExpr.step (.deref 2) (.var 0)).eval (binModel isSet).toEffectiveCore
@@ -825,91 +1076,92 @@ private theorem eval_headTargetWeightExpr_gen (isSet : Bool) (τ : Trace (Fin 6)
   · rw [hSetEq wHead0 3 (fun u => by
         rw [bin_raw_contains_iff isSet τ hid]
         cases u with
-        | inl i => fin_cases i <;> simp [binPool, item0, item1, item2, wHead0, hliveAll]
+        | inl i => fin_cases i <;> simp [binPool, item0, item1, item2, wHead0, hi0, hw0]
         | inr z => simp [binPool, item0, wHead0])
       (fun v => by
         rw [InheritedReference.deref_owner owner4, bin_raw_head_iff isSet τ hid]
         change (wHead0 ∈ τ.live 0 ∧ binPool.directType wHead0 = 4) ∧ τ.deref 0 4 wHead0 v ↔ _
         rw [hw]
-        simp [weightDeref, hliveAll, binPool, wHead0, wHead1, wHead2]),
+        simp [weightDeref, hw0, binPool, wHead0, wHead1, wHead2]),
       IntegerObservation.coerce_singleton]
     simp [itemWeightOpt, item0]
   · rw [hSetEq wHead1 5 (fun u => by
         rw [bin_raw_contains_iff isSet τ hid]
         cases u with
-        | inl i => fin_cases i <;> simp [binPool, item0, item1, item2, wHead1, hliveAll]
+        | inl i => fin_cases i <;> simp [binPool, item0, item1, item2, wHead1, hi1, hw1]
         | inr z => simp [binPool, item1, wHead1])
       (fun v => by
         rw [InheritedReference.deref_owner owner4, bin_raw_head_iff isSet τ hid]
         change (wHead1 ∈ τ.live 0 ∧ binPool.directType wHead1 = 4) ∧ τ.deref 0 4 wHead1 v ↔ _
         rw [hw]
-        simp [weightDeref, hliveAll, binPool, wHead0, wHead1, wHead2]),
+        simp [weightDeref, hw1, binPool, wHead0, wHead1, wHead2]),
       IntegerObservation.coerce_singleton]
     simp [itemWeightOpt, item0, item1]
   · rw [hSetEq wHead2 7 (fun u => by
         rw [bin_raw_contains_iff isSet τ hid]
         cases u with
-        | inl i => fin_cases i <;> simp [binPool, item0, item1, item2, wHead2, hliveAll]
+        | inl i => fin_cases i <;> simp [binPool, item0, item1, item2, wHead2, hi2, hw2]
         | inr z => simp [binPool, item2, wHead2])
       (fun v => by
         rw [InheritedReference.deref_owner owner4, bin_raw_head_iff isSet τ hid]
         change (wHead2 ∈ τ.live 0 ∧ binPool.directType wHead2 = 4) ∧ τ.deref 0 4 wHead2 v ↔ _
         rw [hw]
-        simp [weightDeref, hliveAll, binPool, wHead0, wHead1, wHead2]),
+        simp [weightDeref, hw2, binPool, wHead0, wHead1, wHead2]),
       IntegerObservation.coerce_singleton]
     simp [itemWeightOpt, item0, item1, item2]
 
 private theorem bin0_targets_total :
     inheritedTargets (binModel true) totalSetTrace 0 2 bin0 = {item0, item1} := by
-  have owner2 : InheritedReference.Owner (binModel true).family 2 2 := .declared (by simp [binModel])
   ext y
   simp only [inheritedTargets, bin0_heads_total, Set.mem_ofPred_eq, Set.mem_insert_iff,
     Set.mem_singleton_iff]
   constructor
   · rintro ⟨x, rfl | rfl, hlink⟩
-    · have hraw := ((InheritedReference.deref_owner owner2 refHead0 y).mp hlink).2
+    · have hraw := ((InheritedReference.deref_owner (binOwner2 true) refHead0 y).mp hlink).2
       rcases hraw with ⟨_, ⟨_, rfl⟩ | ⟨hbad, _⟩ | ⟨hbad, _⟩⟩ | ⟨hbad, _⟩
       · exact Or.inl rfl
       · cases hbad
       · cases hbad
       · cases hbad
-    · have hraw := ((InheritedReference.deref_owner owner2 refHead1 y).mp hlink).2
+    · have hraw := ((InheritedReference.deref_owner (binOwner2 true) refHead1 y).mp hlink).2
       rcases hraw with ⟨_, ⟨hbad, _⟩ | ⟨_, rfl⟩ | ⟨hbad, _⟩⟩ | ⟨hbad, _⟩
       · cases hbad
       · exact Or.inr rfl
       · cases hbad
       · cases hbad
   · rintro (rfl | rfl)
-    · exact ⟨refHead0, Or.inl rfl, (InheritedReference.deref_owner owner2 refHead0 item0).mpr
-        ⟨(bin_raw_head_iff true totalSetTrace rfl 0 2 refHead0).mpr ⟨trivial, rfl⟩,
+    · exact ⟨refHead0, Or.inl rfl, (InheritedReference.deref_owner (binOwner2 true) refHead0 item0).mpr
+        ⟨(bin_raw_head_iff true totalSetTrace rfl 0 2 refHead0).mpr
+          ⟨by simp [totalSetTrace, refHead0, refHead3], rfl⟩,
          Or.inl ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩⟩⟩
-    · exact ⟨refHead1, Or.inr rfl, (InheritedReference.deref_owner owner2 refHead1 item1).mpr
-        ⟨(bin_raw_head_iff true totalSetTrace rfl 0 2 refHead1).mpr ⟨trivial, rfl⟩,
+    · exact ⟨refHead1, Or.inr rfl, (InheritedReference.deref_owner (binOwner2 true) refHead1 item1).mpr
+        ⟨(bin_raw_head_iff true totalSetTrace rfl 0 2 refHead1).mpr
+          ⟨by simp [totalSetTrace, refHead1, refHead3], rfl⟩,
          Or.inl ⟨rfl, Or.inr (Or.inl ⟨rfl, rfl⟩)⟩⟩⟩
 
 private theorem bin0_targets_bag :
     inheritedTargets (binModel false) bagDupTrace 0 2 bin0 = {item1} := by
-  have owner2 : InheritedReference.Owner (binModel false).family 2 2 := .declared (by simp [binModel])
   ext y
   simp only [inheritedTargets, bin0_heads_bag, Set.mem_ofPred_eq, Set.mem_insert_iff,
     Set.mem_singleton_iff]
   constructor
   · rintro ⟨x, rfl | rfl, hlink⟩
-    · have hraw := ((InheritedReference.deref_owner owner2 refHead0 y).mp hlink).2
+    · have hraw := ((InheritedReference.deref_owner (binOwner2 false) refHead0 y).mp hlink).2
       rcases hraw with ⟨_, ⟨_, rfl⟩ | ⟨hbad, _⟩ | ⟨hbad, _⟩⟩ | ⟨hbad, _⟩
       · rfl
       · cases hbad
       · cases hbad
       · cases hbad
-    · have hraw := ((InheritedReference.deref_owner owner2 refHead1 y).mp hlink).2
+    · have hraw := ((InheritedReference.deref_owner (binOwner2 false) refHead1 y).mp hlink).2
       rcases hraw with ⟨_, ⟨hbad, _⟩ | ⟨_, rfl⟩ | ⟨hbad, _⟩⟩ | ⟨hbad, _⟩
       · cases hbad
       · rfl
       · cases hbad
       · cases hbad
   · rintro rfl
-    exact ⟨refHead0, Or.inl rfl, (InheritedReference.deref_owner owner2 refHead0 item1).mpr
-      ⟨(bin_raw_head_iff false bagDupTrace rfl 0 2 refHead0).mpr ⟨trivial, rfl⟩,
+    exact ⟨refHead0, Or.inl rfl, (InheritedReference.deref_owner (binOwner2 false) refHead0 item1).mpr
+      ⟨(bin_raw_head_iff false bagDupTrace rfl 0 2 refHead0).mpr
+        ⟨by simp [bagDupTrace, refHead0, refHead3], rfl⟩,
        Or.inl ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩⟩⟩
 
 def allItems : Set BinObj := {item0, item1, item2}
@@ -921,6 +1173,31 @@ theorem allItems_finite : allItems.Finite :=
 theorem allBins_finite : allBins.Finite :=
   (Set.finite_singleton bin1).insert bin0
 
+private theorem bin_head1_eq_allBins (isSet : Bool) (τ : Trace (Fin 6) BinObj)
+    (hid : τ.identities = binPool) (t : Nat)
+    (hcore : ∀ x, binPool.directType x ≠ 2 → x ∈ τ.live t) :
+    (τ.raw (binModel isSet).toEffectiveCore t).head 1 = allBins := by
+  ext x
+  rw [bin_raw_head_iff isSet τ hid, (bin_directType_cases x).2.1]
+  constructor
+  · exact fun h => h.2
+  · rintro (rfl | rfl)
+    · exact ⟨hcore bin0 (by simp [binPool, bin0]), Or.inl rfl⟩
+    · exact ⟨hcore bin1 (by simp [binPool, bin1]), Or.inr rfl⟩
+
+private theorem bin_head3_eq_allItems (isSet : Bool) (τ : Trace (Fin 6) BinObj)
+    (hid : τ.identities = binPool) (t : Nat)
+    (hcore : ∀ x, binPool.directType x ≠ 2 → x ∈ τ.live t) :
+    (τ.raw (binModel isSet).toEffectiveCore t).head 3 = allItems := by
+  ext x
+  rw [bin_raw_head_iff isSet τ hid, (bin_directType_cases x).2.2.2.1]
+  constructor
+  · exact fun h => h.2
+  · rintro (rfl | rfl | rfl)
+    · exact ⟨hcore item0 (by simp [binPool, item0]), Or.inl rfl⟩
+    · exact ⟨hcore item1 (by simp [binPool, item1]), Or.inr (Or.inl rfl)⟩
+    · exact ⟨hcore item2 (by simp [binPool, item2]), Or.inr (Or.inr rfl)⟩
+
 -- [utest->req~behavioral-integer-aggregates~1]
 -- [utest->req~behavioral-reference-atoms~1]
 /-- Set-reference `sum this.r.w` under `bin0` equals `weightedIndicatorSum` (`some 8`),
@@ -931,17 +1208,17 @@ theorem set_ref_sum_agrees_with_indicator :
       (Environment.closed bin0) 0 sumBinRefWeightExpr = some 8 ∧
     weightedIndicatorSum allItems (inheritedTargets (binModel true) totalSetTrace 0 2 bin0)
       itemWeightOpt = some 8 := by
-  have owner2 : InheritedReference.Owner (binModel true).family 2 2 := .declared (by simp [binModel])
   have hHeads : (ReferenceObservation.heads (totalSetTrace.raw (binModel true).toEffectiveCore 0)
       2 bin0).Finite := by
     rw [bin0_heads_total]; exact (Set.finite_singleton _).insert _
   have hsub : inheritedTargets (binModel true) totalSetTrace 0 2 bin0 ⊆ allItems := by
     rw [bin0_targets_total]; intro x hx; rcases hx with rfl | rfl <;> simp [allItems]
   have heq := structural_set_ref_primitive_fold_eq_weightedIndicatorSum
-    totalSetTrace_admissible.2 binIntegers owner2 rfl (Environment.closed bin0) 0
+    totalSetTrace_admissible.2 binIntegers (binOwner2 true) rfl (Environment.closed bin0) 0
     hHeads allItems_finite hsub headTargetWeightExpr itemWeightOpt
     (fun h _ y hlink => eval_headTargetWeightExpr_gen true totalSetTrace totalSetTrace_admissible.2
-      rfl (fun _ => trivial) (fun x y => by simp [totalSetTrace]) hlink (Environment.closed bin0))
+      rfl (totalSetTrace_core_live 0) (fun x y => by simp [totalSetTrace]) hlink
+      (Environment.closed bin0))
   have hind : weightedIndicatorSum allItems
       (inheritedTargets (binModel true) totalSetTrace 0 2 bin0) itemWeightOpt = some 8 := by
     rw [bin0_targets_total, weightedIndicatorSum_finite allItems_finite _ _ (by
@@ -957,41 +1234,75 @@ theorem set_ref_sum_agrees_with_indicator :
 
 -- [utest->req~behavioral-integer-aggregates~1]
 /-- Unselected `none` attribute (`itemWeightPartial item2 = none`) does NOT invalidate
-either `Fold.sum.eval` or `weightedIndicatorSum` for `bin0` (`{item0, item1}`). -/
+either occurrence-indexed `Fold.sum.eval` over `bin0`'s live heads or `weightedIndicatorSum`
+over `inheritedTargets (binModel true) totalSetTrace 0 2 bin0`. -/
 theorem unselected_none_preserves_set_ref_sum :
-    Aggregate.Fold.sum.eval ({refHead0, refHead1} : Set BinObj)
-      (fun h => itemWeightPartial (if h = refHead0 then item0 else item1)) = some 8 ∧
-    weightedIndicatorSum allItems {item0, item1} itemWeightPartial = some 8 := by
-  have hH : ({refHead0, refHead1} : Set BinObj).Finite := (Set.finite_singleton _).insert _
-  let tgt : BinObj → BinObj := fun h => if h = refHead0 then item0 else item1
-  have hinj : Set.InjOn tgt {refHead0, refHead1} := by
-    intro a ha b hb hab
-    rcases ha with rfl | rfl <;> rcases hb with rfl | rfl <;> simp [tgt, refHead0, refHead1, item0, item1] at hab ⊢
-  have himg : tgt '' {refHead0, refHead1} = {item0, item1} := by
-    ext y
-    simp only [Set.mem_image, Set.mem_insert_iff, Set.mem_singleton_iff]
-    constructor
-    · rintro ⟨x, rfl | rfl, rfl⟩
-      · exact Or.inl (by simp [tgt])
-      · exact Or.inr (by simp [tgt, refHead0, refHead1])
-    · rintro (rfl | rfl)
-      · exact ⟨refHead0, Or.inl rfl, by simp [tgt]⟩
-      · exact ⟨refHead1, Or.inr rfl, by simp [tgt, refHead0, refHead1]⟩
-  have hsub : tgt '' {refHead0, refHead1} ⊆ allItems := by
-    rw [himg]; intro x hx; rcases hx with rfl | rfl <;> simp [allItems]
-  have hEq := set_ref_fold_sum_eq_weightedIndicatorSum hH allItems_finite tgt hinj hsub itemWeightPartial
+    Aggregate.Fold.sum.eval
+      (ReferenceObservation.heads (totalSetTrace.raw (binModel true).toEffectiveCore 0) 2 bin0)
+      (fun h => itemWeightPartial (targetOf totalSetTrace_admissible.2 (binOwner2 true) 0 h)) =
+        some 8 ∧
+    weightedIndicatorSum allItems
+      (inheritedTargets (binModel true) totalSetTrace 0 2 bin0) itemWeightPartial = some 8 := by
+  have hH : (ReferenceObservation.heads (totalSetTrace.raw (binModel true).toEffectiveCore 0)
+      2 bin0).Finite := by
+    rw [bin0_heads_total]; exact (Set.finite_singleton _).insert _
+  have hinj := structural_keys_injOn_heads totalSetTrace_admissible.2 (binOwner2 true) rfl 0 bin0
+  have himg := targetOf_image_heads totalSetTrace_admissible.2 (binOwner2 true) 0 bin0
+  have hsub : targetOf totalSetTrace_admissible.2 (binOwner2 true) 0 ''
+      ReferenceObservation.heads (totalSetTrace.raw (binModel true).toEffectiveCore 0) 2 bin0 ⊆
+      allItems := by
+    rw [himg, bin0_targets_total]; intro x hx; rcases hx with rfl | rfl <;> simp [allItems]
+  have hEq := set_ref_fold_sum_eq_weightedIndicatorSum hH allItems_finite
+    (targetOf totalSetTrace_admissible.2 (binOwner2 true) 0) hinj hsub itemWeightPartial
   rw [himg] at hEq
-  have hInd : weightedIndicatorSum allItems {item0, item1} itemWeightPartial = some 8 := by
-    rw [weightedIndicatorSum_congr_on_selected allItems {item0, item1} itemWeightPartial itemWeightOpt
-      (fun t _ ht => by rcases ht with rfl | rfl <;> simp [itemWeightPartial, itemWeightOpt, item0, item1])]
-    simpa [bin0_targets_total] using set_ref_sum_agrees_with_indicator.2
+  have hInd : weightedIndicatorSum allItems
+      (inheritedTargets (binModel true) totalSetTrace 0 2 bin0) itemWeightPartial = some 8 := by
+    rw [weightedIndicatorSum_congr_on_selected allItems
+      (inheritedTargets (binModel true) totalSetTrace 0 2 bin0) itemWeightPartial itemWeightOpt
+      (fun t _ ht => by
+        rw [bin0_targets_total] at ht
+        rcases ht with rfl | rfl <;> simp [itemWeightPartial, itemWeightOpt, item0, item1])]
+    exact set_ref_sum_agrees_with_indicator.2
   exact ⟨hEq.trans hInd, hInd⟩
+
+-- [utest->req~behavioral-integer-aggregates~1]
+/-- Selected-target `none` regression witness: when a selected target (`item1 ∈ inheritedTargets`)
+has `attr item1 = none`, both occurrence-indexed `Fold.sum.eval` and `weightedIndicatorSum`
+evaluate to `none`. -/
+theorem selected_none_yields_none :
+    Aggregate.Fold.sum.eval
+      (ReferenceObservation.heads (totalSetTrace.raw (binModel true).toEffectiveCore 0) 2 bin0)
+      (fun h => itemWeightMissingSelected
+        (targetOf totalSetTrace_admissible.2 (binOwner2 true) 0 h)) = none ∧
+    weightedIndicatorSum allItems
+      (inheritedTargets (binModel true) totalSetTrace 0 2 bin0)
+      itemWeightMissingSelected = none := by
+  have hH : (ReferenceObservation.heads (totalSetTrace.raw (binModel true).toEffectiveCore 0)
+      2 bin0).Finite := by
+    rw [bin0_heads_total]; exact (Set.finite_singleton _).insert _
+  have hinj := structural_keys_injOn_heads totalSetTrace_admissible.2 (binOwner2 true) rfl 0 bin0
+  have himg := targetOf_image_heads totalSetTrace_admissible.2 (binOwner2 true) 0 bin0
+  have hsub : targetOf totalSetTrace_admissible.2 (binOwner2 true) 0 ''
+      ReferenceObservation.heads (totalSetTrace.raw (binModel true).toEffectiveCore 0) 2 bin0 ⊆
+      allItems := by
+    rw [himg, bin0_targets_total]; intro x hx; rcases hx with rfl | rfl <;> simp [allItems]
+  have hEq := set_ref_fold_sum_eq_weightedIndicatorSum hH allItems_finite
+    (targetOf totalSetTrace_admissible.2 (binOwner2 true) 0) hinj hsub itemWeightMissingSelected
+  rw [himg] at hEq
+  have hNone : weightedIndicatorSum allItems
+      (inheritedTargets (binModel true) totalSetTrace 0 2 bin0)
+      itemWeightMissingSelected = none :=
+    weightedIndicatorSum_missing allItems _ itemWeightMissingSelected
+      (Or.inr (Or.inl rfl))
+      (by rw [bin0_targets_total]; exact Or.inr rfl)
+      (by simp [itemWeightMissingSelected, item0, item1, item2])
+  exact ⟨hEq.trans hNone, hNone⟩
 
 -- [utest->req~behavioral-integer-aggregates~1]
 /-- Bag-reference (`->>`) duplicate-head counterexample: two distinct heads `refHead0 ≠ refHead1`
 under `bin0` both point to `item1` (weight 5), so occurrence-indexed `sum this.r.w` is `some 10`,
 unweighted `weightedIndicatorSum` is `some 5` (`some 10 ≠ some 5`), and multiplicity-weighted sum
-(`fiberCard = 2`) recovers `some 10`. -/
+(`fiberCard = 2` via `targetOf bagDupTrace_admissible.2 (binOwner2 false) 0`) recovers `some 10`. -/
 theorem bag_ref_double_counts_vs_indicator :
     PrimitiveExpression.integer (binModel false).toEffectiveCore
       (Structural.observed (binModel false) bagDupTrace) binIntegers
@@ -999,11 +1310,14 @@ theorem bag_ref_double_counts_vs_indicator :
     weightedIndicatorSum allItems (inheritedTargets (binModel false) bagDupTrace 0 2 bin0)
       itemWeightOpt = some 5 ∧
     (some (10 : Int) ≠ some 5) ∧
-    fiberCard ({refHead0, refHead1} : Set BinObj) (fun _ => item1) item1 = 2 ∧
+    fiberCard
+      (ReferenceObservation.heads (bagDupTrace.raw (binModel false).toEffectiveCore 0) 2 bin0)
+      (targetOf bagDupTrace_admissible.2 (binOwner2 false) 0) item1 = 2 ∧
     (∑ t ∈ allItems_finite.toFinset,
-      (fiberCard ({refHead0, refHead1} : Set BinObj) (fun _ => item1) t : Int) *
+      (fiberCard
+        (ReferenceObservation.heads (bagDupTrace.raw (binModel false).toEffectiveCore 0) 2 bin0)
+        (targetOf bagDupTrace_admissible.2 (binOwner2 false) 0) t : Int) *
         (itemWeightOpt t).getD 0) = 10 := by
-  have owner2 : InheritedReference.Owner (binModel false).family 2 2 := .declared (by simp [binModel])
   have hOcc : PrimitiveExpression.integer (binModel false).toEffectiveCore
       (Structural.observed (binModel false) bagDupTrace) binIntegers
       (Environment.closed bin0) 0 sumBinRefWeightExpr = some 10 := by
@@ -1032,19 +1346,21 @@ theorem bag_ref_double_counts_vs_indicator :
       rcases hh with rfl | rfl
       · have hlink : InheritedReference.deref (binModel false).family
             (bagDupTrace.raw (binModel false).toEffectiveCore 0) 2 refHead0 item1 :=
-          (InheritedReference.deref_owner owner2 refHead0 item1).mpr
-            ⟨(bin_raw_head_iff false bagDupTrace rfl 0 2 refHead0).mpr ⟨trivial, rfl⟩,
+          (InheritedReference.deref_owner (binOwner2 false) refHead0 item1).mpr
+            ⟨(bin_raw_head_iff false bagDupTrace rfl 0 2 refHead0).mpr
+              ⟨by simp [bagDupTrace, refHead0, refHead3], rfl⟩,
              Or.inl ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩⟩
         rw [eval_headTargetWeightExpr_gen false bagDupTrace bagDupTrace_admissible.2 rfl
-          (fun _ => trivial) (fun x y => by simp [bagDupTrace]) hlink]
+          (bagDupTrace_core_live 0) (fun x y => by simp [bagDupTrace]) hlink]
         simp [itemWeightOpt, item0, item1]
       · have hlink : InheritedReference.deref (binModel false).family
             (bagDupTrace.raw (binModel false).toEffectiveCore 0) 2 refHead1 item1 :=
-          (InheritedReference.deref_owner owner2 refHead1 item1).mpr
-            ⟨(bin_raw_head_iff false bagDupTrace rfl 0 2 refHead1).mpr ⟨trivial, rfl⟩,
+          (InheritedReference.deref_owner (binOwner2 false) refHead1 item1).mpr
+            ⟨(bin_raw_head_iff false bagDupTrace rfl 0 2 refHead1).mpr
+              ⟨by simp [bagDupTrace, refHead1, refHead3], rfl⟩,
              Or.inl ⟨rfl, Or.inr (Or.inl ⟨rfl, rfl⟩)⟩⟩
         rw [eval_headTargetWeightExpr_gen false bagDupTrace bagDupTrace_admissible.2 rfl
-          (fun _ => trivial) (fun x y => by simp [bagDupTrace]) hlink]
+          (bagDupTrace_core_live 0) (fun x y => by simp [bagDupTrace]) hlink]
         simp [itemWeightOpt, item0, item1]
     have hFin : ({((0 : Fin 1), refHead0), ((0 : Fin 1), refHead1)} : Set (Fin 1 × BinObj)).Finite :=
       (Set.finite_singleton _).insert _
@@ -1068,23 +1384,54 @@ theorem bag_ref_double_counts_vs_indicator :
     have h01 : item0 ≠ item1 := by decide
     have h12 : item1 ≠ item2 := by decide
     simp [itemWeightOpt, h01.symm, h12]
-  have hFiber : fiberCard ({refHead0, refHead1} : Set BinObj) (fun _ => item1) item1 = 2 := by
+  have htarget_bag : ∀ h ∈ ({refHead0, refHead1} : Set BinObj),
+      targetOf bagDupTrace_admissible.2 (binOwner2 false) 0 h = item1 := by
+    intro h hh
+    rcases hh with rfl | rfl
+    · exact targetOf_eq_of_deref bagDupTrace_admissible.2 (binOwner2 false)
+        ((InheritedReference.deref_owner (binOwner2 false) refHead0 item1).mpr
+          ⟨(bin_raw_head_iff false bagDupTrace rfl 0 2 refHead0).mpr
+            ⟨by simp [bagDupTrace, refHead0, refHead3], rfl⟩,
+           Or.inl ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩⟩)
+    · exact targetOf_eq_of_deref bagDupTrace_admissible.2 (binOwner2 false)
+        ((InheritedReference.deref_owner (binOwner2 false) refHead1 item1).mpr
+          ⟨(bin_raw_head_iff false bagDupTrace rfl 0 2 refHead1).mpr
+            ⟨by simp [bagDupTrace, refHead1, refHead3], rfl⟩,
+           Or.inl ⟨rfl, Or.inr (Or.inl ⟨rfl, rfl⟩)⟩⟩)
+  have hFiber : fiberCard
+      (ReferenceObservation.heads (bagDupTrace.raw (binModel false).toEffectiveCore 0) 2 bin0)
+      (targetOf bagDupTrace_admissible.2 (binOwner2 false) 0) item1 = 2 := by
     unfold fiberCard
-    have hEq : {h : BinObj | h ∈ ({refHead0, refHead1} : Set BinObj) ∧ item1 = item1} =
-        {refHead0, refHead1} := by ext h; simp
+    rw [bin0_heads_bag]
+    have hEq : {h : BinObj | h ∈ ({refHead0, refHead1} : Set BinObj) ∧
+        targetOf bagDupTrace_admissible.2 (binOwner2 false) 0 h = item1} =
+        {refHead0, refHead1} := by
+      ext h
+      simp only [Set.mem_ofPred_eq, and_iff_left_iff_imp]
+      exact htarget_bag h
     rw [hEq, Set.ncard_pair (by decide : refHead0 ≠ refHead1)]
   have hMult : (∑ t ∈ allItems_finite.toFinset,
-      (fiberCard ({refHead0, refHead1} : Set BinObj) (fun _ => item1) t : Int) *
+      (fiberCard
+        (ReferenceObservation.heads (bagDupTrace.raw (binModel false).toEffectiveCore 0) 2 bin0)
+        (targetOf bagDupTrace_admissible.2 (binOwner2 false) 0) t : Int) *
         (itemWeightOpt t).getD 0) = 10 := by
-    have hH : ({refHead0, refHead1} : Set BinObj).Finite := (Set.finite_singleton _).insert _
-    have hsub : (fun _ : BinObj => item1) '' {refHead0, refHead1} ⊆ allItems := by
-      rintro y ⟨_, _, rfl⟩; simp [allItems]
-    rw [← sum_heads_eq_multiplicity_weighted hH allItems_finite (fun _ => item1) hsub
+    have hH : (ReferenceObservation.heads (bagDupTrace.raw (binModel false).toEffectiveCore 0)
+        2 bin0).Finite := by
+      rw [bin0_heads_bag]; exact (Set.finite_singleton _).insert _
+    have hsub : targetOf bagDupTrace_admissible.2 (binOwner2 false) 0 ''
+        ReferenceObservation.heads (bagDupTrace.raw (binModel false).toEffectiveCore 0) 2 bin0 ⊆
+        allItems := by
+      rw [targetOf_image_heads, bin0_targets_bag]
+      intro y hy; rw [Set.mem_singleton_iff.mp hy]; simp [allItems]
+    rw [← sum_heads_eq_multiplicity_weighted hH allItems_finite
+      (targetOf bagDupTrace_admissible.2 (binOwner2 false) 0) hsub
       (fun t => (itemWeightOpt t).getD 0)]
-    have hHfin : hH.toFinset = {refHead0, refHead1} := by ext x; simp
+    have hHfin : hH.toFinset = {refHead0, refHead1} := by
+      ext x; simp [bin0_heads_bag]
     rw [hHfin]
     have hne : refHead0 ≠ refHead1 := by decide
-    simp [hne, itemWeightOpt, item0, item1]
+    rw [Finset.sum_pair hne, htarget_bag refHead0 (Or.inl rfl), htarget_bag refHead1 (Or.inr rfl)]
+    simp [itemWeightOpt, item0, item1]
   exact ⟨hOcc, hInd, by decide, hFiber, hMult⟩
 
 /-! ## Part 2: Functional-partition (`one`/`lone`) and shared-item counterexample -/
@@ -1102,11 +1449,241 @@ def partialOwner (v : BinObj) : Option BinObj :=
 def sharedRel (s v : BinObj) : Prop :=
   (s = bin0 ∧ (v = item0 ∨ v = item1)) ∨ (s = bin1 ∧ (v = item1 ∨ v = item2))
 
+private theorem bin_subset_ref_targets_iff (τ : Trace (Fin 6) BinObj)
+    (hvalid : Structural.Valid (binModel true) τ) (ρ : Environment BinObj 0)
+    (t : Nat) (v s : BinObj) :
+    (Formula.atom (.subset (.var 1) (.step (.deref 2) (.step (.child 2) (.var 0))))).raw
+      τ (binObs τ) ((ρ.push {v}).push {s}) t ↔
+      v ∈ inheritedTargets (binModel true) τ t 2 s := by
+  have hlook0 : ((ρ.push {v}).push {s}).lookup 0 = {s} := rfl
+  have hlook1 : ((ρ.push {v}).push {s}).lookup 1 = {v} := rfl
+  simp only [Formula.raw, binObs, Observation.sets, SetAtom.eval, SetExpr.eval,
+    hlook0, hlook1, Set.singleton_subset_iff]
+  simp only [Step.image, Step.relation, Structural.observed_contains, Set.mem_ofPred_eq,
+    inheritedTargets, ReferenceObservation.heads]
+  constructor
+  · rintro ⟨x, ⟨p, rfl, hcont⟩, hrel⟩
+    exact ⟨x, hcont, (Structural.observed_deref (binModel true) τ hvalid t 2 x v).mp hrel⟩
+  · rintro ⟨x, hcont, hlink⟩
+    exact ⟨x, ⟨s, rfl, hcont⟩, (Structural.observed_deref (binModel true) τ hvalid t 2 x v).mpr hlink⟩
+
+private theorem bin_all_one_denote_iff (τ : Trace (Fin 6) BinObj)
+    (hvalid : Structural.Valid (binModel true) τ)
+    (hbins : (τ.raw (binModel true).toEffectiveCore 0).head 1 = allBins)
+    (hitems : (τ.raw (binModel true).toEffectiveCore 0).head 3 = allItems) :
+    allItemOneBinFormula.denote τ (binObs τ) true (.closed binRoot) 0 ↔
+      FunctionalPartitionTotal allBins allItems
+        (fun s v => v ∈ inheritedTargets (binModel true) τ 0 2 s) := by
+  rw [allItemOneBinFormula,
+    formula_all_one_iff_functionalPartitionTotal (liveP := allBins) τ (binObs τ)
+      (.closed binRoot) 0 (.extent 3) (.extent 1) _
+      (fun _ _ => by simpa [binObs, Observation.sets, SetExpr.eval] using hbins)]
+  have hdomT : (binObs τ).domain (.extent 3) (.closed binRoot) 0 = allItems := by
+    simpa [binObs, Observation.sets, SetExpr.eval] using hitems
+  rw [hdomT]
+  simp only [FunctionalPartitionTotal, Quantifier.eval]
+  apply forall_congr'; intro v
+  apply imp_congr_right; intro _
+  apply existsUnique_congr; intro s
+  exact and_congr_right (fun _ => bin_subset_ref_targets_iff τ hvalid (.closed binRoot) 0 v s)
+
+private theorem bin_all_lone_denote_iff (τ : Trace (Fin 6) BinObj)
+    (hvalid : Structural.Valid (binModel true) τ)
+    (hbins : (τ.raw (binModel true).toEffectiveCore 0).head 1 = allBins)
+    (hitems : (τ.raw (binModel true).toEffectiveCore 0).head 3 = allItems) :
+    allItemLoneBinFormula.denote τ (binObs τ) true (.closed binRoot) 0 ↔
+      FunctionalPartitionPartial allBins allItems
+        (fun s v => v ∈ inheritedTargets (binModel true) τ 0 2 s) := by
+  rw [allItemLoneBinFormula,
+    formula_all_lone_iff_functionalPartitionPartial (liveP := allBins) τ (binObs τ)
+      (.closed binRoot) 0 (.extent 3) (.extent 1) _
+      (fun _ _ => by simpa [binObs, Observation.sets, SetExpr.eval] using hbins)]
+  have hdomT : (binObs τ).domain (.extent 3) (.closed binRoot) 0 = allItems := by
+    simpa [binObs, Observation.sets, SetExpr.eval] using hitems
+  rw [hdomT]
+  simp only [FunctionalPartitionPartial, Quantifier.eval]
+  apply forall_congr'; intro v
+  apply imp_congr_right; intro _
+  apply forall_congr'; intro s₁
+  apply imp_congr_right; intro _
+  apply forall_congr'; intro s₂
+  apply imp_congr_right; intro _
+  exact imp_congr (bin_subset_ref_targets_iff τ hvalid (.closed binRoot) 0 v s₁)
+    (imp_congr_left (bin_subset_ref_targets_iff τ hvalid (.closed binRoot) 0 v s₂))
+
+-- [utest->req~behavioral-reference-atoms~1]
 -- [utest->req~behavioral-integer-aggregates~1]
-/-- Total (`one`) functional partition witness: `bin0 ↦ {item0, item1}` (load 8),
-`bin1 ↦ {item2}` (load 7), `unusedLoad = 0`, global conservation `8 + 7 = 15`. -/
+/-- `totalSetTrace`'s `inheritedTargets` relation coincides pointwise with `totalOwner`. -/
+theorem totalSetTrace_inheritedTargets_iff :
+    ∀ s v, v ∈ inheritedTargets (binModel true) totalSetTrace 0 2 s ↔ totalOwner v = some s := by
+  have hscoped := inheritedTargets_relationScoped totalSetTrace_admissible.2
+    (d := 2) (p := 1) (o := 2) (c := 3) rfl (binOwner2 true) rfl 0
+  rw [bin_head1_eq_allBins true totalSetTrace rfl 0 (totalSetTrace_core_live 0),
+    bin_head3_eq_allItems true totalSetTrace rfl 0 (totalSetTrace_core_live 0)] at hscoped
+  intro s v
+  constructor
+  · intro hv
+    have ⟨hs, _⟩ := hscoped s v hv
+    obtain ⟨x, hx, hlink⟩ := hv
+    have hpar := ((bin_raw_contains_iff true totalSetTrace rfl 0 2 s x).mp hx).2.2.1
+    have hraw := ((InheritedReference.deref_owner (binOwner2 true) x v).mp hlink).2
+    rcases hs with rfl | rfl <;>
+      rcases hraw with ⟨_, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ | ⟨hbad, _⟩
+    · simp [totalOwner]
+    · simp [totalOwner]
+    · simp [binPool, refHead2, bin0, bin1] at hpar
+    · cases hbad
+    · simp [binPool, refHead0, bin0, bin1] at hpar
+    · simp [binPool, refHead1, bin0, bin1] at hpar
+    · simp [totalOwner, item0, item1, item2]
+    · cases hbad
+  · intro hown
+    by_cases h01 : v = item0 ∨ v = item1
+    · simp only [totalOwner, ite_eq_left h01, Option.some.injEq] at hown
+      subst hown
+      rcases h01 with rfl | rfl
+      · exact ⟨refHead0,
+          (bin_raw_contains_iff true totalSetTrace rfl 0 2 bin0 refHead0).mpr
+            ⟨by simp [totalSetTrace, bin0, refHead3], by simp [totalSetTrace, refHead0, refHead3],
+             rfl, rfl, by decide⟩,
+          (InheritedReference.deref_owner (binOwner2 true) refHead0 item0).mpr
+            ⟨(bin_raw_head_iff true totalSetTrace rfl 0 2 refHead0).mpr
+              ⟨by simp [totalSetTrace, refHead0, refHead3], rfl⟩,
+             Or.inl ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩⟩⟩
+      · exact ⟨refHead1,
+          (bin_raw_contains_iff true totalSetTrace rfl 0 2 bin0 refHead1).mpr
+            ⟨by simp [totalSetTrace, bin0, refHead3], by simp [totalSetTrace, refHead1, refHead3],
+             rfl, rfl, by decide⟩,
+          (InheritedReference.deref_owner (binOwner2 true) refHead1 item1).mpr
+            ⟨(bin_raw_head_iff true totalSetTrace rfl 0 2 refHead1).mpr
+              ⟨by simp [totalSetTrace, refHead1, refHead3], rfl⟩,
+             Or.inl ⟨rfl, Or.inr (Or.inl ⟨rfl, rfl⟩)⟩⟩⟩
+    · by_cases h2 : v = item2
+      · simp only [totalOwner, ite_eq_right h01, ite_eq_left h2, Option.some.injEq] at hown
+        subst hown; subst h2
+        exact ⟨refHead2,
+          (bin_raw_contains_iff true totalSetTrace rfl 0 2 bin1 refHead2).mpr
+            ⟨by simp [totalSetTrace, bin1, refHead3], by simp [totalSetTrace, refHead2, refHead3],
+             rfl, rfl, by decide⟩,
+          (InheritedReference.deref_owner (binOwner2 true) refHead2 item2).mpr
+            ⟨(bin_raw_head_iff true totalSetTrace rfl 0 2 refHead2).mpr
+              ⟨by simp [totalSetTrace, refHead2, refHead3], rfl⟩,
+             Or.inl ⟨rfl, Or.inr (Or.inr ⟨rfl, rfl⟩)⟩⟩⟩
+      · simp [totalOwner, h01, h2] at hown
+
+-- [utest->req~behavioral-reference-atoms~1]
+-- [utest->req~behavioral-integer-aggregates~1]
+/-- `partialSetTrace`'s `inheritedTargets` relation coincides pointwise with `partialOwner`. -/
+theorem partialSetTrace_inheritedTargets_iff :
+    ∀ s v, v ∈ inheritedTargets (binModel true) partialSetTrace 0 2 s ↔ partialOwner v = some s := by
+  have hscoped := inheritedTargets_relationScoped partialSetTrace_admissible.2
+    (d := 2) (p := 1) (o := 2) (c := 3) rfl (binOwner2 true) rfl 0
+  rw [bin_head1_eq_allBins true partialSetTrace rfl 0 (partialSetTrace_core_live 0),
+    bin_head3_eq_allItems true partialSetTrace rfl 0 (partialSetTrace_core_live 0)] at hscoped
+  intro s v
+  constructor
+  · intro hv
+    have ⟨hs, _⟩ := hscoped s v hv
+    obtain ⟨x, hx, hlink⟩ := hv
+    have hpar := ((bin_raw_contains_iff true partialSetTrace rfl 0 2 s x).mp hx).2.2.1
+    have hraw := ((InheritedReference.deref_owner (binOwner2 true) x v).mp hlink).2
+    rcases hs with rfl | rfl <;>
+      rcases hraw with ⟨_, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ | ⟨hbad, _⟩
+    · simp [partialOwner]
+    · simp [binPool, refHead2, bin0, bin1] at hpar
+    · cases hbad
+    · simp [binPool, refHead0, bin0, bin1] at hpar
+    · simp [partialOwner, item0, item1]
+    · cases hbad
+  · intro hown
+    by_cases h0 : v = item0
+    · simp only [partialOwner, ite_eq_left h0, Option.some.injEq] at hown
+      subst hown; subst h0
+      exact ⟨refHead0,
+        (bin_raw_contains_iff true partialSetTrace rfl 0 2 bin0 refHead0).mpr
+          ⟨by simp [partialSetTrace, bin0, refHead1, refHead3],
+           by simp [partialSetTrace, refHead0, refHead1, refHead3], rfl, rfl, by decide⟩,
+        (InheritedReference.deref_owner (binOwner2 true) refHead0 item0).mpr
+          ⟨(bin_raw_head_iff true partialSetTrace rfl 0 2 refHead0).mpr
+            ⟨by simp [partialSetTrace, refHead0, refHead1, refHead3], rfl⟩,
+           Or.inl ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩⟩⟩
+    · by_cases h1 : v = item1
+      · simp only [partialOwner, ite_eq_right h0, ite_eq_left h1, Option.some.injEq] at hown
+        subst hown; subst h1
+        exact ⟨refHead2,
+          (bin_raw_contains_iff true partialSetTrace rfl 0 2 bin1 refHead2).mpr
+            ⟨by simp [partialSetTrace, bin1, refHead1, refHead3],
+             by simp [partialSetTrace, refHead2, refHead1, refHead3], rfl, rfl, by decide⟩,
+          (InheritedReference.deref_owner (binOwner2 true) refHead2 item1).mpr
+            ⟨(bin_raw_head_iff true partialSetTrace rfl 0 2 refHead2).mpr
+              ⟨by simp [partialSetTrace, refHead2, refHead1, refHead3], rfl⟩,
+             Or.inl ⟨rfl, Or.inr ⟨rfl, rfl⟩⟩⟩⟩
+      · simp [partialOwner, h0, h1] at hown
+
+-- [utest->req~behavioral-reference-atoms~1]
+-- [utest->req~behavioral-integer-aggregates~1]
+/-- `sharedSetTrace`'s `inheritedTargets` relation coincides pointwise with `sharedRel`. -/
+theorem sharedSetTrace_inheritedTargets_iff :
+    ∀ s v, v ∈ inheritedTargets (binModel true) sharedSetTrace 0 2 s ↔ sharedRel s v := by
+  have hscoped := inheritedTargets_relationScoped sharedSetTrace_admissible.2
+    (d := 2) (p := 1) (o := 2) (c := 3) rfl (binOwner2 true) rfl 0
+  rw [bin_head1_eq_allBins true sharedSetTrace rfl 0 (sharedSetTrace_core_live 0),
+    bin_head3_eq_allItems true sharedSetTrace rfl 0 (sharedSetTrace_core_live 0)] at hscoped
+  intro s v
+  constructor
+  · intro hv
+    have ⟨hs, _⟩ := hscoped s v hv
+    obtain ⟨x, hx, hlink⟩ := hv
+    have hpar := ((bin_raw_contains_iff true sharedSetTrace rfl 0 2 s x).mp hx).2.2.1
+    have hraw := ((InheritedReference.deref_owner (binOwner2 true) x v).mp hlink).2
+    rcases hs with rfl | rfl <;>
+      rcases hraw with ⟨_, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ | ⟨hbad, _⟩
+    · exact Or.inl ⟨rfl, Or.inl rfl⟩
+    · exact Or.inl ⟨rfl, Or.inr rfl⟩
+    · simp [binPool, refHead2, bin0, bin1] at hpar
+    · simp [binPool, refHead3, bin0, bin1] at hpar
+    · cases hbad
+    · simp [binPool, refHead0, bin0, bin1] at hpar
+    · simp [binPool, refHead1, bin0, bin1] at hpar
+    · exact Or.inr ⟨rfl, Or.inl rfl⟩
+    · exact Or.inr ⟨rfl, Or.inr rfl⟩
+    · cases hbad
+  · rintro (⟨rfl, rfl | rfl⟩ | ⟨rfl, rfl | rfl⟩)
+    · exact ⟨refHead0,
+        (bin_raw_contains_iff true sharedSetTrace rfl 0 2 bin0 refHead0).mpr
+          ⟨trivial, trivial, rfl, rfl, by decide⟩,
+        (InheritedReference.deref_owner (binOwner2 true) refHead0 item0).mpr
+          ⟨(bin_raw_head_iff true sharedSetTrace rfl 0 2 refHead0).mpr ⟨trivial, rfl⟩,
+           Or.inl ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩⟩⟩
+    · exact ⟨refHead1,
+        (bin_raw_contains_iff true sharedSetTrace rfl 0 2 bin0 refHead1).mpr
+          ⟨trivial, trivial, rfl, rfl, by decide⟩,
+        (InheritedReference.deref_owner (binOwner2 true) refHead1 item1).mpr
+          ⟨(bin_raw_head_iff true sharedSetTrace rfl 0 2 refHead1).mpr ⟨trivial, rfl⟩,
+           Or.inl ⟨rfl, Or.inr (Or.inl ⟨rfl, rfl⟩)⟩⟩⟩
+    · exact ⟨refHead2,
+        (bin_raw_contains_iff true sharedSetTrace rfl 0 2 bin1 refHead2).mpr
+          ⟨trivial, trivial, rfl, rfl, by decide⟩,
+        (InheritedReference.deref_owner (binOwner2 true) refHead2 item1).mpr
+          ⟨(bin_raw_head_iff true sharedSetTrace rfl 0 2 refHead2).mpr ⟨trivial, rfl⟩,
+           Or.inl ⟨rfl, Or.inr (Or.inr (Or.inl ⟨rfl, rfl⟩))⟩⟩⟩
+    · exact ⟨refHead3,
+        (bin_raw_contains_iff true sharedSetTrace rfl 0 2 bin1 refHead3).mpr
+          ⟨trivial, trivial, rfl, rfl, by decide⟩,
+        (InheritedReference.deref_owner (binOwner2 true) refHead3 item2).mpr
+          ⟨(bin_raw_head_iff true sharedSetTrace rfl 0 2 refHead3).mpr ⟨trivial, rfl⟩,
+           Or.inl ⟨rfl, Or.inr (Or.inr (Or.inr ⟨rfl, rfl⟩))⟩⟩⟩
+
+-- [utest->req~behavioral-integer-aggregates~1]
+/-- Total (`one`) functional partition witness on `Structural.Admissible` `totalSetTrace`:
+`all v : Item | one s : Bin | v in s.r.dref` holds via `Formula.denote`, bijects with
+`totalOwner` (`bin0 ↦ {item0, item1}` load 8, `bin1 ↦ {item2}` load 7), `unusedLoad = 0`,
+and global load conservation `8 + 7 = 15`. -/
 theorem functional_partition_total_one_witness :
-    FunctionalPartitionTotal allBins allItems (fun s v => totalOwner v = some s) ∧
+    allItemOneBinFormula.denote totalSetTrace (binObs totalSetTrace) true (.closed binRoot) 0 ∧
+    FunctionalPartitionTotal allBins allItems
+      (fun s v => v ∈ inheritedTargets (binModel true) totalSetTrace 0 2 s) ∧
+    (∀ s v, v ∈ inheritedTargets (binModel true) totalSetTrace 0 2 s ↔ totalOwner v = some s) ∧
     OwnerTotal allBins allItems totalOwner ∧
     binLoad allItems_finite totalOwner itemWeightInt bin0 = 8 ∧
     binLoad allItems_finite totalOwner itemWeightInt bin1 = 7 ∧
@@ -1114,25 +1691,28 @@ theorem functional_partition_total_one_witness :
     (∑ s ∈ allBins_finite.toFinset, binLoad allItems_finite totalOwner itemWeightInt s) =
       ∑ v ∈ allItems_finite.toFinset, itemWeightInt v ∧
     (∑ v ∈ allItems_finite.toFinset, itemWeightInt v) = 15 := by
+  have hRelEq : (fun s v => v ∈ inheritedTargets (binModel true) totalSetTrace 0 2 s) =
+      (fun s v => totalOwner v = some s) := by
+    funext s v; exact propext (totalSetTrace_inheritedTargets_iff s v)
+  have hScopedRel := inheritedTargets_relationScoped totalSetTrace_admissible.2
+    (d := 2) (p := 1) (o := 2) (c := 3) rfl (binOwner2 true) rfl 0
+  have hbins := bin_head1_eq_allBins true totalSetTrace rfl 0 (totalSetTrace_core_live 0)
+  have hitems := bin_head3_eq_allItems true totalSetTrace rfl 0 (totalSetTrace_core_live 0)
+  rw [hbins, hitems] at hScopedRel
   have hOwnerTotal : OwnerTotal allBins allItems totalOwner := by
-    constructor
-    · intro v s hs
-      by_cases h01 : v = item0 ∨ v = item1
-      · simp only [totalOwner, ite_eq_left h01, Option.some.injEq] at hs
-        subst hs
-        exact ⟨Or.inl rfl, h01.elim (fun h => h ▸ Or.inl rfl) (fun h => h ▸ Or.inr (Or.inl rfl))⟩
-      · by_cases h2 : v = item2
-        · simp only [totalOwner, ite_eq_right h01, ite_eq_left h2, Option.some.injEq] at hs
-          subst hs
-          exact ⟨Or.inr rfl, h2 ▸ Or.inr (Or.inr rfl)⟩
-        · simp [totalOwner, h01, h2] at hs
-    · intro v hv
-      rcases hv with rfl | rfl | rfl
-      · exact ⟨bin0, Or.inl rfl, by simp [totalOwner]⟩
-      · exact ⟨bin0, Or.inl rfl, by simp [totalOwner]⟩
-      · exact ⟨bin1, Or.inr rfl, by simp [totalOwner, item0, item1, item2]⟩
-  have hPartTotal : FunctionalPartitionTotal allBins allItems (fun s v => totalOwner v = some s) :=
-    ((scopedTotalPartitionEquiv allBins allItems).symm ⟨totalOwner, hOwnerTotal⟩).property.2
+    refine ⟨fun v s hs => hScopedRel s v ((totalSetTrace_inheritedTargets_iff s v).mpr hs), ?_⟩
+    intro v hv
+    rcases hv with rfl | rfl | rfl
+    · exact ⟨bin0, Or.inl rfl, by simp [totalOwner]⟩
+    · exact ⟨bin0, Or.inl rfl, by simp [totalOwner]⟩
+    · exact ⟨bin1, Or.inr rfl, by simp [totalOwner, item0, item1, item2]⟩
+  have hPartTotal : FunctionalPartitionTotal allBins allItems
+      (fun s v => v ∈ inheritedTargets (binModel true) totalSetTrace 0 2 s) := by
+    rw [hRelEq]
+    exact ((scopedTotalPartitionEquiv allBins allItems).symm ⟨totalOwner, hOwnerTotal⟩).property.2
+  have hDenote :
+      allItemOneBinFormula.denote totalSetTrace (binObs totalSetTrace) true (.closed binRoot) 0 :=
+    (bin_all_one_denote_iff totalSetTrace totalSetTrace_admissible.2 hbins hitems).mpr hPartTotal
   have hItemsFin : allItems_finite.toFinset = {item0, item1, item2} := by
     ext x; simp [allItems]
   have h01 : item0 ≠ item1 := by decide
@@ -1149,15 +1729,22 @@ theorem functional_partition_total_one_witness :
   have hTot : (∑ v ∈ allItems_finite.toFinset, itemWeightInt v) = 15 := by
     rw [hItemsFin]
     simp [itemWeightInt, h01, h02, h12, h01.symm, h02.symm, h12.symm]
-  exact ⟨hPartTotal, hOwnerTotal, hL0, hL1, hCons.1, hCons.2, hTot⟩
+  exact ⟨hDenote, hPartTotal, totalSetTrace_inheritedTargets_iff, hOwnerTotal,
+    hL0, hL1, hCons.1, hCons.2, hTot⟩
 
 -- [utest->req~behavioral-integer-aggregates~1]
-/-- Partial (`lone`) functional partition witness with `Unused` bin (`item2 ↦ none`):
-`bin0 ↦ {item0}` (load 3), `bin1 ↦ {item1}` (load 5), `assignedLoad = 8`, `unusedLoad = 7`,
-`8 + 7 = 15`, and NOT a total (`one`) partition. -/
+/-- Partial (`lone`) functional partition witness on `Structural.Admissible` `partialSetTrace`:
+`all v : Item | lone s : Bin | v in s.r.dref` holds via `Formula.denote` (while `one` fails),
+bijects with `partialOwner` (`bin0 ↦ {item0}` load 3, `bin1 ↦ {item1}` load 5, `item2 ↦ none`),
+with `assignedLoad = 8`, `unusedLoad = 7`, and `8 + 7 = 15`. -/
 theorem functional_partition_partial_lone_witness :
-    FunctionalPartitionPartial allBins allItems (fun s v => partialOwner v = some s) ∧
-    ¬ FunctionalPartitionTotal allBins allItems (fun s v => partialOwner v = some s) ∧
+    allItemLoneBinFormula.denote partialSetTrace (binObs partialSetTrace) true (.closed binRoot) 0 ∧
+    ¬ allItemOneBinFormula.denote partialSetTrace (binObs partialSetTrace) true (.closed binRoot) 0 ∧
+    FunctionalPartitionPartial allBins allItems
+      (fun s v => v ∈ inheritedTargets (binModel true) partialSetTrace 0 2 s) ∧
+    ¬ FunctionalPartitionTotal allBins allItems
+      (fun s v => v ∈ inheritedTargets (binModel true) partialSetTrace 0 2 s) ∧
+    (∀ s v, v ∈ inheritedTargets (binModel true) partialSetTrace 0 2 s ↔ partialOwner v = some s) ∧
     OwnerScoped allBins allItems partialOwner ∧
     binLoad allItems_finite partialOwner itemWeightInt bin0 = 3 ∧
     binLoad allItems_finite partialOwner itemWeightInt bin1 = 5 ∧
@@ -1165,21 +1752,32 @@ theorem functional_partition_partial_lone_witness :
     unusedLoad allItems_finite partialOwner itemWeightInt = 7 ∧
     (∑ s ∈ allBins_finite.toFinset, binLoad allItems_finite partialOwner itemWeightInt s) +
       unusedLoad allItems_finite partialOwner itemWeightInt = 15 := by
-  have hScoped : OwnerScoped allBins allItems partialOwner := by
-    intro v s hs
-    by_cases h0 : v = item0
-    · simp only [partialOwner, ite_eq_left h0, Option.some.injEq] at hs
-      subst hs; exact ⟨Or.inl rfl, h0 ▸ Or.inl rfl⟩
-    · by_cases h1 : v = item1
-      · simp only [partialOwner, ite_eq_right h0, ite_eq_left h1, Option.some.injEq] at hs
-        subst hs; exact ⟨Or.inr rfl, h1 ▸ Or.inr (Or.inl rfl)⟩
-      · simp [partialOwner, h0, h1] at hs
-  have hPart : FunctionalPartitionPartial allBins allItems (fun s v => partialOwner v = some s) :=
-    ((scopedPartialPartitionEquiv allBins allItems).symm ⟨partialOwner, hScoped⟩).property.2
-  have hNotTotal : ¬ FunctionalPartitionTotal allBins allItems (fun s v => partialOwner v = some s) := by
+  have hRelEq : (fun s v => v ∈ inheritedTargets (binModel true) partialSetTrace 0 2 s) =
+      (fun s v => partialOwner v = some s) := by
+    funext s v; exact propext (partialSetTrace_inheritedTargets_iff s v)
+  have hScopedRel := inheritedTargets_relationScoped partialSetTrace_admissible.2
+    (d := 2) (p := 1) (o := 2) (c := 3) rfl (binOwner2 true) rfl 0
+  have hbins := bin_head1_eq_allBins true partialSetTrace rfl 0 (partialSetTrace_core_live 0)
+  have hitems := bin_head3_eq_allItems true partialSetTrace rfl 0 (partialSetTrace_core_live 0)
+  rw [hbins, hitems] at hScopedRel
+  have hScoped : OwnerScoped allBins allItems partialOwner :=
+    fun v s hs => hScopedRel s v ((partialSetTrace_inheritedTargets_iff s v).mpr hs)
+  have hPart : FunctionalPartitionPartial allBins allItems
+      (fun s v => v ∈ inheritedTargets (binModel true) partialSetTrace 0 2 s) := by
+    rw [hRelEq]
+    exact ((scopedPartialPartitionEquiv allBins allItems).symm ⟨partialOwner, hScoped⟩).property.2
+  have hNotTotal : ¬ FunctionalPartitionTotal allBins allItems
+      (fun s v => v ∈ inheritedTargets (binModel true) partialSetTrace 0 2 s) := by
+    rw [hRelEq]
     intro htot
     obtain ⟨s, ⟨_, hs⟩, _⟩ := htot item2 (Or.inr (Or.inr rfl))
     simp [partialOwner, item0, item1, item2] at hs
+  have hDenoteLone :
+      allItemLoneBinFormula.denote partialSetTrace (binObs partialSetTrace) true (.closed binRoot) 0 :=
+    (bin_all_lone_denote_iff partialSetTrace partialSetTrace_admissible.2 hbins hitems).mpr hPart
+  have hNotDenoteOne :
+      ¬ allItemOneBinFormula.denote partialSetTrace (binObs partialSetTrace) true (.closed binRoot) 0 :=
+    mt (bin_all_one_denote_iff partialSetTrace partialSetTrace_admissible.2 hbins hitems).mp hNotTotal
   have hItemsFin : allItems_finite.toFinset = {item0, item1, item2} := by ext x; simp [allItems]
   have h01 : item0 ≠ item1 := by decide
   have h02 : item0 ≠ item2 := by decide
@@ -1200,32 +1798,104 @@ theorem functional_partition_partial_lone_witness :
   have hCons := binPacking_partial_load_conservation allBins_finite allItems_finite hScoped itemWeightInt
   have hTot : (∑ v ∈ allItems_finite.toFinset, itemWeightInt v) = 15 := by
     rw [hItemsFin]; simp [itemWeightInt, h01, h02, h12, h01.symm, h02.symm, h12.symm]
-  exact ⟨hPart, hNotTotal, hScoped, hL0, hL1, hAss, hUn, hCons.2.trans hTot⟩
+  exact ⟨hDenoteLone, hNotDenoteOne, hPart, hNotTotal, partialSetTrace_inheritedTargets_iff,
+    hScoped, hL0, hL1, hAss, hUn, hCons.2.trans hTot⟩
 
 -- [utest->req~behavioral-integer-aggregates~1]
-/-- Shared-item counterexample: when `item1` (weight 5) belongs to both `bin0` and `bin1`,
-`FunctionalPartitionPartial` (`lone`) fails and per-bin load sum (`20`) strictly exceeds
-total item weight (`15`), breaking bin-packing conservation. -/
+/-- Signed / negative weight regression witness on `totalSetTrace` (`item0 ↦ -3`,
+`item1 ↦ 5`, `item2 ↦ -7`): set-reference fold and weighted indicator sum agree at
+`some 2` (`-3 + 5 = 2`), and total bin-packing load conservation holds (`2 + (-7) = -5`). -/
+theorem negative_weight_set_ref_and_conservation :
+    Aggregate.Fold.sum.eval
+      (ReferenceObservation.heads (totalSetTrace.raw (binModel true).toEffectiveCore 0) 2 bin0)
+      (fun h => itemWeightSignedOpt (targetOf totalSetTrace_admissible.2 (binOwner2 true) 0 h)) =
+        some 2 ∧
+    weightedIndicatorSum allItems
+      (inheritedTargets (binModel true) totalSetTrace 0 2 bin0) itemWeightSignedOpt = some 2 ∧
+    binLoad allItems_finite totalOwner itemWeightSignedInt bin0 = 2 ∧
+    binLoad allItems_finite totalOwner itemWeightSignedInt bin1 = -7 ∧
+    (∑ s ∈ allBins_finite.toFinset, binLoad allItems_finite totalOwner itemWeightSignedInt s) =
+      ∑ v ∈ allItems_finite.toFinset, itemWeightSignedInt v ∧
+    (∑ v ∈ allItems_finite.toFinset, itemWeightSignedInt v) = -5 := by
+  have hH : (ReferenceObservation.heads (totalSetTrace.raw (binModel true).toEffectiveCore 0)
+      2 bin0).Finite := by
+    rw [bin0_heads_total]; exact (Set.finite_singleton _).insert _
+  have hinj := structural_keys_injOn_heads totalSetTrace_admissible.2 (binOwner2 true) rfl 0 bin0
+  have himg := targetOf_image_heads totalSetTrace_admissible.2 (binOwner2 true) 0 bin0
+  have hsub : targetOf totalSetTrace_admissible.2 (binOwner2 true) 0 ''
+      ReferenceObservation.heads (totalSetTrace.raw (binModel true).toEffectiveCore 0) 2 bin0 ⊆
+      allItems := by
+    rw [himg, bin0_targets_total]; intro x hx; rcases hx with rfl | rfl <;> simp [allItems]
+  have hEq := set_ref_fold_sum_eq_weightedIndicatorSum hH allItems_finite
+    (targetOf totalSetTrace_admissible.2 (binOwner2 true) 0) hinj hsub itemWeightSignedOpt
+  rw [himg] at hEq
+  have hItemsFin : allItems_finite.toFinset = {item0, item1, item2} := by ext x; simp [allItems]
+  have h01 : item0 ≠ item1 := by decide
+  have h02 : item0 ≠ item2 := by decide
+  have h12 : item1 ≠ item2 := by decide
+  have hb01 : bin0 ≠ bin1 := by decide
+  have hInd : weightedIndicatorSum allItems
+      (inheritedTargets (binModel true) totalSetTrace 0 2 bin0) itemWeightSignedOpt = some 2 := by
+    rw [bin0_targets_total, weightedIndicatorSum_finite allItems_finite _ _ (by
+      intro t _ ht; rcases ht with rfl | rfl <;> simp [itemWeightSignedOpt, item0, item1])]
+    rw [hItemsFin]
+    simp [itemWeightSignedOpt, h01, h02, h12, h01.symm, h02.symm, h12.symm]
+  have hL0 : binLoad allItems_finite totalOwner itemWeightSignedInt bin0 = 2 := by
+    unfold binLoad; rw [hItemsFin, Finset.sum_filter]
+    simp [totalOwner, itemWeightSignedInt, h01, h02, h12, h01.symm, h02.symm, h12.symm, hb01.symm]
+  have hL1 : binLoad allItems_finite totalOwner itemWeightSignedInt bin1 = -7 := by
+    unfold binLoad; rw [hItemsFin, Finset.sum_filter]
+    simp [totalOwner, itemWeightSignedInt, h01, h02, h12, h01.symm, h02.symm, h12.symm, hb01]
+  have hCons := binPacking_total_load_conservation allBins_finite allItems_finite
+    functional_partition_total_one_witness.2.2.2.1 itemWeightSignedInt
+  have hTot : (∑ v ∈ allItems_finite.toFinset, itemWeightSignedInt v) = -5 := by
+    rw [hItemsFin]
+    simp [itemWeightSignedInt, h01, h02, h12, h01.symm, h02.symm, h12.symm]
+  exact ⟨hEq.trans hInd, hInd, hL0, hL1, hCons.2, hTot⟩
+
+-- [utest->req~behavioral-integer-aggregates~1]
+/-- Shared-item counterexample on `Structural.Admissible` `sharedSetTrace`: `bin0` and `bin1`
+each satisfy `.referenceSet` `Structural.Keys` yet share `item1` (weight 5), so
+`FunctionalPartitionPartial` (`lone`) and `allItemLoneBinFormula.denote` fail and per-bin
+load sum (`20`) strictly exceeds assigned item weight (`15`). -/
 theorem shared_item_non_partition_counterexample :
-    ¬ FunctionalPartitionPartial allBins allItems sharedRel ∧
-    (∑ v ∈ allItems_finite.toFinset.filter (fun v => ∃ s ∈ allBins, sharedRel s v),
+    ¬ FunctionalPartitionPartial allBins allItems
+        (fun s v => v ∈ inheritedTargets (binModel true) sharedSetTrace 0 2 s) ∧
+    ¬ allItemLoneBinFormula.denote sharedSetTrace (binObs sharedSetTrace) true (.closed binRoot) 0 ∧
+    (∑ v ∈ allItems_finite.toFinset.filter
+        (fun v => ∃ s ∈ allBins, v ∈ inheritedTargets (binModel true) sharedSetTrace 0 2 s),
       itemWeightInt v) = 15 ∧
     (∑ s ∈ allBins_finite.toFinset,
-      ∑ v ∈ allItems_finite.toFinset.filter (fun v => sharedRel s v), itemWeightInt v) = 20 ∧
-    (∑ v ∈ allItems_finite.toFinset.filter (fun v => ∃ s ∈ allBins, sharedRel s v),
+      ∑ v ∈ allItems_finite.toFinset.filter
+        (fun v => v ∈ inheritedTargets (binModel true) sharedSetTrace 0 2 s),
+      itemWeightInt v) = 20 ∧
+    (∑ v ∈ allItems_finite.toFinset.filter
+        (fun v => ∃ s ∈ allBins, v ∈ inheritedTargets (binModel true) sharedSetTrace 0 2 s),
       itemWeightInt v) <
       ∑ s ∈ allBins_finite.toFinset,
-        ∑ v ∈ allItems_finite.toFinset.filter (fun v => sharedRel s v), itemWeightInt v := by
-  have hNotLone : ¬ FunctionalPartitionPartial allBins allItems sharedRel := by
+        ∑ v ∈ allItems_finite.toFinset.filter
+          (fun v => v ∈ inheritedTargets (binModel true) sharedSetTrace 0 2 s),
+        itemWeightInt v := by
+  have hRelEq : (fun s v => v ∈ inheritedTargets (binModel true) sharedSetTrace 0 2 s) = sharedRel := by
+    funext s v; exact propext (sharedSetTrace_inheritedTargets_iff s v)
+  have hbins := bin_head1_eq_allBins true sharedSetTrace rfl 0 (sharedSetTrace_core_live 0)
+  have hitems := bin_head3_eq_allItems true sharedSetTrace rfl 0 (sharedSetTrace_core_live 0)
+  have hNotLone : ¬ FunctionalPartitionPartial allBins allItems
+      (fun s v => v ∈ inheritedTargets (binModel true) sharedSetTrace 0 2 s) := by
+    rw [hRelEq]
     intro hlone
     have heq := hlone item1 (Or.inr (Or.inl rfl)) bin0 (Or.inl rfl) bin1 (Or.inr rfl)
       (Or.inl ⟨rfl, Or.inr rfl⟩) (Or.inr ⟨rfl, Or.inl rfl⟩)
     cases heq
+  have hNotDenote :
+      ¬ allItemLoneBinFormula.denote sharedSetTrace (binObs sharedSetTrace) true (.closed binRoot) 0 :=
+    mt (bin_all_lone_denote_iff sharedSetTrace sharedSetTrace_admissible.2 hbins hitems).mp hNotLone
   have hLt := nonPartition_shared_item_breaks_conservation allBins_finite allItems_finite
-    sharedRel itemWeightInt
+    (fun s v => v ∈ inheritedTargets (binModel true) sharedSetTrace 0 2 s) itemWeightInt
     (fun v hv => by rcases hv with rfl | rfl | rfl <;> simp [itemWeightInt, item0, item1, item2])
     (Or.inl rfl) (Or.inr rfl) (by decide : bin0 ≠ bin1) (Or.inr (Or.inl rfl))
-    (Or.inl ⟨rfl, Or.inr rfl⟩) (Or.inr ⟨rfl, Or.inl rfl⟩)
+    ((sharedSetTrace_inheritedTargets_iff bin0 item1).mpr (Or.inl ⟨rfl, Or.inr rfl⟩))
+    ((sharedSetTrace_inheritedTargets_iff bin1 item1).mpr (Or.inr ⟨rfl, Or.inl rfl⟩))
     (by simp [itemWeightInt, item0, item1])
   have hItemsFin : allItems_finite.toFinset = {item0, item1, item2} := by ext x; simp [allItems]
   have hBinsFin : allBins_finite.toFinset = {bin0, bin1} := by ext x; simp [allBins]
@@ -1233,27 +1903,36 @@ theorem shared_item_non_partition_counterexample :
   have h02 : item0 ≠ item2 := by decide
   have h12 : item1 ≠ item2 := by decide
   have hb01 : bin0 ≠ bin1 := by decide
-  have hAss : (∑ v ∈ allItems_finite.toFinset.filter (fun v => ∃ s ∈ allBins, sharedRel s v),
+  have hAss : (∑ v ∈ allItems_finite.toFinset.filter
+      (fun v => ∃ s ∈ allBins, v ∈ inheritedTargets (binModel true) sharedSetTrace 0 2 s),
       itemWeightInt v) = 15 := by
-    have hAll : allItems_finite.toFinset.filter (fun v => ∃ s ∈ allBins, sharedRel s v) =
+    have hAll : allItems_finite.toFinset.filter
+        (fun v => ∃ s ∈ allBins, v ∈ inheritedTargets (binModel true) sharedSetTrace 0 2 s) =
         allItems_finite.toFinset := by
       apply Finset.filter_true_of_mem
       intro v hv
       have hvMem : v ∈ allItems := allItems_finite.mem_toFinset.mp hv
       rcases hvMem with rfl | rfl | rfl
-      · exact ⟨bin0, Or.inl rfl, Or.inl ⟨rfl, Or.inl rfl⟩⟩
-      · exact ⟨bin0, Or.inl rfl, Or.inl ⟨rfl, Or.inr rfl⟩⟩
-      · exact ⟨bin1, Or.inr rfl, Or.inr ⟨rfl, Or.inr rfl⟩⟩
+      · exact ⟨bin0, Or.inl rfl, (sharedSetTrace_inheritedTargets_iff bin0 item0).mpr (Or.inl ⟨rfl, Or.inl rfl⟩)⟩
+      · exact ⟨bin0, Or.inl rfl, (sharedSetTrace_inheritedTargets_iff bin0 item1).mpr (Or.inl ⟨rfl, Or.inr rfl⟩)⟩
+      · exact ⟨bin1, Or.inr rfl, (sharedSetTrace_inheritedTargets_iff bin1 item2).mpr (Or.inr ⟨rfl, Or.inr rfl⟩)⟩
     rw [hAll, hItemsFin]
     simp [itemWeightInt, h01, h02, h12, h01.symm, h02.symm, h12.symm]
   have hSum : (∑ s ∈ allBins_finite.toFinset,
-      ∑ v ∈ allItems_finite.toFinset.filter (fun v => sharedRel s v), itemWeightInt v) = 20 := by
+      ∑ v ∈ allItems_finite.toFinset.filter
+        (fun v => v ∈ inheritedTargets (binModel true) sharedSetTrace 0 2 s),
+      itemWeightInt v) = 20 := by
+    have hEqF : ∀ s, allItems_finite.toFinset.filter
+        (fun v => v ∈ inheritedTargets (binModel true) sharedSetTrace 0 2 s) =
+        allItems_finite.toFinset.filter (fun v => sharedRel s v) := by
+      intro s; ext v; simp [sharedSetTrace_inheritedTargets_iff]
+    simp_rw [hEqF]
     rw [hBinsFin, hItemsFin]
     simp only [Finset.sum_pair hb01, Finset.sum_filter]
     simp [sharedRel, itemWeightInt, h01, h02, h12, h01.symm, h02.symm, h12.symm, hb01, hb01.symm]
-  exact ⟨hNotLone, hAss, hSum, hLt⟩
+  exact ⟨hNotLone, hNotDenote, hAss, hSum, hLt⟩
 
-/-! ## Part 3: Optional-parent guarding boundary (`Opt ?`, PR #223 `concatRefs` false-UNSAT witness) -/
+/-! ## Part 3: Optional-parent guarding boundary (`Opt ?`, downstream `concatRefs` optional-parent false-UNSAT witness) -/
 
 /-- Declarations: `0 = root`, `1 = Opt` (`0..1`), `2 = Item` (`1..1` mandatory),
 `3 = r` (`-> Item` under `Opt`). -/
@@ -1476,7 +2155,7 @@ def unguardedOptModel : Properties.Model (Fin 4) (SetAtom (Fin 4)) (SetExpr (Fin
 
 -- [utest->req~behavioral-properties~1]
 -- [utest->req~behavioral-integer-aggregates~1]
-/-- Optional-parent guarding boundary witness (PR #223 `concatRefs`):
+/-- Optional-parent guarding boundary witness (downstream `concatRefs` optional-parent false-UNSAT boundary):
 1. Under `optAbsentTrace`, `Opt` is absent (`head 1 = ∅`) and `r` has empty live domain (`heads = ∅`).
 2. `guardedOptModel` (`Constraint.nested optModel 1 notMemberItemBody`) is SAT (`Possible ∅`),
    while `optPresentTrace` fails `Constraint.nested`.

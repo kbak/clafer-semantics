@@ -1029,6 +1029,53 @@ def rel_of_total_owner_is_one(+nP: Nat, +nT: Nat,
             row_of_some_is_one(nP, s),
             rel_of_total_owner_is_one(nP, q, tl, hall))
 
+# [proof->req~behavioral-integer-aggregates~1]
+def owner_of_one_is_total(+nP: Nat, +nT: Nat,
+    +rel: FinLib.Vec(FinLib.Vec(Bool, nP), nT),
+    +hone: {is_one_partition(nP, nT, rel) == True{} : Bool}) ->
+    {all_owners_some(nP, nT, owner_of_rel(nP, nT, rel)) == True{} : Bool}:
+  match nT:
+    case 0n: {==}
+    case 1n+q:
+      match rel:
+        case FinLib.Cell{hd, tl}:
+          +hhd: {row_is_one(nP, hd) == True{} : Bool} =
+            Logic.and_left(row_is_one(nP, hd), is_one_partition(nP, q, tl), hone)
+          +htl: {is_one_partition(nP, q, tl) == True{} : Bool} =
+            Logic.and_right(row_is_one(nP, hd), is_one_partition(nP, q, tl), hone)
+          Logic.and_join(maybe_is_some(FinLib.At(nP), owner_of_row(nP, hd)),
+            all_owners_some(nP, q, owner_of_rel(nP, q, tl)),
+            owner_of_row_is_some_of_one(nP, hd, hhd),
+            owner_of_one_is_total(nP, q, tl, htl))
+
+def row_is_one_implies_lone(+nP: Nat, +row: FinLib.Vec(Bool, nP),
+    hone: {row_is_one(nP, row) == True{} : Bool}) ->
+    {row_is_lone(nP, row) == True{} : Bool}:
+  +heq: {FinLib.count_true(nP, row) == 1n : Nat} =
+    NatLib.nat_eq_sound(FinLib.count_true(nP, row), 1n, hone)
+  %Equal.sym(Nat, FinLib.count_true(nP, row), 1n, heq) :
+    {NatLib.is_le(_, 1n) == True{} : Bool}
+  {==}
+
+# [proof->req~behavioral-integer-aggregates~1]
+def is_one_implies_is_lone(+nP: Nat, +nT: Nat,
+    +rel: FinLib.Vec(FinLib.Vec(Bool, nP), nT),
+    +hone: {is_one_partition(nP, nT, rel) == True{} : Bool}) ->
+    {is_lone_partition(nP, nT, rel) == True{} : Bool}:
+  match nT:
+    case 0n: {==}
+    case 1n+q:
+      match rel:
+        case FinLib.Cell{hd, tl}:
+          +hhd: {row_is_one(nP, hd) == True{} : Bool} =
+            Logic.and_left(row_is_one(nP, hd), is_one_partition(nP, q, tl), hone)
+          +htl: {is_one_partition(nP, q, tl) == True{} : Bool} =
+            Logic.and_right(row_is_one(nP, hd), is_one_partition(nP, q, tl), hone)
+          Logic.and_join(row_is_lone(nP, hd),
+            is_lone_partition(nP, q, tl),
+            row_is_one_implies_lone(nP, hd, hhd),
+            is_one_implies_is_lone(nP, q, tl, htl))
+
 # ---------------------------------------------------------------------------
 # 4. `IrBinPacking` load conservation (`lone` + `Unused` bin, `one` total)
 # ---------------------------------------------------------------------------
@@ -1366,7 +1413,7 @@ def bin_load_absent_parent_zero(+bins: List<&2, Nat>, +items: List<&2, ItemAssig
         bin_load_absent_parent_zero(bins, rest, b, hin_r, habs))
 
 # ---------------------------------------------------------------------------
-# 5. Optional-parent guarding boundary (PR #223 `concatRefs` false-UNSAT)
+# 5. Optional-parent guarding boundary (downstream `concatRefs` optional-parent false-UNSAT boundary)
 # ---------------------------------------------------------------------------
 
 # [impl->req~behavioral-properties~1]

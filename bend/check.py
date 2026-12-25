@@ -990,6 +990,8 @@ BEHAVIORAL_SET_SUM_PARTITION_SPEC = SliceSpec(
         'rel_owner_roundtrip',
         'rel_of_owner_is_lone',
         'rel_of_total_owner_is_one',
+        'owner_of_one_is_total',
+        'is_one_implies_is_lone',
         'bin_packing_partial_conservation',
         'bin_packing_unused_conservation',
         'bin_packing_total_conservation',

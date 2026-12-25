@@ -19,6 +19,7 @@ guarding (#446). -/
 #check Clafer.Behavioral.SetSumPartition.structural_keys_injOn_heads
 #check Clafer.Behavioral.SetSumPartition.structural_set_ref_primitive_fold_eq_weightedIndicatorSum
 
+#check Clafer.Behavioral.SetSumPartition.inheritedTargets_relationScoped
 #check Clafer.Behavioral.SetSumPartition.functionalPartitionTotal_implies_partial
 #check Clafer.Behavioral.SetSumPartition.totalPartitionEquiv
 #check Clafer.Behavioral.SetSumPartition.partialPartitionEquiv
@@ -42,13 +43,19 @@ guarding (#446). -/
 
 #check Clafer.Behavioral.SetSumPartitionExamples.totalSetTrace_admissible
 #check Clafer.Behavioral.SetSumPartitionExamples.partialSetTrace_admissible
+#check Clafer.Behavioral.SetSumPartitionExamples.sharedSetTrace_admissible
 #check Clafer.Behavioral.SetSumPartitionExamples.bagDupTrace_admissible
 #check Clafer.Behavioral.SetSumPartitionExamples.setModel_rejects_bagDupTrace
 #check Clafer.Behavioral.SetSumPartitionExamples.set_ref_sum_agrees_with_indicator
 #check Clafer.Behavioral.SetSumPartitionExamples.unselected_none_preserves_set_ref_sum
+#check Clafer.Behavioral.SetSumPartitionExamples.selected_none_yields_none
 #check Clafer.Behavioral.SetSumPartitionExamples.bag_ref_double_counts_vs_indicator
+#check Clafer.Behavioral.SetSumPartitionExamples.totalSetTrace_inheritedTargets_iff
+#check Clafer.Behavioral.SetSumPartitionExamples.partialSetTrace_inheritedTargets_iff
+#check Clafer.Behavioral.SetSumPartitionExamples.sharedSetTrace_inheritedTargets_iff
 #check Clafer.Behavioral.SetSumPartitionExamples.functional_partition_total_one_witness
 #check Clafer.Behavioral.SetSumPartitionExamples.functional_partition_partial_lone_witness
+#check Clafer.Behavioral.SetSumPartitionExamples.negative_weight_set_ref_and_conservation
 #check Clafer.Behavioral.SetSumPartitionExamples.shared_item_non_partition_counterexample
 #check Clafer.Behavioral.SetSumPartitionExamples.optAbsentTrace_admissible
 #check Clafer.Behavioral.SetSumPartitionExamples.optPresentTrace_admissible
