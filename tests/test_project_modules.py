@@ -136,6 +136,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "Clafer.Behavioral.Arithmetic", "Clafer.Behavioral.ArithmeticExamples",
             "Clafer.Behavioral.AbstractMultiplicity", "Clafer.Behavioral.AbstractMultiplicityExamples",
             "Clafer.Behavioral.Aggregate", "Clafer.Behavioral.AggregateExamples",
+            "Clafer.Behavioral.FilteredAggregate", "Clafer.Behavioral.FilteredAggregateExamples",
             "Clafer.Behavioral.FiniteSetIntersection",
             "Clafer.Behavioral.FiniteSetIntersectionExamples",
             "Clafer.Behavioral.Structural",
@@ -239,6 +240,7 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/behavioral_dependencies.lean"), tests)
         self.assertIn(Path("tests/behavioral_k_induction.lean"), tests)
         self.assertIn(Path("tests/behavioral_capacity_bounds.lean"), tests)
+        self.assertIn(Path("tests/behavioral_filtered_aggregate.lean"), tests)
         self.assertIn(Path("tests/behavioral_finite_set_intersection.lean"), tests)
         self.assertIn(Path("tests/behavioral_lasso.lean"), tests)
         self.assertIn(Path("tests/structural_without_behavioral.lean"), tests)
@@ -261,6 +263,7 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/bend_behavioral_guarded_safety_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_behavioral_capacity_bounds_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_behavioral_k_induction_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_behavioral_filtered_aggregate_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_behavioral_finite_set_intersection_comparison.lean"), tests)
         self.assertIn(Path("tests/resolved_import.lean"), tests)
 
