@@ -23,13 +23,17 @@ lowering boundaries (issue kbak/clafer-semantics#441). -/
 #check Clafer.Behavioral.FilteredAggregate.foldFiltered_congr
 #check Clafer.Behavioral.FilteredAggregate.foldFiltered_eq_strictIte_of_total
 #check Clafer.Behavioral.FilteredAggregate.strictIte_missing_of_any_none
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_partition_add
 #check Clafer.Behavioral.FilteredAggregate.fold_bij
 #check Clafer.Behavioral.FilteredAggregate.foldFiltered_eq_inverse_setRef
 #check Clafer.Behavioral.FilteredAggregate.foldFiltered_eq_inverse_setRef_heads
 #check Clafer.Behavioral.FilteredAggregate.formulaObservation
+#check Clafer.Behavioral.FilteredAggregate.formulaObservation_raw_not
+#check Clafer.Behavioral.FilteredAggregate.formulaObservation_temporalFree_satisfies_iff
 #check Clafer.Behavioral.FilteredAggregate.formulaObservation_extension_agrees
 #check Clafer.Behavioral.FilteredAggregate.evalComprehension
 #check Clafer.Behavioral.FilteredAggregate.evalComprehension_defined_iff
+#check Clafer.Behavioral.FilteredAggregate.evalComprehension_partition_add
 #check Clafer.Behavioral.FilteredAggregate.evalComprehension_eq_guarded_fold
 #check Clafer.Behavioral.FilteredAggregate.evalComprehension_eq_strictIte_of_total
 #check Clafer.Behavioral.FilteredAggregate.evalComprehension_extension_agrees
@@ -47,3 +51,4 @@ lowering boundaries (issue kbak/clafer-semantics#441). -/
 #check Clafer.Behavioral.FilteredAggregateExamples.bag_reference_double_counts_witness
 #check Clafer.Behavioral.FilteredAggregateExamples.temporal_comprehension_unselected_div_zero
 #check Clafer.Behavioral.FilteredAggregateExamples.temporal_comprehension_undefined_filter
+#check Clafer.Behavioral.FilteredAggregateExamples.t2_cancellation_filter_partition_witness

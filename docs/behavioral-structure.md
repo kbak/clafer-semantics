@@ -248,14 +248,16 @@ occurrence-indexed folds with filtered comprehension aggregates
 `Aggregate.Fold.evalFiltered` without altering existing `IntegerExpr` inductives.
 The [filtered-aggregate formalization issue](https://github.com/kbak/clafer-semantics/issues/441)
 and the [ChocoSolver filtered-comprehension design](https://github.com/gsdlab/chocosolver/issues/198)
-motivate these exact D3 definedness and lowering boundaries:
+motivate these exact [D3](#captured-static-atoms-and-partial-temporal-composition)
+definedness and lowering boundaries:
 
 - **Domain and filter strictness:** `foldFiltered_defined_iff` requires a finite
   domain `S` (`S.Finite`) and a defined filter `pred x` on every `x ∈ S`
-  (D3 strict filter definedness). `filter_missing_invalidates_fold` shows that an
-  undefined filter on any domain element invalidates the entire aggregate even
-  when every body value is `some 0`; `foldFiltered_infinite` rejects an infinite
-  domain even when the filter selects a finite subset.
+  ([D3](#captured-static-atoms-and-partial-temporal-composition) strict filter
+  definedness). `filter_missing_invalidates_fold` shows that an undefined filter
+  on any domain element invalidates the entire aggregate even when every body
+  value is `some 0`; `foldFiltered_infinite` rejects an infinite domain even
+  when the filter selects a finite subset.
 - **Non-strict body on unselected elements:** body definedness `(value x).isSome`
   is required only on selected members (`pred x = some True`). Empty selected
   sets evaluate to `Fold.identity` (`0` for `sum`, `1` for `product`) via
@@ -265,14 +267,19 @@ motivate these exact D3 definedness and lowering boundaries:
   across both `sum` and `product`, finite and infinite domains, undefined filters,
   and missing unselected bodies. `guardedTerm` is strict in the filter predicate
   and short-circuits to `some op.identity` without evaluating `v` when `¬ P`.
-- **Naive D3-strict `ite` boundary:** `strictIteTerm` models lowering to Clafer's
-  D3-strict conditional `if P then v else identity`, which requires both `P` and
-  `v` defined. `foldFiltered_eq_strictIte_of_total` proves exact agreement when
-  `value` is total on `S`; `strictIte_missing_of_any_none` and the VM-packing
-  counterexample `strictIte_unsound_on_unselected_missing` in
+- **Naive [D3](#captured-static-atoms-and-partial-temporal-composition)-strict `ite` boundary:**
+  `strictIteTerm` models lowering to Clafer's
+  [D3](#captured-static-atoms-and-partial-temporal-composition)-strict conditional
+  `if P then v else identity`, which requires both `P` and `v` defined.
+  `foldFiltered_eq_strictIte_of_total` proves exact agreement when `value` is
+  total on `S`; `strictIte_missing_of_any_none` and the VM-packing counterexample
+  `strictIte_unsound_on_unselected_missing` in
   [`FilteredAggregateExamples`](../Clafer/Behavioral/FilteredAggregateExamples.lean)
-  prove naive strict-`ite` lowering unsound whenever an unselected element has an
-  absent optional attribute or partial expression (such as division by zero).
+  prove naive strict-`ite` lowering unsound whenever an unselected element's body
+  yields `none`—for example, an absent optional attribute under strict singleton
+  extraction (`IntegerExpr.extract`, as opposed to
+  [D3](#captured-static-atoms-and-partial-temporal-composition) empty-to-zero
+  `IntegerExpr.coerce`) or a partial expression such as division by zero.
 - **Inverted set-reference equivalence:** `foldFiltered_eq_inverse_setRef` and
   `foldFiltered_eq_inverse_setRef_heads` prove exact equivalence with folding over
   an inverted set-reference `hosted -> VM *` whenever the target map is injective
@@ -280,13 +287,23 @@ motivate these exact D3 definedness and lowering boundaries:
   `structural_setRef_heads_injOn` derives injectivity directly from `Structural.Keys`
   for `.referenceSet`; `bag_reference_double_counts_witness` demonstrates why
   dropping set uniqueness (bag references `->>`) double-counts repeated targets.
-- **Temporal `PrimitiveExpression` bridge:** `evalComprehension` lifts
-  `Fold.evalFiltered` over `CollectionExpr` domains, `Formula` filters (via
-  completion-independent `formulaObservation`), and `IntegerExpr` bodies at any
-  trace state `t`, with `evalComprehension_defined_iff`,
-  `evalComprehension_eq_guarded_fold`, `evalComprehension_structural_finite_ref`,
-  `evalComprehension_structural_inverse_setRef`, and admitted-trace division-by-zero
-  witnesses in [`FilteredAggregateExamples`](../Clafer/Behavioral/FilteredAggregateExamples.lean).
+- **Temporal `PrimitiveExpression` bridge and raw value-barrier filters:**
+  `evalComprehension` lifts `Fold.evalFiltered` over `CollectionExpr` domains,
+  `Formula` filters (via completion-independent `formulaObservation`), and
+  `IntegerExpr` bodies at any trace state `t`. Comprehension filters evaluate raw
+  value-barrier truth (`Formula.raw`) guarded by strict `Formula.Defined`,
+  matching `Initializers.Transport.condition` and `one`/`lone` counting barriers:
+  `formulaObservation_raw_not`, `foldFiltered_partition_add`, and
+  `evalComprehension_partition_add` preserve classical filter complementation and
+  partition additivity even under
+  [T2 parent-lifetime cancellation](behavioral-formulas.md#attachment-and-cancellation),
+  while `formulaObservation_temporalFree_satisfies_iff` recovers positive signed
+  `Formula.Satisfies` on temporal-free filters. The bridge proves
+  `evalComprehension_defined_iff`, `evalComprehension_eq_guarded_fold`,
+  `evalComprehension_extension_agrees`, `evalComprehension_structural_finite_ref`,
+  and `evalComprehension_structural_inverse_setRef`, alongside admitted-trace
+  division-by-zero and cancellation-complementation witnesses in
+  [`FilteredAggregateExamples`](../Clafer/Behavioral/FilteredAggregateExamples.lean).
 
 ## Candidate initializer equations
 

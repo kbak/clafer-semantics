@@ -35,7 +35,9 @@ def vmHost : VM → Server
   | 2 => 1
 
 /-- Partial RAM observation: `vm0 ↦ 4`, `vm1 ↦ 8`, and unhosted-on-`s0` `vm2 ↦ none`
-(optional/absent RAM attribute). -/
+(an absent optional RAM attribute under strict singleton extraction
+`IntegerExpr.extract`, as opposed to D3 empty-to-zero `IntegerExpr.coerce`,
+or any partial body such as division by zero). -/
 def vmRamPartial : VM → Option Int
   | 0 => some 4
   | 1 => some 8
@@ -73,9 +75,12 @@ private theorem selected_s1_eq :
 
 -- [utest->req~behavioral-integer-aggregates~1]
 /-- Kernel-checked VM-packing counterexample: an unhosted VM (`vm2`, `vmHost 2 = 1 ≠ 0`)
-has absent/optional `ram = none`. Both `Fold.evalFiltered` and `guardedTerm` yield
-`some 12` (`sum`) and `some 32` (`product`) for server `0`, whereas naive D3-strict
-`strictIteTerm` lowering yields `none`. -/
+has an undefined body `ram = none` (e.g., an absent optional attribute under strict
+singleton extraction `IntegerExpr.extract`, as opposed to D3 empty-to-zero
+`IntegerExpr.coerce`, or a partial expression such as division by zero). Both
+`Fold.evalFiltered` and `guardedTerm` yield `some 12` (`sum`) and `some 32`
+(`product`) for server `0`, whereas naive D3-strict `strictIteTerm` lowering yields
+`none`. -/
 theorem strictIte_unsound_on_unselected_missing :
     Fold.sum.evalFiltered (Set.univ : Set VM) (fun v => some (vmHost v = 0)) vmRamPartial = some 12 ∧
     Fold.sum.eval (Set.univ : Set VM)
@@ -128,7 +133,13 @@ theorem strictIte_agrees_when_total :
       (fun v => strictIteTerm .product (some (vmHost v = 0)) (vmRamTotal v)) = some 32 ∧
     Fold.sum.evalFiltered (Set.univ : Set VM) (fun v => some (vmHost v = 1)) vmRamTotal = some 16 ∧
     Fold.sum.eval (Set.univ : Set VM)
-      (fun v => strictIteTerm .sum (some (vmHost v = 1)) (vmRamTotal v)) = some 16 := by
+      (fun v => strictIteTerm .sum (some (vmHost v = 1)) (vmRamTotal v)) = some 16 ∧
+    Fold.sum.evalFiltered (Set.univ : Set VM) (fun v => some (vmHost v = 2)) vmRamTotal = some 0 ∧
+    Fold.sum.eval (Set.univ : Set VM)
+      (fun v => strictIteTerm .sum (some (vmHost v = 2)) (vmRamTotal v)) = some 0 ∧
+    Fold.product.evalFiltered (Set.univ : Set VM) (fun v => some (vmHost v = 2)) vmRamTotal = some 1 ∧
+    Fold.product.eval (Set.univ : Set VM)
+      (fun v => strictIteTerm .product (some (vmHost v = 2)) (vmRamTotal v)) = some 1 := by
   classical
   have htot : ∀ v ∈ (Set.univ : Set VM), (vmRamTotal v).isSome := by
     intro v _; fin_cases v <;> rfl
@@ -153,10 +164,21 @@ theorem strictIte_agrees_when_total :
     rw [fold_finite .sum (Set.finite_singleton (2 : VM)) vmRamTotal (fun v _ => htot v trivial)]
     rw [fin3_toFinset_2]
     decide
-  refine ⟨hsum0, ?_, hprod0, ?_, hsum1, ?_⟩
+  have hnone2 : ∀ v ∈ (Set.univ : Set VM), some (vmHost v = (2 : Server)) ≠ some True := by
+    intro v _
+    fin_cases v <;> simp [vmHost]
+  have hsum2 :
+      Fold.sum.evalFiltered (Set.univ : Set VM) (fun v => some (vmHost v = 2)) vmRamTotal = some 0 :=
+    foldFiltered_empty_selected .sum Set.finite_univ _ vmRamTotal (fun _ _ => rfl) hnone2
+  have hprod2 :
+      Fold.product.evalFiltered (Set.univ : Set VM) (fun v => some (vmHost v = 2)) vmRamTotal = some 1 :=
+    foldFiltered_empty_selected .product Set.finite_univ _ vmRamTotal (fun _ _ => rfl) hnone2
+  refine ⟨hsum0, ?_, hprod0, ?_, hsum1, ?_, hsum2, ?_, hprod2, ?_⟩
   · rw [← foldFiltered_eq_strictIte_of_total .sum _ _ _ htot]; exact hsum0
   · rw [← foldFiltered_eq_strictIte_of_total .product _ _ _ htot]; exact hprod0
   · rw [← foldFiltered_eq_strictIte_of_total .sum _ _ _ htot]; exact hsum1
+  · rw [← foldFiltered_eq_strictIte_of_total .sum _ _ _ htot]; exact hsum2
+  · rw [← foldFiltered_eq_strictIte_of_total .product _ _ _ htot]; exact hprod2
 
 -- [utest->req~behavioral-integer-aggregates~1]
 /-- A missing `ram` on a SELECTED VM (`vm2` hosted on server `1`) invalidates
@@ -407,6 +429,84 @@ theorem temporal_comprehension_undefined_filter :
   rw [formulaObservation_atom]
   simp [PartialObservation.primitives, PrimitiveExpression.Atom.eval,
     PrimitiveExpression.division_zero, Constraints.lift₂]
+
+-- [utest->req~behavioral-integer-aggregates~1]
+/-- Raw value-barrier witness under T2 parent-lifetime cancellation: when the
+attachment's parent is absent at `t + 1`, signed `Formula.denote` makes both
+`X a` and `!(X a)` true (breaking partition additivity), whereas raw-barrier
+`formulaObservation` makes `X a` yield `some True` and `!(X a)` yield `some False`,
+so `sum(where X a | 1) + sum(where !(X a) | 1) = sum(1)` holds unconditionally. -/
+theorem t2_cancellation_filter_partition_witness :
+    let ids : Identities Unit (Fin 2) :=
+      { root := 0, directType := fun _ => (), parent := fun x => if x = 0 then none else some 0 }
+    let τ : Trace Unit (Fin 2) :=
+      { identities := ids, live := fun t => if t = 0 then {0, 1} else ∅, deref := fun _ _ _ _ => False }
+    let O : PartialObservation (fun _ => Unit) (fun _ => Unit) (Fin 2) :=
+      { atom := fun _ _ _ => some False, domain := fun _ _ _ => some Set.univ }
+    let φ : Formula (fun _ => Unit) (fun _ => Unit) 1 := .next (.atom ())
+    let ρ : Behavioral.Environment (Fin 2) 0 := Behavioral.Environment.closed 1
+    -- Under signed `denote`, BOTH `φ` and `.not φ` hold under T2 cancellation:
+    (φ.denote τ O.canonical true (ρ.push {0}) 0 ∧
+      (Formula.not φ).denote τ O.canonical true (ρ.push {0}) 0) ∧
+    -- Under raw value-barrier `formulaObservation`, `φ` and `.not φ` strictly complement:
+    (∀ x : Fin 2, formulaObservation τ O φ ρ 0 x = some True ∧
+      formulaObservation τ O (.not φ) ρ 0 x = some False) ∧
+    -- Partition additivity holds (`2 + 0 = 2`):
+    Fold.sum.evalFiltered (Set.univ : Set (Fin 2)) (formulaObservation τ O φ ρ 0) (fun _ => some 1) = some 2 ∧
+    Fold.sum.evalFiltered (Set.univ : Set (Fin 2)) (formulaObservation τ O (.not φ) ρ 0) (fun _ => some 1) = some 0 ∧
+    Arithmetic.Binary.add.eval
+      (Fold.sum.evalFiltered (Set.univ : Set (Fin 2)) (formulaObservation τ O φ ρ 0) (fun _ => some 1))
+      (Fold.sum.evalFiltered (Set.univ : Set (Fin 2)) (formulaObservation τ O (.not φ) ρ 0) (fun _ => some 1)) =
+      Fold.sum.eval (Set.univ : Set (Fin 2)) (fun _ => some 1) := by
+  classical
+  dsimp only
+  set ids : Identities Unit (Fin 2) :=
+    { root := 0, directType := fun _ => (), parent := fun x => if x = 0 then none else some 0 }
+  set τ : Trace Unit (Fin 2) :=
+    { identities := ids, live := fun t => if t = 0 then {0, 1} else ∅, deref := fun _ _ _ _ => False }
+  set O : PartialObservation (fun _ => Unit) (fun _ => Unit) (Fin 2) :=
+    { atom := fun _ _ _ => some False, domain := fun _ _ _ => some Set.univ }
+  set φ : Formula (fun _ => Unit) (fun _ => Unit) 1 := .next (.atom ())
+  set ρ : Behavioral.Environment (Fin 2) 0 := Behavioral.Environment.closed 1
+  have hdead : ¬ τ.ParentPresent ρ.this 1 := by
+    simp [Trace.ParentPresent, τ, ids, ρ, Behavioral.Environment.closed]
+  have hdef : ∀ x : Fin 2, φ.Defined τ O (ρ.push {x}) 0 := by
+    intro x hp
+    exact (hdead hp).elim
+  have hobs : ∀ x : Fin 2, formulaObservation τ O φ ρ 0 x = some True := by
+    intro x
+    rw [formulaObservation_eq_some_true_iff]
+    refine ⟨hdef x, ?_⟩
+    intro hp
+    exact (hdead hp).elim
+  have hobs_not : ∀ x : Fin 2, formulaObservation τ O (.not φ) ρ 0 x = some False := by
+    intro x
+    rw [formulaObservation_raw_not, hobs x]
+    simp
+  have hsum_pos :
+      Fold.sum.evalFiltered (Set.univ : Set (Fin 2)) (formulaObservation τ O φ ρ 0) (fun _ => some 1) = some 2 := by
+    rw [foldFiltered_eq_fold_selected .sum Set.finite_univ _ _ (fun x _ => by simp [hobs x])]
+    have hsel : {x : Fin 2 | x ∈ (Set.univ : Set (Fin 2)) ∧ formulaObservation τ O φ ρ 0 x = some True} =
+        Set.univ := by
+      ext x; simp [hobs x]
+    rw [hsel, fold_finite .sum Set.finite_univ _ (fun _ _ => rfl)]
+    have hfin : (Set.finite_univ (α := Fin 2)).toFinset = ({0, 1} : Finset (Fin 2)) := by
+      ext x; fin_cases x <;> simp
+    rw [hfin]
+    decide
+  have hsum_neg :
+      Fold.sum.evalFiltered (Set.univ : Set (Fin 2)) (formulaObservation τ O (.not φ) ρ 0) (fun _ => some 1) = some 0 := by
+    apply foldFiltered_empty_selected .sum Set.finite_univ _ _
+      (fun x _ => by simp [hobs_not x])
+    intro x _
+    simp [hobs_not x]
+  refine ⟨⟨fun hp => (hdead hp).elim, fun hp => (hdead hp).elim⟩,
+    fun x => ⟨hobs x, hobs_not x⟩, hsum_pos, hsum_neg, ?_⟩
+  have hnot_fn : formulaObservation τ O (.not φ) ρ 0 =
+      fun x => (formulaObservation τ O φ ρ 0 x).map Not := by
+    funext x; exact formulaObservation_raw_not τ O φ ρ 0 x
+  rw [hnot_fn]
+  exact foldFiltered_partition_add (Set.univ : Set (Fin 2)) _ _ (fun x _ => by simp [hobs x])
 
 end TemporalWitnesses
 end Clafer.Behavioral.FilteredAggregateExamples

@@ -376,6 +376,63 @@ theorem strictIte_missing_of_any_none (op : Fold) {S : Set H}
   simp [hmissing]
 
 -- [proof->req~behavioral-integer-aggregates~1]
+/-- Partition additivity for filtered sums: when `pred` is defined on all of `S`,
+summing over `pred` and over its classical complement `pred.map Not` recovers
+the unfiltered sum over `S` (including infinite domains and missing body values). -/
+theorem foldFiltered_partition_add (S : Set H)
+    (pred : H → Option Prop) (value : H → Option Int)
+    (hpred : ∀ x ∈ S, (pred x).isSome) :
+    Arithmetic.Binary.add.eval
+      (Fold.sum.evalFiltered S pred value)
+      (Fold.sum.evalFiltered S (fun x => (pred x).map Not) value) =
+      Fold.sum.eval S value := by
+  classical
+  by_cases hS : S.Finite
+  · by_cases hval : ∀ x ∈ S, (value x).isSome
+    · have hpred_not : ∀ x ∈ S, ((pred x).map Not).isSome := fun x hx => by
+        cases hpx : pred x with
+        | none => simpa [hpx] using hpred x hx
+        | some P => rfl
+      have hgt1 : ∀ x ∈ S, (guardedTerm .sum (pred x) (value x)).isSome := fun x hx =>
+        (guardedTerm_isSome_iff .sum (pred x) (value x)).mpr ⟨hpred x hx, fun _ => hval x hx⟩
+      have hgt2 : ∀ x ∈ S, (guardedTerm .sum ((pred x).map Not) (value x)).isSome := fun x hx =>
+        (guardedTerm_isSome_iff .sum ((pred x).map Not) (value x)).mpr ⟨hpred_not x hx, fun _ => hval x hx⟩
+      rw [foldFiltered_eq_guarded_sum, foldFiltered_eq_guarded_sum,
+          fold_finite .sum hS _ hgt1, fold_finite .sum hS _ hgt2, fold_finite .sum hS value hval]
+      simp only [Arithmetic.Binary.eval, Arithmetic.Binary.apply, Option.bind_some, Option.some.injEq]
+      rw [← Finset.sum_add_distrib]
+      apply Finset.sum_congr rfl
+      intro x hx
+      have hxS : x ∈ S := hS.mem_toFinset.mp hx
+      cases hpx : pred x with
+      | none =>
+        have := hpred x hxS; simp [hpx] at this
+      | some P =>
+        cases hvx : value x with
+        | none =>
+          have := hval x hxS; simp [hvx] at this
+        | some n =>
+          by_cases hP : P <;> simp [guardedTerm, hP]
+    · push Not at hval
+      obtain ⟨x, hxS, hnone⟩ := hval
+      have hvnone : value x = none := Option.not_isSome_iff_eq_none.mp hnone
+      rw [fold_missing .sum value hxS hvnone]
+      cases hpx : pred x with
+      | none =>
+        have := hpred x hxS; simp [hpx] at this
+      | some P =>
+        by_cases hP : P
+        · have hsel : pred x = some True := by rw [hpx, propext (iff_true_intro hP)]
+          rw [selected_missing_invalidates_fold .sum pred value hxS hsel hvnone]
+          rfl
+        · have hsel : (pred x).map Not = some True := by
+            simp [hpx, propext (iff_true_intro hP)]
+          rw [selected_missing_invalidates_fold .sum (fun y => (pred y).map Not) value hxS hsel hvnone]
+          cases Fold.sum.evalFiltered S pred value <;> rfl
+  · rw [foldFiltered_infinite .sum hS, foldFiltered_infinite .sum hS, fold_infinite .sum hS]
+    rfl
+
+-- [proof->req~behavioral-integer-aggregates~1]
 /-- Bijection invariance of `Fold.eval` across distinct carrier sets (used to
 equate folding over a set-reference head fiber with folding over its target set). -/
 theorem fold_bij (op : Fold) {T : Set K} {S : Set H} {f : K → H}
@@ -465,13 +522,16 @@ variable {k n : Nat} {U : Type u}
 -- [impl->req~behavioral-integer-aggregates~1]
 /-- Partial Boolean observation of a temporal/primitive `Formula` filter at
 bound element `x` and trace state `t`: `none` when `Formula.Defined` fails,
-and `some (φ.denote τ O.canonical true (ρ.push {x}) t)` when defined. -/
+and `some (φ.raw τ O.canonical (ρ.push {x}) t)` when defined. Matches the
+value-condition raw barrier rule (`Initializers.Transport.condition` and
+`one`/`lone` counting barriers) so signed source negation outside a value
+never rewrites the filter and complementation holds under T2 cancellation. -/
 noncomputable def formulaObservation {A D : Nat → Type} {C : Type}
     (τ : Trace C U) (O : PartialObservation A D U)
     (φ : Formula A D (n + 1)) (ρ : Environment U n) (t : Nat) (x : U) : Option Prop := by
   classical
   exact if φ.Defined τ O (ρ.push {x}) t then
-    some (φ.denote τ O.canonical true (ρ.push {x}) t)
+    some (φ.raw τ O.canonical (ρ.push {x}) t)
   else none
 
 theorem formulaObservation_isSome_iff {A D : Nat → Type} {C : Type}
@@ -485,9 +545,10 @@ theorem formulaObservation_isSome_iff {A D : Nat → Type} {C : Type}
 theorem formulaObservation_eq_some_true_iff {A D : Nat → Type} {C : Type}
     (τ : Trace C U) (O : PartialObservation A D U)
     (φ : Formula A D (n + 1)) (ρ : Environment U n) (t : Nat) (x : U) :
-    formulaObservation τ O φ ρ t x = some True ↔ φ.Satisfies τ O true (ρ.push {x}) t := by
+    formulaObservation τ O φ ρ t x = some True ↔
+      φ.Defined τ O (ρ.push {x}) t ∧ φ.raw τ O.canonical (ρ.push {x}) t := by
   classical
-  unfold formulaObservation Formula.Satisfies
+  unfold formulaObservation
   split
   · next hdef =>
     simp only [Option.some.injEq, eq_iff_iff, iff_true, hdef, true_and]
@@ -509,8 +570,37 @@ theorem formulaObservation_atom {A D : Nat → Type} {C : Type}
     simp [hnd]
   | some P =>
     have hd : (Formula.atom a : Formula A D (n + 1)).Defined τ O (ρ.push {x}) t := ⟨P, ha⟩
-    simp [hd, Formula.denote, polarity, PartialObservation.canonical,
-      PartialObservation.complete, ha]
+    simp [hd, Formula.raw, PartialObservation.canonical, PartialObservation.complete, ha]
+
+-- [proof->req~behavioral-integer-aggregates~1]
+/-- Raw value-barrier negation complements `formulaObservation` pointwise on the
+defined domain, preserving classical complementation even under T2 parent-lifetime
+cancellation. -/
+theorem formulaObservation_raw_not {A D : Nat → Type} {C : Type}
+    (τ : Trace C U) (O : PartialObservation A D U)
+    (φ : Formula A D (n + 1)) (ρ : Environment U n) (t : Nat) (x : U) :
+    formulaObservation τ O (.not φ) ρ t x =
+      (formulaObservation τ O φ ρ t x).map Not := by
+  classical
+  unfold formulaObservation
+  change (if φ.Defined τ O (ρ.push {x}) t then
+      some (¬ φ.raw τ O.canonical (ρ.push {x}) t) else none) =
+    (if φ.Defined τ O (ρ.push {x}) t then
+      some (φ.raw τ O.canonical (ρ.push {x}) t) else none).map Not
+  split <;> rfl
+
+-- [proof->req~behavioral-integer-aggregates~1]
+/-- On temporal-free filters, raw value-barrier selection agrees identically with
+positive signed satisfaction `Formula.Satisfies ... true`. -/
+theorem formulaObservation_temporalFree_satisfies_iff {A D : Nat → Type} {C : Type}
+    (τ : Trace C U) (O : PartialObservation A D U)
+    (φ : Formula A D (n + 1)) (h : φ.TemporalFree)
+    (ρ : Environment U n) (t : Nat) (x : U) :
+    formulaObservation τ O φ ρ t x = some True ↔
+      φ.Satisfies τ O true (ρ.push {x}) t := by
+  rw [formulaObservation_eq_some_true_iff, Formula.Satisfies,
+    Formula.temporalFree_polarity τ O.canonical φ h true (ρ.push {x}) t]
+  rfl
 
 -- [proof->req~behavioral-integer-aggregates~1]
 /-- `formulaObservation` is independent of the internal completion `O.canonical`. -/
@@ -520,15 +610,15 @@ theorem formulaObservation_extension_agrees {A D : Nat → Type} {C : Type}
     formulaObservation τ O φ ρ t x =
       (by classical
           exact if φ.Defined τ O (ρ.push {x}) t then
-            some (φ.denote τ T true (ρ.push {x}) t)
+            some (φ.raw τ T (ρ.push {x}) t)
           else none) := by
   classical
   unfold formulaObservation
   split
   · next hdef =>
     congr 1
-    exact propext (Formula.extension_agrees τ O O.canonical T
-      (O.complete_extends _) hext φ true (ρ.push {x}) t hdef)
+    exact propext (Formula.raw_extension_agrees τ O O.canonical T
+      (O.complete_extends _) hext φ (ρ.push {x}) t hdef)
   · rfl
 
 -- [impl->req~behavioral-integer-aggregates~1]
@@ -558,22 +648,51 @@ theorem evalComprehension_defined_iff (m : Structural.Core k) (τ : Trace (Fin k
       ∃ S, collection m.toEffectiveCore (Structural.observed m τ) R ρ t domain = some S ∧
         S.Finite ∧
         (∀ x ∈ S, filter.Defined τ (PartialObservation.primitives m τ R) (ρ.push {x}) t) ∧
-        (∀ x ∈ S, filter.Satisfies τ (PartialObservation.primitives m τ R) true (ρ.push {x}) t →
+        (∀ x ∈ S, filter.raw τ (PartialObservation.primitives m τ R).canonical (ρ.push {x}) t →
           (integer m.toEffectiveCore (Structural.observed m τ) R (ρ.push {x}) t body).isSome) := by
   unfold evalComprehension
   simp only [Option.bind_eq_some_iff]
   constructor
   · rintro ⟨i, S, hS, hi⟩
     obtain ⟨hfin, hpred, hval⟩ := (foldFiltered_defined_iff op S _ _).mp ⟨i, hi⟩
-    exact ⟨S, hS, hfin,
-      fun x hx => (formulaObservation_isSome_iff τ _ filter ρ t x).mp (hpred x hx),
-      fun x hx hsat => hval x hx ((formulaObservation_eq_some_true_iff τ _ filter ρ t x).mpr hsat)⟩
+    have hdef : ∀ x ∈ S, filter.Defined τ (PartialObservation.primitives m τ R) (ρ.push {x}) t :=
+      fun x hx => (formulaObservation_isSome_iff τ _ filter ρ t x).mp (hpred x hx)
+    exact ⟨S, hS, hfin, hdef, fun x hx hraw =>
+      hval x hx ((formulaObservation_eq_some_true_iff τ _ filter ρ t x).mpr ⟨hdef x hx, hraw⟩)⟩
   · rintro ⟨S, hS, hfin, hdef, hval⟩
     obtain ⟨i, hi⟩ := (foldFiltered_defined_iff op S _ _).mpr
       ⟨hfin,
         fun x hx => (formulaObservation_isSome_iff τ _ filter ρ t x).mpr (hdef x hx),
-        fun x hx htrue => hval x hx ((formulaObservation_eq_some_true_iff τ _ filter ρ t x).mp htrue)⟩
+        fun x hx htrue => hval x hx ((formulaObservation_eq_some_true_iff τ _ filter ρ t x).mp htrue).2⟩
     exact ⟨i, S, hS, hi⟩
+
+-- [proof->req~behavioral-integer-aggregates~1]
+/-- Unconditional comprehension partition additivity: because `formulaObservation`
+evaluates filters through the raw value-barrier `Formula.raw`, summing over
+`filter` and `.not filter` recovers the unfiltered sum even under T2 parent-lifetime
+cancellation. -/
+theorem evalComprehension_partition_add (m : Structural.Core k) (τ : Trace (Fin k) U)
+    (R : Constraints.IntegerRealization U)
+    (domain : CollectionExpr (Fin k) n)
+    (filter : Formula (PrimitiveExpression.Atom (Fin k)) (CollectionExpr (Fin k)) (n + 1))
+    (body : IntegerExpr (Fin k) (n + 1))
+    (ρ : Environment U n) (t : Nat) {S : Set U}
+    (hdom : collection m.toEffectiveCore (Structural.observed m τ) R ρ t domain = some S)
+    (hfilter : ∀ x ∈ S, filter.Defined τ (PartialObservation.primitives m τ R) (ρ.push {x}) t) :
+    Arithmetic.Binary.add.eval
+      (evalComprehension m τ R .sum domain filter body ρ t)
+      (evalComprehension m τ R .sum domain (.not filter) body ρ t) =
+      Fold.sum.eval S
+        (fun x => integer m.toEffectiveCore (Structural.observed m τ) R (ρ.push {x}) t body) := by
+  simp only [evalComprehension, hdom, Option.bind_some]
+  have hnot :
+      formulaObservation τ (PartialObservation.primitives m τ R) (.not filter) ρ t =
+      fun x => (formulaObservation τ (PartialObservation.primitives m τ R) filter ρ t x).map Not := by
+    funext x
+    exact formulaObservation_raw_not τ (PartialObservation.primitives m τ R) filter ρ t x
+  rw [hnot]
+  exact foldFiltered_partition_add S _ _ (fun x hx =>
+    (formulaObservation_isSome_iff τ _ filter ρ t x).mpr (hfilter x hx))
 
 -- [proof->req~behavioral-integer-aggregates~1]
 theorem evalComprehension_eq_guarded_fold (m : Structural.Core k) (τ : Trace (Fin k) U)
@@ -628,7 +747,7 @@ theorem evalComprehension_extension_agrees (m : Structural.Core k) (τ : Trace (
             (fun x => by
               classical
               exact if filter.Defined τ (PartialObservation.primitives m τ R) (ρ.push {x}) t then
-                some (filter.denote τ T true (ρ.push {x}) t)
+                some (filter.raw τ T (ρ.push {x}) t)
               else none)
             (fun x => integer m.toEffectiveCore (Structural.observed m τ) R (ρ.push {x}) t body)) := by
   unfold evalComprehension
