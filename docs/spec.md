@@ -506,6 +506,28 @@ elaboration agreement and derive original-context transport from resolved
 ownership and capture-avoiding frames. Frontend provenance and backend
 preservation remain independent downstream obligations.
 
+Formalize the pre-resolution lowering contract for compile-time indexed finite
+sequences (`T[N]`, multi-dimensional shapes, inclusive slices `a[lo..hi]`,
+wildcards `a[*]`, partial trailing subscripts, static `for` loops and `if/else`)
+and demand-driven parameterized abstraction monomorphization
+([indexed-sequence contract](behavioral-structure.md#indexed-finite-sequences-and-demand-driven-monomorphization)):
+prove the row-major flattening bijection, zero-dimension collapse, and
+zero-length array non-instantiation (`MonoTable.requestIfNonEmpty` /
+`zero_dim_no_request`, with an eager-monomorph UNSAT boundary witness showing
+that emitting an unreferenced `abstract Word_0 1..2` with 0 subtypes leaves 0
+admissible traces), exact agreement of `balancedUnion` with indexed unions,
+relational join distribution, and empty-slice typed `.dref = ∅` semantics,
+inclusive `forRange` unrolling, scope-qualified and canonicalized `ArgKey`
+memoization (`C1.Local` vs. `C2.Local` separation and `n[1+1] = n[2]`
+deduplication), bidirectional alpha-hygiene against immediate `ownNames`,
+inherited `superNames`, AND descendant `subNames` (with both upward
+`superScope` and reverse-order subtype collision counterexamples), the two-way
+`AbstractMultiplicity.Valid` boundary between independent per-monomorph
+multiplicities and a single shared abstract multiplicity, and temporal
+preservation of additive T1 `EverLive`/`WithinScope` decomposition and per-slot
+`initial`/`final`/`finalref`/`finaltarget` modifiers, with a parallel Bend 2
+companion slice and mutation gate.
+
 Covers:
 - `intent~formalization-foundation~1`
 - `intent~parallel-bend-formalization~1`
@@ -659,6 +681,33 @@ atoms have neither source polarity at active observations. Do not infer presence
 from every arithmetic comparison or promise elimination of unrelated trace
 symmetries.
 
+Extend primitive behavioral observations with fixed-width bitvectors (`bv<w>`,
+`w ≥ 1`) in [`BitVector`](../Clafer/Behavioral/BitVector.lean) while keeping
+unbounded mathematical integers unchanged: explicit finite bitvector realizations
+(`BitVec w ≃ Fin (2 ^ w)`), strict exact-singleton scalar extraction matching
+[D3](behavioral-profile.md#decisions-requiring-contract-review) strict
+partiality and historical `IntegerRealization.extract` without empty-to-zero or
+multi-element coercion (explicitly contrasted with behavioral integer-set
+coercion `IntegerObservation.coerce` adopted under
+[D3](behavioral-profile.md#decisions-requiring-contract-review)/[S11](behavioral-structure.md#source-dispositions-and-downstream-obligations)),
+same-width modular wrapping arithmetic, bitwise operators, total SMT-LIB2
+shifts (including sign-bit preservation `ashr_msb` and in-range/overshift
+witnesses), modulo-`w` rotates (proving inverse/period laws and the
+non-power-of-2 negative-count boundary on `bv6`),
+[D3](behavioral-profile.md#decisions-requiring-contract-review) strict partial
+`udiv`/`urem`/`sdiv`/`srem` returning undefined at divisor zero (contrasted
+with SMT-LIB2 total `bvudiv`/`bvurem`/`bvsdiv`/`bvsrem` and defined wrapping
+`sdiv INT_MIN (-1)`, with truncated-division agreement `sdiv_eq_ofInt_tdiv` and
+`sdiv_toInt`), unsigned/signed comparisons, width-changing
+`slice`/`concat`/`zext`/`sext` with width-checked wrappers
+(`ValidSlice`/`ValidExtend`, `sliceChecked`/`zextChecked`/`sextChecked`) and
+strict `Option` evaluation helpers (`*Eval`), integer conversions (`toUInt`,
+`toSInt`, `ofInt`, biconditional `literalFits_exact`), wrapping
+occurrence-indexed folds (`sum`/`product`), and unsigned `min`/`max` extrema
+whose empty result stays defined empty and fails strict extraction. Provide
+kernel-checked Lean witnesses and a Bend 2 companion slice with BendTT proofs,
+zero-divisor mutation gate, and direct Lean oracle comparison.
+
 Covers:
 - `intent~formalization-foundation~1`
 
@@ -758,6 +807,12 @@ empty product is one. Require every contributing value defined, and reject an
 infinite occurrence collection even if its values coincide or contain zero.
 Frontend expansion of aggregate operands must preserve the intended occurrences;
 a syntactic union split into separate aggregates is not a deduplicated head union.
+For compile-time indexed sequence slices lowered via `balancedUnion`, prove exact
+cardinality and `Fold.eval` additivity across pairwise-disjoint slots alongside
+an explicit aliasing counterexample showing the deduplication discrepancy when
+indices overlap, plus empty-slice neutral fold laws (`hi < lo` or `n = 0` gives
+`Fold.sum.eval = some 0`, `Fold.product.eval = some 1`) preserving typed empty
+semantics.
 
 Provide filtered comprehension aggregates (`sum`/`product` with `where` filter
 predicates) with
@@ -1292,11 +1347,21 @@ meanings:
   with finite-state completeness, and suffix-certified infinite-run
   counterexamples (via left-totality or closed lassos) rather than unextended
   BMC prefixes.
-- **Generalized Büchi `l2s` and capture extensions:** formalize the Biere `l2s`
-  product machine with fair-lasso certification on arbitrary state spaces and
-  finite-quotient proof soundness, together with 1-step observable predecessor
-  history for captured `previous` and registered 1-step edge latches for
-  captured `next`.
+- **Generalized Büchi `l2s`, strengthening, emptiness, and capture extensions:**
+  formalize the Biere `l2s` product machine with fair-lasso certification on
+  arbitrary state spaces and finite-quotient proof soundness; formalize
+  invariant/lemma strengthening (`System.restrict`, `FairInvariant`,
+  `l2sSavedOk`, `l2sSystemStrengthened`) preserving fair runs for fair-run
+  invariants and `FairObsCongruence` / `ObsCongruence` for `obs`-respecting
+  lemmas, certifying counterexamples without requiring `L` to be invariant, and
+  lifting proved system invariants and state-local assertions to
+  `scopedBehavioralModel`; formalize unbounded fair-run feasibility
+  (`HasFairRun`, `HasFairLasso`), `l2s` emptiness (`viol := fun _ => True`,
+  `HAS_RUN` on arbitrary state spaces and `NO_RUN` on `[Fintype O]`), vacuity
+  transfer (`vacuous_asserts_all`: `¬ Possible ∅ → ∀ a, Asserts a`), and exact
+  equivalence with `assert [ !true ]` / `assert [ 1 = 0 ]`; together with
+  1-step observable predecessor history for captured `previous` and registered
+  1-step edge latches for captured `next`.
 - **Traces, T1 scopes, and modifiers:** bridge `Trace.Valid`,
   `Structural.Valid`, and `Modifiers.Holds` to transition-system runs over a
   fixed identity pool, proving exact equivalence between optional T1 trace-wide
@@ -1319,11 +1384,15 @@ meanings:
 - **Kernel-checked witnesses:** cover unbounded counters, simple-path and
   absent-slot congruence, T1 replacement vs. reappearance, unbounded primitive
   `Int` scopes, dead-end BMC prefixes, relaxed until stuttering, syntactic
-  `F → True` unsoundness under `one`, finite vs. infinite `l2s`, captured
-  `previous`/`next` regressions, multi-step scenario impossibility, compiled
-  1-step guarded safety over `scopedBehavioralModel` with strict `extract`
-  definedness and T2 signed cancellation, and the infinite-state countdown
-  boundary.
+  `F → True` unsoundness under `one`, finite vs. infinite `l2s`, strengthened
+  `l2s` proofs and infinite-state counterexample certification, non-`obs`-respecting
+  and non-invariant `l2s` strengthening boundaries, unbounded `l2s` emptiness
+  (`NO_RUN`) with vacuity transfer and `assert [ 1 = 0 ]` equivalence,
+  infinite-state `HAS_RUN` feasibility and the infinite-state emptiness
+  boundary, captured `previous`/`next` regressions, multi-step scenario
+  impossibility, compiled 1-step guarded safety over `scopedBehavioralModel`
+  with strict `extract` definedness and T2 signed cancellation, and the
+  infinite-state countdown boundary.
 - **Temporal per-parent capacity bounds, slot-pool restriction, and single-leaf
   quotient:** formalize per-parent `EverLiveUnder` bounds under T1 `WithinScope`
   and fixed-parent `Identities`—static `final`-chain capacity
@@ -1340,6 +1409,14 @@ meanings:
   `WithinScope` check (and proving that check redundant whenever `K ≤ S`), and
   witness the exact soundness boundaries for identity-observing formulas
   (Boundary A) and dropping the global check when `K > S` (Boundary B).
+- **Finite-state `l2s` and bounded-prefix completeness for fixed-width bitvectors:**
+  lift `BitVec w ≃ Fin (2 ^ w)` to observable projections combining finite
+  structural/Boolean slots with finite indexed families of total or optional
+  fixed-width bitvector registers (`BitVectorVerification`), proving that
+  generalized Büchi `l2s` safety/liveness soundness, simple-path k-induction
+  completeness, and `NoInitPath` scenario completeness apply soundly without
+  requiring explicit `--minint`/`--maxint` integer bounds, with kernel-checked
+  `BitVec w` / `BitVec 4` wrapping-counter `l2s` and `NoInitPath 16` witnesses.
 - **Static per-parent atom partitioning and temporal first-appearance sibling-slot
   symmetry breaking:** formalize disjoint-slice per-parent atom allocation
   (`DisjointParentSlices`, `DisjointSlicePool`) for `card.high ≤ H` when

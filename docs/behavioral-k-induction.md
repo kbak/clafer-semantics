@@ -77,6 +77,38 @@ over an arbitrary (possibly infinite) state type `S`:
   (`l2sSystem_bad_certifies_fair_counterexample`), finite-state proof soundness
   (`finite_l2sSystem_proves_fair_safety`), and direct k-induction proof
   soundness (`finite_l2sSystem_kInduction_proves_fair_safety`).
+- **Invariant / lemma strengthening for generalized Büchi `l2s`:**
+  `System.restrict`, `FairInvariant`, `l2sSavedOk`, and `l2sSystemStrengthened`
+  strengthen `l2sSystem` by restricting both current states (`ts.restrict L`)
+  and frozen loop-entry snapshots (`l2sSavedOk obs L`) to states satisfying a
+  proved invariant or lemma `L` (e.g., Houdini/Spacer 1-inductive invariants,
+  `ReachInvariant`, `Invariant`, or previously proved fair-safety assertions
+  via `fairInvariant_of_finite_l2s`). `restrict_isFairRun_iff` proves exact
+  fair-run preservation whenever `ts.FairInvariant fair L`;
+  `restrict_obsCongruence`, `restrict_fairObsCongruence`, and
+  `l2sSystemStrengthened_obsCongruence` prove that `obs`-respecting lemmas
+  preserve observational congruence; `l2sSystemStrengthened_reachable_iff`
+  proves `l2sSavedOk` preserves the exact reachable set of
+  `(ts.restrict L).l2sSystem`; `finite_l2sSystem_strengthened_proves_fair_safety`
+  and `finite_l2sSystem_strengthened_kInduction_proves_fair_safety` prove
+  finite-quotient fair-safety soundness; and
+  `l2sSystem_strengthened_bad_certifies_fair_counterexample` (plus
+  `l2sSystem_strengthened_bad_certifies_restricted_fair_counterexample` when
+  `L` respects `obs`) certifies genuine fair counterexamples on arbitrary
+  state spaces without assuming `L` is an invariant.
+- **Unbounded fair-run feasibility and `l2s` emptiness (`HAS_RUN` / `NO_RUN`):**
+  `HasFairRun` and `HasFairLasso` formalize unbounded model feasibility.
+  Setting `viol := fun _ => True` (matching `assertion == null` /
+  `assert [ 1 = 0 ]`) yields exact lasso reachability
+  (`l2sSystem_emptiness_reachable_bad_iff`,
+  `l2sSystem_emptiness_reachable_bad_iff_hasFairLasso`,
+  `l2sSystem_reachable_bad_iff_emptiness_of_always_viol`), arbitrary-state-space
+  `HAS_RUN` certification (`l2sSystem_emptiness_certifies_hasFairRun`,
+  `l2sSystem_strengthened_emptiness_certifies_hasFairRun`), finite-quotient
+  `NO_RUN` soundness (`finite_l2sSystem_emptiness_proves_noFairRun`,
+  `finite_l2sSystem_emptiness_kInduction_proves_noFairRun`,
+  `finite_l2sSystem_strengthened_emptiness_proves_noFairRun`), and exact
+  finite-quotient equivalence (`finite_l2sSystem_emptiness_iff_noFairRun`).
 - **Captured-`previous` 1-step Markov history extension:** `PrevState O S`,
   `prevObs`, and `prevHistorySystem` extend a transition system with the
   observable predecessor state (`Option O`, representing `(hasPrev, prevObs)`).
@@ -496,9 +528,30 @@ across [`TemporalTester.lean`](../Clafer/Behavioral/TemporalTester.lean) and
       from `NoInitPath depth`,
     - `compiled_behavioral_l2s_asserts` yielding `Model.Asserts a.toConstraint`
       on a finite observable quotient `[Fintype O]` for arbitrary Clafer LTL
-      assertions (including liveness and strict `Defined`), and
+      assertions (including liveness and strict `Defined`),
+    - `compiled_behavioral_l2s_strengthened_asserts` and
+      `compiled_behavioral_l2s_strengthened_by_assertion_asserts` (via
+      `stateLocalPred` / `stateLocalPred_iff`) strengthening finite-quotient
+      `l2s` with proved system invariants or previously proved state-local
+      assertions, plus `compiled_behavioral_l2s_strengthened_counterexample`
+      on arbitrary state spaces without requiring `L` to be invariant,
     - `compiled_behavioral_l2s_counterexample` yielding
       `∃ τ, Model.Counterexample a.toConstraint τ` on arbitrary (possibly
+      infinite) state spaces,
+    - `vacuous_asserts_all` (`¬ m.Possible ∅ → ∀ a, m.Asserts a`),
+      `not_possible_empty_iff_asserts_false`,
+      `scopedBehavioralModel_not_possible_iff_asserts_false`,
+      `scopedBehavioralModel_not_possible_iff_asserts_one_eq_zero`, and
+      `compileFairProduct_falseAssertion_reachable_bad_iff_emptiness` /
+      `compileFairProduct_falseIntAssertion_reachable_bad_iff_emptiness`
+      connecting `l2s` emptiness (`viol := fun _ => True`), model vacuity,
+      vacuity transfer to all assertions (including unconfirmed/inconclusive
+      ones), and `assert [ !true ]` / `assert [ 1 = 0 ]`,
+    - `compiled_behavioral_l2s_emptiness_proves_not_possible` and
+      `compiled_behavioral_l2s_strengthened_emptiness_proves_not_possible`
+      proving `¬ Model.Possible ∅ ∧ ∀ a, Model.Asserts a` on `[Fintype O]`, and
+    - `compiled_behavioral_l2s_feasibility_certifies_possible` certifying
+      `Model.Possible ∅` (`HAS_RUN`) from a fair lasso on arbitrary (possibly
       infinite) state spaces.
   - Because `scopedBehavioralModel` fixes one identity pool `ids` and scope map
     `scopes`, these theorems establish properties for all infinite traces within
@@ -510,6 +563,35 @@ across [`TemporalTester.lean`](../Clafer/Behavioral/TemporalTester.lean) and
     `kInduction_proves_assertion`, `kInduction_proves_assertion_split`, and
     `bmc_certifies_counterexample`) remain available for custom base systems
     and trace domains.
+
+### Finite-state `l2s` for fixed-width bitvectors
+
+Because fixed-width bitvectors (`BitVec w`, formalized in
+[`BitVector.lean`](../Clafer/Behavioral/BitVector.lean)) carry the canonical
+bijection `equivFin : BitVec w ≃ Fin (2 ^ w)` (`instFintypeBitVec`,
+`card_bitVec : Fintype.card (BitVec w) = 2 ^ w`), any model whose observable
+state combines finite structural/Boolean slots with a finite indexed family of
+total or optional fixed-width bitvector registers is intrinsically finite-state.
+[`BitVectorVerification.lean`](../Clafer/Behavioral/BitVectorVerification.lean)
+formalizes this bridge without importing verification code into the pure
+`Clafer.Behavioral` entry point:
+
+- `BitVecObsState Slot widths` (`Slot × ((i : I) → Option (BitVec (widths i)))`)
+  and `TotalBitVecObsState Slot widths` (`Slot × ((i : I) → BitVec (widths i))`)
+  synthesize `Fintype` automatically (`card_bitVecObsState`,
+  `card_totalBitVecObsState`) with no explicit `--minint`/`--maxint` integer
+  bound assumptions.
+- `bitVecObs_l2sSystem_proves_fair_safety`,
+  `totalBitVecObs_l2sSystem_proves_fair_safety`,
+  `bitVecObs_l2sSystem_kInduction_proves_fair_safety`, and
+  `bitVecObs_compiled_behavioral_l2s_asserts` lift generalized Büchi `l2s` proof
+  soundness (`finite_l2sSystem_proves_fair_safety`,
+  `compiled_behavioral_l2s_asserts`) directly to bitvector-register observable
+  projections.
+- `bitVecObs_kInduction_complete`, `bitVecState_noRun_iff_noInitPath`, and
+  `totalBitVecState_noRun_iff_noInitPath` lift simple-path k-induction
+  completeness and bounded-horizon `NoInitPath` scenario completeness directly to
+  finite bitvector state spaces.
 
 ## Java-to-Lean correspondence obligations
 
@@ -532,7 +614,8 @@ kernel (verified instead via unit, differential, and corpus tests):
 | `SafetyAssertionCompiler` | `SafetySpec.compile_exact`, `SafetySpec.of*_holds_iff`, `SafetyDuality` | Deterministic past-monitor lowering for safety truth and strict definedness (`Defined`/`Truth` split, including `alive`-guarded `finally` death transitions) plus upfront `isStateLocal` gating before invoking callbacks. |
 | `KInductionChecker` + `CandidateInvariantSynthesizer` | `kInduction_obs_sound`, `kInduction_strengthened`, `compiled_behavioral_scenario_not_possible`, `bmc_refutes_of_lassoSuffix` | Soundness of Z3 `Solver` `UNSAT` verdicts, Houdini 1-inductive subset filtering (each retained candidate verified 1-inductive before strengthening), simultaneous assertion shrinking, and lasso-certification model reconstruction. |
 | `SpacerChcChecker` | `Invariant` / `ReachInvariant` inductive-invariant soundness (`Refines.invariant`) | Exact translation of the 1-step Markov transition system (`init`, `trans`, `bad`) into universally quantified CHC rules for Z3 `Fixedpoint` (`engine=spacer`, `spacer.global=true`), and soundness of Z3 Spacer `UNSAT` proofs. |
-| `L2SChecker` (`L2SProduct`, `isProvablyFiniteState`) | `l2sSystem_reachable_bad_iff_fairLasso`, `compiled_behavioral_l2s_asserts`, `compiled_behavioral_l2s_counterexample` | Exact encoding of `L2SProduct` (`saved`, `savedObs`, `seenViol`, `seenFair`) and soundness of `isProvablyFiniteState()` (verifying that no unbounded `String`/`Real`/`Double` slot exists and every live `Int`/`Decimal` reference slot is bounded into a finite discrete box by a base-system 1-inductive invariant before allowing `PROVED` via `l2s`). |
+| `L2SChecker` (`L2SProduct`, `isProvablyFiniteState`, lemma strengthening, emptiness/feasibility) | `l2sSystem_reachable_bad_iff_fairLasso`, `compiled_behavioral_l2s_asserts`, `compiled_behavioral_l2s_strengthened_asserts`, `compiled_behavioral_l2s_strengthened_by_assertion_asserts`, `compiled_behavioral_l2s_counterexample`, `compiled_behavioral_l2s_emptiness_proves_not_possible`, `compiled_behavioral_l2s_feasibility_certifies_possible`, `vacuous_asserts_all`, `bitVecObs_l2sSystem_proves_fair_safety`, `bitVecObs_compiled_behavioral_l2s_asserts` | Exact encoding of `L2SProduct` (`saved`, `savedObs`, `seenViol`, `seenFair`), ensuring every strengthening lemma applied to `cur`/`saved` is a proved invariant respecting `sameObservableState` (observable quotient congruence), and gating `PROVED` / `NO_RUN` emptiness verdicts strictly by `isProvablyFiniteState()` (verifying that no unbounded `String`/`Real`/`Double` slot exists, every live `Int`/`Decimal` reference slot is bounded into a finite discrete box by a base-system 1-inductive invariant, and recognizing fixed-width `bv<w>` slots as intrinsically finite without `--minint`/`--maxint` bounds) while permitting `HAS_RUN` / counterexample certification on arbitrary state spaces. |
+| `BitVec` + `NumericEncoding` + `ExpressionEncoder` (`bv<w>`) | `BitVector.Realization.extract`, `BitVector.Binary.apply`, `BitVector.Compare`, `BitVector.sliceChecked`/`concat`/`zextChecked`/`sextChecked`, `BitVector.Fold.evalBV`, `BitVector.Extreme.selectBV` | Enforcing positive widths `1 ≤ w ≤ 65536`, strict exact-singleton extraction matching [D3](behavioral-profile.md#decisions-requiring-contract-review) strict partiality and historical `IntegerRealization.extract` (without behavioral integer-set empty-to-0 coercion adopted under [D3](behavioral-profile.md#decisions-requiring-contract-review)/[S11](behavioral-structure.md#source-dispositions-and-downstream-obligations)), explicit `y ≠ 0#w` definedness guards on `bvudiv`/`bvurem`/`bvsdiv`/`bvsrem` (rather than exposing SMT-LIB2 total zero-divisor values), `ValidSlice`/`ValidExtend` width checks, unsigned modulo-`w` rotate counts (accounting for the non-power-of-2 negative-count boundary), `literalFits` range checks, wrapping folds, and unsigned extrema. |
 
 ## Explicit boundaries and future work
 
@@ -547,8 +630,17 @@ kernel (verified instead via unit, differential, and corpus tests):
    **unsound for proving liveness**:
    [`KInductionExamples.lean`](../Clafer/Behavioral/KInductionExamples.lean)
    kernel-checks `l2s_unsound_on_infinite_state` (`x₀ = 0`, `x' = x + 1`,
-   property `F (x < 0)`), where no bad lasso exists yet the property fails.
-   Downstream backends must gate `l2s` proofs strictly to finite-state models.
+   property `F (x < 0)`), where no bad lasso exists yet the property fails, and
+   [`L2SStrengtheningExamples.lean`](../Clafer/Behavioral/L2SStrengtheningExamples.lean)
+   kernel-checks `counter_l2s_emptiness_unsound_infinite` (`l2s` emptiness with
+   `viol = True` finds no lasso on `counterTS` despite `HasFairRun`).
+   Downstream backends must gate `l2s` proofs and `NO_RUN` emptiness verdicts
+   strictly to finite-state models, and must ensure every `l2s` strengthening
+   lemma `L` is both a fair-run invariant and `obs`-respecting (violating
+   either breaks `FairObsCongruence` / `SimpleStepObs` or drops valid runs,
+   kernel-checked by `hiddenInv_restrict_breaks_fairObsCongruence`,
+   `nonObsRespecting_breaks_simpleStepObs`, and
+   `nonInvariant_restrict_l2s_unsound`).
 2. **Scenario impossibility on infinite state spaces (`NoInitPath` boundary):**
    While `noRun_of_noInitPath` is universally sound and
    `finite_noRun_iff_noInitPath` is complete on finite state spaces, an
@@ -602,6 +694,23 @@ kernel (verified instead via unit, differential, and corpus tests):
   (`compiled_adsDecel_oneStep_asserts`, `adsDecelTrace_satisfies_model`,
   `adsDecel_concrete_steps_and_absent_speed`, `oneStep_t2_cancellation_and_next_imp`,
   `oneStep_nested_all_let_ite_two_element`).
+- [`L2SStrengtheningExamples.lean`](../Clafer/Behavioral/L2SStrengtheningExamples.lean)
+  and [`tests/behavioral_k_induction.lean`](../tests/behavioral_k_induction.lean)
+  kernel-check lemma-strengthened `l2s` proofs (`strengthenTS_strengthened_l2s_proves`,
+  `savedOkTS_strengthened_l2s_k1_proves`) vs. plain `l2s` 1-induction failure
+  (`strengthenTS_plain_l2s_step1_fails`), infinite-state strengthened
+  counterexample certification without `L` invariance
+  (`infBranchTS_strengthened_certifies_fair_counterexample`), the non-`obs`-respecting
+  and non-invariant strengthening boundaries
+  (`hiddenInv_restrict_breaks_fairObsCongruence`,
+  `nonObsRespecting_breaks_simpleStepObs`, `nonInvariant_restrict_l2s_unsound`),
+  unbounded `l2s` emptiness (`NO_RUN`) where all finite prefixes are satisfiable
+  (`vacuousFairTS_no_fair_run_despite_all_prefixes`), infinite-state `HAS_RUN`
+  feasibility (`feasibleInfTS_emptiness_certifies_hasFairRun`), the infinite-state
+  emptiness boundary (`counter_l2s_emptiness_unsound_infinite`), and end-to-end
+  compiled `scopedBehavioralModel` witnesses (`compiled_vacModel_emptiness_and_vacuity`,
+  `compiled_feasibleModel_possible`, `compiled_feasibleModel_strengthened_l2s_proves_always_not_atom`,
+  `compiled_ads_vacuity_iff_one_eq_zero`).
 - [`CapacityBoundsExamples.lean`](../Clafer/Behavioral/CapacityBoundsExamples.lean)
   and [`tests/behavioral_capacity_bounds.lean`](../tests/behavioral_capacity_bounds.lean)
   kernel-check ADS-5 static `final`-chain capacity, saturated and slack
@@ -612,6 +721,13 @@ kernel (verified instead via unit, differential, and corpus tests):
   observability (`cap2_leaf_collapse_and_identity_observability_boundary`), and
   Boundary B `K > S` global-scope omission
   (`cap2_drop_global_scope_unsound_when_K_gt_S`).
+- [`BitVectorExamples.lean`](../Clafer/Behavioral/BitVectorExamples.lean) and
+  [`tests/behavioral_bitvector.lean`](../tests/behavioral_bitvector.lean)
+  kernel-check finite-state `l2s` liveness over wrapping `BitVec w` counters
+  (`bvWrapCounter_l2s_never_bad`, `bvWrapCounter_reaches_allOnes`,
+  `bv4Counter_reaches_15_via_l2s`) and bounded-horizon `NoInitPath 16`
+  termination over `BitVec 4` (`bv4StrictDec_noInitPath16`, `bv4StrictDec_noRun`)
+  without requiring explicit integer bounds.
 - [`SymmetryBreakingExamples.lean`](../Clafer/Behavioral/SymmetryBreakingExamples.lean)
   and [`tests/behavioral_symmetry_breaking.lean`](../tests/behavioral_symmetry_breaking.lean)
   kernel-check Mechanism 1 static `final` disjoint-slice partitioning and
