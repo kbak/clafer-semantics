@@ -1013,6 +1013,77 @@ def check_behavioral_filtered_aggregate(command, environment, out):
     run_slice(BEHAVIORAL_FILTERED_AGGREGATE_SPEC, command, environment, out)
 
 
+BEHAVIORAL_BITVECTOR_SPEC = SliceSpec(
+    name='behavioral_bitvector',
+    label='Clafer/Behavioral/BitVector fixed-width bitvectors, D3 strict partiality, wrapping folds and rotate boundaries',
+    directory='Clafer/Behavioral/BitVector',
+    modules=(
+        'BitVector.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'of_nat_to_nat',
+        'of_int_to_int',
+        'extract_empty_none',
+        'extract_singleton',
+        'extract_pair_none',
+        'extract_empty_contrasts_int_coerce',
+        'bv4_not_not',
+        'bv4_and_comm',
+        'bv4_or_comm',
+        'bv4_xor_comm',
+        'bv4_xor_self',
+        'bv4_add_comm',
+        'bv4_add_zero_r',
+        'bv4_sub_self',
+        'bv4_mul_comm',
+        'bv4_mul_one_r',
+        'bv4_shl_ge4',
+        'bv4_lshr_ge4',
+        'bv4_ashr_ge4',
+        'bv4_rotr_rotl',
+        'bv4_rotl_rotr',
+        'bv4_udiv_zero_none',
+        'bv4_urem_zero_none',
+        'bv4_sdiv_zero_none',
+        'bv4_srem_zero_none',
+        'bv4_sdiv_int_min_neg_one',
+        'bv4_srem_int_min_neg_one',
+        'fold_sum_empty',
+        'fold_prod_empty',
+        'extreme_min_empty_extract_none',
+        'candidate_udiv_zero_none',
+        'candidate_extract_empty_none',
+        'observations',
+    ),
+    expected=[1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1],
+    mutated=[1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1],
+    mutation_file='Clafer/Behavioral/BitVector/Candidate.bend',
+    mutation_before='    case True{}: None{}',
+    mutation_after='    case True{}: Some{BV.all_ones()}',
+    mutation_location='candidate_udiv_zero_none',
+    lean_oracle='tests/bend_behavioral_bitvector_comparison.lean',
+    mutant_files=(
+        'BitVector.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{BitVector,BitVectorVerification,BitVectorExamples}',
+)
+
+
+# [utest->req~behavioral-reference-atoms~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_bitvector(command, environment, out):
+    run_slice(BEHAVIORAL_BITVECTOR_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
@@ -1031,6 +1102,7 @@ SLICES = (
     check_behavioral_capacity_bounds,
     check_behavioral_k_induction,
     check_behavioral_filtered_aggregate,
+    check_behavioral_bitvector,
 )
 
 

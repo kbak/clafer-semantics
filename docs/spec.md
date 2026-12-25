@@ -659,6 +659,33 @@ atoms have neither source polarity at active observations. Do not infer presence
 from every arithmetic comparison or promise elimination of unrelated trace
 symmetries.
 
+Extend primitive behavioral observations with fixed-width bitvectors (`bv<w>`,
+`w ≥ 1`) in [`BitVector`](../Clafer/Behavioral/BitVector.lean) while keeping
+unbounded mathematical integers unchanged: explicit finite bitvector realizations
+(`BitVec w ≃ Fin (2 ^ w)`), strict exact-singleton scalar extraction matching
+[D3](behavioral-profile.md#decisions-requiring-contract-review) strict
+partiality and historical `IntegerRealization.extract` without empty-to-zero or
+multi-element coercion (explicitly contrasted with behavioral integer-set
+coercion `IntegerObservation.coerce` adopted under
+[D3](behavioral-profile.md#decisions-requiring-contract-review)/[S11](behavioral-structure.md#source-dispositions-and-downstream-obligations)),
+same-width modular wrapping arithmetic, bitwise operators, total SMT-LIB2
+shifts (including sign-bit preservation `ashr_msb` and in-range/overshift
+witnesses), modulo-`w` rotates (proving inverse/period laws and the
+non-power-of-2 negative-count boundary on `bv6`),
+[D3](behavioral-profile.md#decisions-requiring-contract-review) strict partial
+`udiv`/`urem`/`sdiv`/`srem` returning undefined at divisor zero (contrasted
+with SMT-LIB2 total `bvudiv`/`bvurem`/`bvsdiv`/`bvsrem` and defined wrapping
+`sdiv INT_MIN (-1)`, with truncated-division agreement `sdiv_eq_ofInt_tdiv` and
+`sdiv_toInt`), unsigned/signed comparisons, width-changing
+`slice`/`concat`/`zext`/`sext` with width-checked wrappers
+(`ValidSlice`/`ValidExtend`, `sliceChecked`/`zextChecked`/`sextChecked`) and
+strict `Option` evaluation helpers (`*Eval`), integer conversions (`toUInt`,
+`toSInt`, `ofInt`, biconditional `literalFits_exact`), wrapping
+occurrence-indexed folds (`sum`/`product`), and unsigned `min`/`max` extrema
+whose empty result stays defined empty and fails strict extraction. Provide
+kernel-checked Lean witnesses and a Bend 2 companion slice with BendTT proofs,
+zero-divisor mutation gate, and direct Lean oracle comparison.
+
 Covers:
 - `intent~formalization-foundation~1`
 
@@ -1331,6 +1358,14 @@ meanings:
   `WithinScope` check (and proving that check redundant whenever `K ≤ S`), and
   witness the exact soundness boundaries for identity-observing formulas
   (Boundary A) and dropping the global check when `K > S` (Boundary B).
+- **Finite-state `l2s` and bounded-prefix completeness for fixed-width bitvectors:**
+  lift `BitVec w ≃ Fin (2 ^ w)` to observable projections combining finite
+  structural/Boolean slots with finite indexed families of total or optional
+  fixed-width bitvector registers (`BitVectorVerification`), proving that
+  generalized Büchi `l2s` safety/liveness soundness, simple-path k-induction
+  completeness, and `NoInitPath` scenario completeness apply soundly without
+  requiring explicit `--minint`/`--maxint` integer bounds, with kernel-checked
+  `BitVec w` / `BitVec 4` wrapping-counter `l2s` and `NoInitPath 16` witnesses.
 
 Follow the [k-induction contract](behavioral-k-induction.md).
 
