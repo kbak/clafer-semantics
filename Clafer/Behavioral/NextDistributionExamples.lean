@@ -25,6 +25,12 @@ Covers:
    counting barrier) and constant `.truth` under negative polarity.
 7. Past-disjunct factoring (`p || X a ↔ !p => X a`) and `initially` `+`/`-`
    overlap vs. `IsClassicalPast` disjointness inside `ite`.
+8. Frame-constant always-defined `letSet` lifting across `X` and `G` (surviving
+   and dying parent, both source signs), contrasting with mutable/partial `let`.
+9. Occurrence-bag (`occurrencesOf`) preservation under frame-constant `letOcc`
+   lifting vs. dropped-occurrences (`1 ++ 1`: `sum = 2` vs `1`; `2 ++ 2`:
+   `product = 4` vs `2`) and leaked-shadowing (`let s = (1 ++ 1)` shadowed by
+   `let s = 5` or `all s : {5}`: hygienic `5` vs leaked `2`).
 -/
 
 @[expose] public section
@@ -431,5 +437,188 @@ theorem past_disjunct_and_initially_overlap_witness :
       hprev_cl machine 1,
     Formula.or_next_iff_implies_next cycling (.ofTotal atZeroAndNever)
       (.previous (.atom true)) (.atom false) true machine 1⟩
+
+/-! ## 8. Frame-constant always-defined `letSet` lifting over `X` and `G` -/
+
+-- [utest->req~behavioral-environments~1]
+-- [utest->req~behavioral-formula-denotation~1]
+-- [utest->req~behavioral-reference-atoms~1]
+/-- Frame-constant always-defined `letSet` lifting witness on `cycling`:
+for `partialQMissingAt2` (whose domain is constantly `some {5}` across all
+environments and times), `letSet () (X a)` ↔ `X (letSet () a)` and
+`letSet () (G a)` ↔ `G (letSet () a)` hold strictly in BOTH source signs on
+both a surviving parent (`machine`, `t = 0`) and a dying parent (`source`,
+`t = 1 → 2` where `q` is even undefined at `t = 2`). -/
+theorem frameConstant_letSet_next_and_always_witness :
+    Formula.FrameConstantDomain (n := 0) partialQMissingAt2 () {(5 : Fin 8)} ∧
+    (∀ s,
+      (Formula.letSet () (.next (.atom true)) : TwoF 0).Satisfies
+          cycling partialQMissingAt2 s machine 0 ↔
+        (Formula.next (.letSet () (.atom true)) : TwoF 0).Satisfies
+          cycling partialQMissingAt2 s machine 0) ∧
+    (∀ s,
+      (Formula.letSet () (.next (.atom false)) : TwoF 0).Satisfies
+          cycling partialQMissingAt2 s source 1 ∧
+      (Formula.next (.letSet () (.atom false)) : TwoF 0).Satisfies
+          cycling partialQMissingAt2 s source 1) ∧
+    (∀ s,
+      (Formula.letSet () (.always (.atom true)) : TwoF 0).Satisfies
+          cycling (.ofTotal alwaysP_qBefore2) s machine 0 ↔
+        (Formula.always (.letSet () (.atom true)) : TwoF 0).Satisfies
+          cycling (.ofTotal alwaysP_qBefore2) s machine 0) ∧
+    (Formula.letSet () (.always (.atom true)) : TwoF 0).Satisfies
+        cycling (.ofTotal alwaysP_qBefore2) true machine 0 ∧
+    (Formula.always (.letSet () (.atom true)) : TwoF 0).Satisfies
+        cycling (.ofTotal alwaysP_qBefore2) true machine 0 := by
+  have hconstPart : Formula.FrameConstantDomain (n := 0) partialQMissingAt2 () {(5 : Fin 8)} :=
+    fun _ _ => rfl
+  have hconstTot : Formula.FrameConstantDomain (n := 0) (.ofTotal alwaysP_qBefore2) () {(5 : Fin 8)} :=
+    fun _ _ => rfl
+  have hdead (s : Bool) :
+      (Formula.next (.letSet () (.atom false)) : TwoF 0).Satisfies
+        cycling partialQMissingAt2 s source 1 :=
+    ⟨fun hp => absurd hp parent_source_gone_2, fun hp => absurd hp parent_source_gone_2⟩
+  have halw :
+      (Formula.always (.letSet () (.atom true)) : TwoF 0).Satisfies
+        cycling (.ofTotal alwaysP_qBefore2) true machine 0 := by
+    refine (Formula.total_agrees cycling alwaysP_qBefore2 _ true machine 0).mpr ?_
+    intro _ _ _
+    trivial
+  refine ⟨hconstPart,
+    fun s => Formula.frameConstant_letSet_next_satisfies_iff cycling partialQMissingAt2
+      () (.atom true) s {5} hconstPart machine 0,
+    fun s => ⟨(Formula.frameConstant_letSet_next_satisfies_iff cycling partialQMissingAt2
+        () (.atom false) s {5} hconstPart source 1).mpr (hdead s), hdead s⟩,
+    fun s => Formula.frameConstant_letSet_always_satisfies_iff cycling (.ofTotal alwaysP_qBefore2)
+      () (.atom true) s {5} hconstTot machine 0,
+    (Formula.frameConstant_letSet_always_satisfies_iff cycling (.ofTotal alwaysP_qBefore2)
+      () (.atom true) true {5} hconstTot machine 0).mpr halw,
+    halw⟩
+
+/-! ## 9. Occurrence-bag (`occurrencesOf`) preservation & shadowing hygiene witnesses -/
+
+/-- Three frame-constant occurrence-bearing RHSs for concrete witnesses:
+- `0`: `1 ++ 1` (`val = [1]`, `occ = some [1, 1]`)
+- `1`: `2 ++ 2` (`val = [2]`, `occ = some [2, 2]`)
+- `2`: scalar `5` / quantifier domain `{5}` (`val = [5]`, `occ = none`) -/
+def constOccObs : OccObservation Nat String where
+  rhs d _ _ :=
+    match d with
+    | 0 => some ⟨dedupBag [1, 1], some [1, 1]⟩
+    | 1 => some ⟨dedupBag [2, 2], some [2, 2]⟩
+    | _ => some ⟨[5], none⟩
+
+-- [utest->req~behavioral-environments~1]
+-- [utest->req~behavioral-integer-aggregates~1]
+/-- Occurrence-bag preservation & dropped-occurrences boundary witness:
+1. Frame-constant `let s = (1 ++ 1)` lifted across `X` and `G` preserves BOTH
+   `1 ∈ s` and `sum s = 2` on `cycling` (surviving parent `machine` and dying
+   parent `source`), agreeing with `Aggregate.Fold.sum.eval` (`some 2`).
+2. Dropping `occurrencesOf` collapses `sum s` from `2` to `1` (and `product` on
+   `2 ++ 2` from `4` to `2`). -/
+theorem letOcc_preservation_and_dropped_witness :
+    let b11 : OccBinding := ⟨dedupBag [1, 1], some [1, 1]⟩
+    let body : OccFormula Nat String := .and (.query (.mem "s" 1)) (.query (.sumEq "s" 2))
+    FrameConstantOcc constOccObs 0 b11 ∧
+    Aggregate.Fold.sum.eval (Set.univ : Set (Fin [1, 1].length))
+      (fun i => some ([1, 1].get i)) = some 2 ∧
+    (OccFormula.letOcc "s" 0 (.next body)).Satisfies (cycling.ParentPresent 1) constOccObs
+        true OccEnv.empty 0 ∧
+    (OccFormula.next (.letOcc "s" 0 body)).Satisfies (cycling.ParentPresent 1) constOccObs
+        true OccEnv.empty 0 ∧
+    (∀ s,
+      (OccFormula.letOcc "s" 0 (.always body)).Satisfies (cycling.ParentPresent 1) constOccObs
+          s OccEnv.empty 0 ↔
+        (OccFormula.always (.letOcc "s" 0 body)).Satisfies (cycling.ParentPresent 1) constOccObs
+          s OccEnv.empty 0) ∧
+    ((OccEnv.empty.bind "s" b11).querySum "s" = some 2 ∧
+     (OccEnv.empty.bindDropOcc "s" b11).querySum "s" = some 1 ∧
+     (OccEnv.empty.bind "s" b11).querySum "s" ≠
+       (OccEnv.empty.bindDropOcc "s" b11).querySum "s") ∧
+    ((OccEnv.empty.bind "s" ⟨dedupBag [2, 2], some [2, 2]⟩).queryProduct "s" = some 4 ∧
+     (OccEnv.empty.bindDropOcc "s" ⟨dedupBag [2, 2], some [2, 2]⟩).queryProduct "s" = some 2) := by
+  have hconst : FrameConstantOcc constOccObs 0 ⟨dedupBag [1, 1], some [1, 1]⟩ :=
+    fun _ _ => rfl
+  have hsum : Aggregate.Fold.sum.eval (Set.univ : Set (Fin [1, 1].length))
+      (fun i => some ([1, 1].get i)) = some 2 := by
+    simpa [bagSum] using bagSum_eq_aggregate_fold [1, 1]
+  have hbodySat :
+      (OccFormula.letOcc "s" 0
+        (.next (.and (.query (.mem "s" 1)) (.query (.sumEq "s" 2))))).Satisfies
+        (cycling.ParentPresent 1) constOccObs true OccEnv.empty 0 := by
+    refine ⟨⟨⟨dedupBag [1, 1], some [1, 1]⟩, rfl, fun _ => ?_⟩, fun _ => ?_⟩
+    · refine ⟨⟨(1 : Int) ∈ dedupBag [1, 1], ?_⟩, ⟨bagSum [1, 1] = 2, ?_⟩⟩
+      · simp [OccQuery.eval, OccEnv.bind]
+      · simp [OccQuery.eval, OccEnv.querySum, OccEnv.bind]
+    · constructor
+      · simp [OccFormula.denote, polarity, OccQuery.eval, OccEnv.bind, dedupBag]
+      · simp [OccFormula.denote, polarity, OccQuery.eval, OccEnv.querySum, OccEnv.bind, bagSum]
+  have hdrop := let_dropped_occurrences_sum_boundary (OccEnv.empty : OccEnv String) "s"
+  have hdropP := let_dropped_occurrences_product_boundary (OccEnv.empty : OccEnv String) "s"
+  have hsound (s : Bool) := frameConstant_letOcc_sound (cycling.ParentPresent 1) constOccObs
+    "s" 0 ⟨dedupBag [1, 1], some [1, 1]⟩ hconst
+    (.and (.query (.mem "s" 1)) (.query (.sumEq "s" 2))) s OccEnv.empty 0
+  refine ⟨hconst, hsum, hbodySat, (hsound true).2.2.1.mp hbodySat,
+    fun s => (hsound s).2.2.2,
+    ⟨hdrop.2.2.2.2.2.1, hdrop.2.2.2.2.2.2.1, hdrop.2.2.2.2.2.2.2⟩,
+    ⟨hdropP.2.2.1, hdropP.2.2.2.1⟩⟩
+
+-- [utest->req~behavioral-environments~1]
+-- [utest->req~behavioral-integer-aggregates~1]
+/-- Shadowing hygiene vs. leaked-occurrences counterexample witness:
+under outer `let s = (1 ++ 1)` (`occ = some [1, 1]`) shadowed by inner
+`let s = 5` OR inner `all s : {5}` (`val = [5], occ = none`):
+1. Hygienic shadowing clears `occEnv "s"` so `sum s = 5` (both in `OccEnv`
+   directly and inside `OccFormula.letOcc "s" 0 (quantAll "s" 2 (sum s = 5))`,
+   including when lifted across `X`).
+2. Leaked shadowing (`bindLeakOcc`) updates `valEnv "s"` to `[5]` while leaving
+   stale `occEnv "s" = some [1, 1]`, evaluating `sum s` to `2 ≠ 5`. -/
+theorem letOcc_shadow_hygiene_and_leak_witness :
+    let bOuter : OccBinding := ⟨dedupBag [1, 1], some [1, 1]⟩
+    let envGood := (OccEnv.empty.bind "s" bOuter).bind "s" ⟨[5], none⟩
+    let envLeak := (OccEnv.empty.bind "s" bOuter).bindLeakOcc "s" [5]
+    (envGood.occEnv "s" = none ∧ envGood.querySum "s" = some 5) ∧
+    (envLeak.valEnv "s" = some [5] ∧ envLeak.occEnv "s" = some [1, 1] ∧
+     envLeak.querySum "s" = some 2 ∧ envLeak.querySum "s" ≠ some 5) ∧
+    (OccFormula.letOcc "s" 0 (.quantAll "s" 2 (.query (.sumEq "s" 5)))).Satisfies
+        (cycling.ParentPresent 1) constOccObs true OccEnv.empty 0 ∧
+    ((OccFormula.letOcc "s" 0 (.next (.quantAll "s" 2 (.query (.sumEq "s" 5))))).Satisfies
+        (cycling.ParentPresent 1) constOccObs true OccEnv.empty 0 ∧
+     (OccFormula.next (.letOcc "s" 0 (.quantAll "s" 2 (.query (.sumEq "s" 5))))).Satisfies
+        (cycling.ParentPresent 1) constOccObs true OccEnv.empty 0) := by
+  have hsh := let_shadow_leaked_occurrences_boundary (OccEnv.empty : OccEnv String) "s"
+  have hconst : FrameConstantOcc constOccObs 0 ⟨dedupBag [1, 1], some [1, 1]⟩ :=
+    fun _ _ => rfl
+  have hquant :
+      (OccFormula.letOcc "s" 0 (.quantAll "s" 2 (.query (.sumEq "s" 5)))).Satisfies
+        (cycling.ParentPresent 1) constOccObs true OccEnv.empty 0 := by
+    refine ⟨⟨⟨dedupBag [1, 1], some [1, 1]⟩, rfl, ⟨⟨[5], none⟩, rfl, fun v hv => ?_⟩⟩, ?_⟩
+    · simp only [List.mem_singleton] at hv
+      subst hv
+      exact ⟨dedupSum [5] = 5, by simp [OccQuery.eval, OccEnv.querySum, OccEnv.bind]⟩
+    · simp only [OccFormula.denote, constOccObs, ↓reduceIte, List.mem_singleton]
+      intro v hv
+      subst hv
+      simp [polarity, OccQuery.eval, OccEnv.querySum, OccEnv.bind,
+        dedupSum, dedupBag, bagSum]
+  have hnextLhs :
+      (OccFormula.letOcc "s" 0 (.next (.quantAll "s" 2 (.query (.sumEq "s" 5))))).Satisfies
+        (cycling.ParentPresent 1) constOccObs true OccEnv.empty 0 := by
+    refine ⟨⟨⟨dedupBag [1, 1], some [1, 1]⟩, rfl, fun _ =>
+        ⟨⟨[5], none⟩, rfl, fun v hv => ?_⟩⟩, fun _ => ?_⟩
+    · simp only [List.mem_singleton] at hv
+      subst hv
+      exact ⟨dedupSum [5] = 5, by simp [OccQuery.eval, OccEnv.querySum, OccEnv.bind]⟩
+    · simp only [OccFormula.denote, constOccObs, ↓reduceIte, List.mem_singleton]
+      intro v hv
+      subst hv
+      simp [polarity, OccQuery.eval, OccEnv.querySum, OccEnv.bind,
+        dedupSum, dedupBag, bagSum]
+  have hnextRhs :=
+    (OccFormula.frameConstant_letOcc_next_satisfies_iff (cycling.ParentPresent 1) constOccObs
+      "s" 0 ⟨dedupBag [1, 1], some [1, 1]⟩ hconst
+      (.quantAll "s" 2 (.query (.sumEq "s" 5))) true OccEnv.empty 0).mp hnextLhs
+  refine ⟨⟨hsh.1, hsh.2.2.1⟩, ⟨hsh.2.2.2.2.1, hsh.2.2.2.2.2.1, hsh.2.2.2.2.2.2.2.1, hsh.2.2.2.2.2.2.2.2⟩,
+    hquant, ⟨hnextLhs, hnextRhs⟩⟩
 
 end Clafer.Behavioral.NextDistributionExamples

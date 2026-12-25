@@ -48,6 +48,9 @@ run_cmd do
 #check Clafer.Behavioral.Formula.extractCommonNext_satisfies_iff
 #check Clafer.Behavioral.Formula.extractNextDepth_satisfies_iff
 #check Clafer.Behavioral.Formula.past_polarity_cover
+#check Clafer.Behavioral.Formula.frameConstant_letSet_next_satisfies_iff
+#check Clafer.Behavioral.Formula.frameConstant_letSet_always_satisfies_iff
+#check Clafer.Behavioral.frameConstant_letOcc_sound
 #check Clafer.Behavioral.Formula.satisfies_iff_lowered
 #check Clafer.Behavioral.StaticObservation.signed_atom_agrees
 #check Clafer.Behavioral.Initializers.Legacy.default_rejected

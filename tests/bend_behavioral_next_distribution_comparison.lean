@@ -39,7 +39,13 @@ def observations : List Nat :=
     -- 10. Constant `.truth` negative-polarity boundary under parent death
     accept raw_counting_barrier_and_truth_boundaries.2.2,
     -- 11. `initially` `+`/`-` overlap at `¬ Starts` vs `previous` disjointness and `p || X a ↔ !p => X a`
-    accept past_disjunct_and_initially_overlap_witness
+    accept past_disjunct_and_initially_overlap_witness,
+    -- 12. Frame-constant always-defined `letSet` lifting over `X` and `G` (surviving & dying parent, both signs)
+    accept frameConstant_letSet_next_and_always_witness,
+    -- 13. Occurrence-bag preservation (`let s = 1 ++ 1`, `sum = 2`) vs dropped `occurrencesOf` (`1`) & product (`4` vs `2`)
+    accept letOcc_preservation_and_dropped_witness,
+    -- 14. Shadowing hygiene (`let s = 1 ++ 1` shadowed by `let s = 5` / `all s : {5}`): hygienic `5` vs leaked `2`
+    accept letOcc_shadow_hygiene_and_leak_witness
   ]
 
 def main : IO Unit :=

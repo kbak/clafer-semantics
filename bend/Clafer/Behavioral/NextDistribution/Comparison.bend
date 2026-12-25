@@ -1,12 +1,13 @@
 import Base
 import ../../../Common/Logic.bend as Logic
 import ../../../Common/Nat.bend as NatLib
+import ../../../Common/Int.bend as IntLib
 import ./NextDistribution.bend as ND
 import ./Examples.bend as Examples
 import ./Candidate.bend as Candidate
 
 # Direct Bend observation vector compared 1-to-1 against canonical Lean 4 oracle
-# `tests/bend_behavioral_next_distribution_comparison.lean` (12 observations).
+# `tests/bend_behavioral_next_distribution_comparison.lean` (15 observations).
 
 def is_none_form(+m: Maybe<&2, ND.Form>) -> Bool:
   match m:
@@ -159,10 +160,64 @@ def obs_11() -> Nat:
         Bool.and(ite_ok,
           Bool.and(Bool.not(Bool.and(pt, pf)), or_eq)))))
 
+# 12. Frame-constant always-defined `letSet` lifting over `X` and `G` (surviving
+#     and dying parent, both source signs).
+def obs_12() -> Nat:
+  +tr_surv: ND.Trace = Examples.always_p_q_before2_trace()
+  +tr_dead: ND.Trace = Examples.const_let_parent_death_trace()
+  +fx_l: ND.Form = ND.FLetDom{ND.FNext{ND.FAtomP{}}}
+  +fx_r: ND.Form = ND.FNext{ND.FLetDom{ND.FAtomP{}}}
+  +fq_l: ND.Form = ND.FLetDom{ND.FNext{ND.FAtomQ{}}}
+  +fq_r: ND.Form = ND.FNext{ND.FLetDom{ND.FAtomQ{}}}
+  +fg_l: ND.Form = ND.FLetDom{ND.FAlways{ND.FAtomP{}}}
+  +fg_r: ND.Form = ND.FAlways{ND.FLetDom{ND.FAtomP{}}}
+  +sx_t: Bool = Logic.bool_eq(ND.eval_sat(fx_l, tr_surv, Nil{}, 0n, True{}),
+                  ND.eval_sat(fx_r, tr_surv, Nil{}, 0n, True{}))
+  +sx_f: Bool = Logic.bool_eq(ND.eval_sat(fx_l, tr_surv, Nil{}, 0n, False{}),
+                  ND.eval_sat(fx_r, tr_surv, Nil{}, 0n, False{}))
+  +dx_t: Bool = Bool.and(ND.eval_sat(fq_l, tr_dead, Nil{}, 1n, True{}),
+                  ND.eval_sat(fq_r, tr_dead, Nil{}, 1n, True{}))
+  +dx_f: Bool = Bool.and(ND.eval_sat(fq_l, tr_dead, Nil{}, 1n, False{}),
+                  ND.eval_sat(fq_r, tr_dead, Nil{}, 1n, False{}))
+  +sg_t: Bool = Bool.and(ND.eval_sat(fg_l, tr_surv, Nil{}, 0n, True{}),
+                  ND.eval_sat(fg_r, tr_surv, Nil{}, 0n, True{}))
+  +sg_f: Bool = Logic.bool_eq(ND.eval_sat(fg_l, tr_surv, Nil{}, 0n, False{}),
+                  ND.eval_sat(fg_r, tr_surv, Nil{}, 0n, False{}))
+  Logic.bool_to_nat(
+    Bool.and(sx_t, Bool.and(sx_f, Bool.and(dx_t, Bool.and(dx_f, Bool.and(sg_t, sg_f))))))
+
+# 13. Occurrence-bag preservation (`let s = 1 ++ 1`, `sum = 2`) vs dropped
+#     `occurrencesOf` (`1`), and `product [2, 2]` (`4` vs `2`).
+def obs_13() -> Nat:
+  +e_good1: ND.OccEnv = ND.oenv_bind(ND.oenv_empty(), 0n, Examples.occ_bind_one_plus_one())
+  +e_drop1: ND.OccEnv = ND.oenv_bind_drop_occ(ND.oenv_empty(), 0n, Examples.occ_bind_one_plus_one())
+  +e_good2: ND.OccEnv = ND.oenv_bind(ND.oenv_empty(), 0n, Examples.occ_bind_two_plus_two())
+  +e_drop2: ND.OccEnv = ND.oenv_bind_drop_occ(ND.oenv_empty(), 0n, Examples.occ_bind_two_plus_two())
+  +s_ok: Bool = IntLib.maybe_int_eq(ND.oenv_query_sum(e_good1, 0n), Some{IntLib.of_nat(2n)})
+  +s_bad: Bool = IntLib.maybe_int_eq(ND.oenv_query_sum(e_drop1, 0n), Some{IntLib.of_nat(1n)})
+  +p_ok: Bool = IntLib.maybe_int_eq(ND.oenv_query_product(e_good2, 0n), Some{IntLib.of_nat(4n)})
+  +p_bad: Bool = IntLib.maybe_int_eq(ND.oenv_query_product(e_drop2, 0n), Some{IntLib.of_nat(2n)})
+  Logic.bool_to_nat(Bool.and(s_ok, Bool.and(s_bad, Bool.and(p_ok, p_bad))))
+
+# 14. Shadowing hygiene (`let s = 1 ++ 1` shadowed by inner `let s = 5` / `all s : {5}`):
+#     hygienic binding clears outer `occurrencesOf` -> `sum = 5`;
+#     leaked shadowing leaves outer `occurrencesOf` -> `sum = 2 != 5`.
+def obs_14() -> Nat:
+  +e_outer: ND.OccEnv = ND.oenv_bind(ND.oenv_empty(), 0n, Examples.occ_bind_one_plus_one())
+  +e_good: ND.OccEnv = ND.oenv_bind(e_outer, 0n, Examples.occ_bind_five())
+  +e_leak: ND.OccEnv = ND.oenv_bind_leak_occ(e_outer, 0n, [IntLib.of_nat(5n)])
+  +g_ok: Bool = IntLib.maybe_int_eq(ND.oenv_query_sum(e_good, 0n), Some{IntLib.of_nat(5n)})
+  +l_bad: Bool = IntLib.maybe_int_eq(ND.oenv_query_sum(e_leak, 0n), Some{IntLib.of_nat(2n)})
+  +diff: Bool = Bool.not(IntLib.maybe_int_eq(ND.oenv_query_sum(e_good, 0n), ND.oenv_query_sum(e_leak, 0n)))
+  Logic.bool_to_nat(Bool.and(g_ok, Bool.and(l_bad, diff)))
+
 # [utest->req~behavioral-formula-denotation~1]
 # [utest->req~behavioral-signed-normalization~1]
 # [utest->req~behavioral-reference-atoms~1]
 # [utest->req~behavioral-past-formulas~1]
+# [utest->req~behavioral-environments~1]
+# [utest->req~behavioral-integer-aggregates~1]
 def main() -> List<&2, Nat>:
   [obs_00(), obs_01(), obs_02(), obs_03(), obs_04(), obs_05(),
-   obs_06(), obs_07(), obs_08(), obs_09(), obs_10(), obs_11()]
+   obs_06(), obs_07(), obs_08(), obs_09(), obs_10(), obs_11(),
+   obs_12(), obs_13(), obs_14()]

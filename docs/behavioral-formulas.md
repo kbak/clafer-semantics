@@ -414,6 +414,49 @@ in both signs and preserve strict D3 definedness (`P (t + 1) → Da ∧ Db`).
     `let` domain at `t` fails strict D3 definedness even when `X` cancels at
     `t + 1` (`letSet_next_partial_defined_boundary`), and mixed `F p || X q`
     diverges from `X (F p || q)` (`eventually_or_next_ne`).
+- **Frame-constant always-defined `letSet` lifting and occurrence-bag (`occurrencesOf`) hygiene:**
+  - When a `letSet` domain is **frame-constant and always-defined**
+    (`FrameConstantDomain O d S`, i.e., `∀ ρ t, O.domain d ρ t = some S`, or
+    pointwise `FrameConstantDomainAt O d ρ S`), `letSet d (X a)` ↔ `X (letSet d a)`,
+    `letSet d (X^k a)` ↔ `X^k (letSet d a)`, `letSet d (G a)` ↔ `G (letSet d a)`,
+    and `letSet d (F a)` ↔ `F (letSet d a)` hold identically in `Defined`,
+    signed `denote` (both signs), and `Satisfies` even under T2 parent death
+    (`frameConstant_letSet_next_defined_iff`, `frameConstant_letSet_next_denote_iff`,
+    `frameConstant_letSet_next_satisfies_iff`,
+    `frameConstant_letSet_iterNext_satisfies_iff`,
+    `frameConstant_letSet_always_defined_iff`,
+    `frameConstant_letSet_always_denote_iff`,
+    `frameConstant_letSet_always_satisfies_iff`,
+    `frameConstant_letSet_eventually_satisfies_iff`).
+  - Under occurrence-sensitive multiset aggregates (`SUM_VALUES` / `PRODUCT_VALUES`,
+    modeled via `OccBag := List Int`, `bagSum`/`bagProduct` matching canonical
+    `Aggregate.Fold.eval` via `bagSum_eq_aggregate_fold` /
+    `bagProduct_eq_aggregate_fold`, vs. deduplicated `dedupSum`/`dedupProduct`
+    matching `Finset.sum`/`Finset.prod` via `dedupSum_eq_finset_sum` /
+    `dedupProduct_eq_finset_prod`) and a 2-component named binding environment
+    `OccEnv` `(valEnv, occEnv)` mirroring `ExpressionEncoder.let` vs.
+    `SafetyAssertionCompiler.compileLet`/`compileQuant`:
+    - *Preservation (`frameConstant_letOcc_sound`):* lifting a frame-constant,
+      always-defined `let` across `X` or `G` preserves BOTH set queries and
+      multiset aggregates (`SUM_VALUES`/`PRODUCT_VALUES`) in both source signs
+      and strict D3 definedness when it binds BOTH `valEnv` and `occEnv` while
+      hygienically shadowing any outer binding of the same name
+      (`OccEnv.bind_shadow_eq`, `OccEnv.bind_shadow_clears_occ`).
+    - *Dropped-occurrences boundary (`let_dropped_occurrences_sum_boundary`,
+      `let_dropped_occurrences_product_boundary`):* for `let s = (1 ++ 1)`,
+      preserving `occurrencesOf` yields `bagSum [1, 1] = 2`, whereas dropping
+      `occurrencesOf` falls back to deduplicated `[1]` and yields `1 ≠ 2`
+      (and `2 ++ 2` yields product `2 ≠ 4`), even while set membership (`1 ∈ s`)
+      still matches.
+    - *Leaked-shadowing boundary (`let_shadow_leaked_occurrences_boundary`):*
+      under outer `let s = (1 ++ 1)` (`occ = some [1, 1]`) shadowed by inner
+      `let s = 5` or `all s : {5}` (`val = [5], occ = none`), failing to clear
+      outer `occurrencesOf("s")` leaves stale `some [1, 1]` and evaluates
+      `sum s` to `2 ≠ 5` even while set membership observes `{5}`, whereas
+      hygienic binding clears `occEnv("s")` and yields `5` (witnessed in
+      `frameConstant_letSet_next_and_always_witness`,
+      `letOcc_preservation_and_dropped_witness`, and
+      `letOcc_shadow_hygiene_and_leak_witness`).
 - **Past-disjunct factoring and signed polarity coverage:**
   `or_next_iff_implies_next` proves `(p || X a)` strictly `Satisfies`-equivalent
   to `(!p => X a)` in both signs while preserving strict definedness on both

@@ -1004,8 +1004,12 @@ source-versus-parent attachment, U/W and anchor witnesses. Formalize general
 (`not`, `and`, `or`, `implies`, `iff`, `xor`, `ite`) for arbitrary temporal
 subformulas under T2 parent cancellation and strict D3 definedness, executable
 common-`X` extraction (`extractCommonNext` and maximal iterated `extractNextDepth`),
-past-disjunct factoring (`p || X a` ↔ `!p => X a`), and concrete negative
-boundary witnesses for mutable `let`/quantifiers and non-`X` future combinations.
+past-disjunct factoring (`p || X a` ↔ `!p => X a`), frame-constant always-defined
+`letSet` lifting across `X`, `X^k`, `G`, and `F` (including occurrence-bag
+preservation and shadowing hygiene for `SUM_VALUES`/`PRODUCT_VALUES`), and
+concrete negative boundary witnesses for mutable `let`/quantifiers, non-`X`
+future combinations, dropped occurrences, and leaked outer occurrences on
+shadowing.
 Keep ordinary temporal logic separate from the source signs and from any finite
 representation.
 
@@ -1064,8 +1068,12 @@ singleton while its current dereference image is empty; a replacement identity
 with the required value cannot discharge the original identity's obligation.
 Distinguish lexical capture avoidance from retaining an evaluated value across
 time. Preserve the [let comparison boundary](behavioral-formulas.md#let-capture-and-substitution):
-prove a sufficient stable-domain law for moving total capture through next and
-retain a valid-trace counterexample when the domain changes. Formalize
+prove a sufficient stable-domain law for moving total capture through next,
+exact `Defined`/`denote`/`Satisfies` lifting laws for frame-constant
+always-defined `letSet` bindings across `X`, `X^k`, `G`, and `F` alongside
+2-component `(valEnv, occEnv)` occurrence-bag preservation and shadowing-hygiene
+laws and counterexamples (dropped `occurrencesOf` and leaked outer `occurrencesOf`
+under shadowing), and retain a valid-trace counterexample when the domain changes. Formalize
 sufficient equivalence conditions, one-way `Satisfies` preservation, and
 strict-D3 definedness boundaries for rewriting equality-guarded primitive
 quantifiers (`all v : integer | x = v => ...`, guarded conjunctions, and

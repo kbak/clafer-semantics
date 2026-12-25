@@ -1,6 +1,7 @@
 import Base
 import ../../../Common/Logic.bend as Logic
 import ../../../Common/Nat.bend as NatLib
+import ../../../Common/Int.bend as IntLib
 
 # Data-first executable companion slice for general `X`-distribution
 # equivalences (`extractCommonNext`), iterated `X` extraction, past-disjunct
@@ -892,3 +893,398 @@ def denote_polarity_cover(+f: Form, +tr: Trace, +env: List<&2, Nat>, +t: Nat) ->
         eval_denote(body, tr, qdom_x1(qd) <> env, t, False{}),
         denote_polarity_cover(body, tr, qdom_x0(qd) <> env, t),
         denote_polarity_cover(body, tr, qdom_x1(qd) <> env, t))
+
+# ---------------------------------------------------------------------------
+# 5. Frame-constant always-defined `letSet` lifting over `X` and `G`
+# ---------------------------------------------------------------------------
+
+def imp_bool_cong_nd(+p: Bool, +a: Bool, +b: Bool, h: {a == b : Bool}) ->
+    {Logic.imp_bool(p, a) == Logic.imp_bool(p, b) : Bool}:
+  %h : {Logic.imp_bool(p, a) == Logic.imp_bool(p, _) : Bool}
+  {==}
+
+def check_always_from_cong(
+    +p0: Bool, +a0: Bool, +b0: Bool,
+    +p1: Bool, +a1: Bool, +b1: Bool,
+    +p2: Bool, +a2: Bool, +b2: Bool,
+    +p3: Bool, +a3: Bool, +b3: Bool,
+    h0: {a0 == b0 : Bool}, h1: {a1 == b1 : Bool},
+    h2: {a2 == b2 : Bool}, h3: {a3 == b3 : Bool}) ->
+    {check_always_from(p0, a0, p1, a1, p2, a2, p3, a3) ==
+     check_always_from(p0, b0, p1, b1, p2, b2, p3, b3) : Bool}:
+  %h0 : {check_always_from(p0, a0, p1, a1, p2, a2, p3, a3) ==
+         check_always_from(p0, _, p1, b1, p2, b2, p3, b3) : Bool}
+  %h1 : {check_always_from(p0, a0, p1, a1, p2, a2, p3, a3) ==
+         check_always_from(p0, a0, p1, _, p2, b2, p3, b3) : Bool}
+  %h2 : {check_always_from(p0, a0, p1, a1, p2, a2, p3, a3) ==
+         check_always_from(p0, a0, p1, a1, p2, _, p3, b3) : Bool}
+  %h3 : {check_always_from(p0, a0, p1, a1, p2, a2, p3, a3) ==
+         check_always_from(p0, a0, p1, a1, p2, a2, p3, _) : Bool}
+  {==}
+
+def check_event_from_cong(+ta: Bool,
+    +p0: Bool, +a0: Bool, +b0: Bool,
+    +p1: Bool, +a1: Bool, +b1: Bool,
+    +p2: Bool, +a2: Bool, +b2: Bool,
+    +p3: Bool, +a3: Bool, +b3: Bool,
+    h0: {a0 == b0 : Bool}, h1: {a1 == b1 : Bool},
+    h2: {a2 == b2 : Bool}, h3: {a3 == b3 : Bool}) ->
+    {check_event_from(ta, p0, a0, p1, a1, p2, a2, p3, a3) ==
+     check_event_from(ta, p0, b0, p1, b1, p2, b2, p3, b3) : Bool}:
+  %h0 : {check_event_from(ta, p0, a0, p1, a1, p2, a2, p3, a3) ==
+         check_event_from(ta, p0, _, p1, b1, p2, b2, p3, b3) : Bool}
+  %h1 : {check_event_from(ta, p0, a0, p1, a1, p2, a2, p3, a3) ==
+         check_event_from(ta, p0, a0, p1, _, p2, b2, p3, b3) : Bool}
+  %h2 : {check_event_from(ta, p0, a0, p1, a1, p2, a2, p3, a3) ==
+         check_event_from(ta, p0, a0, p1, a1, p2, _, p3, b3) : Bool}
+  %h3 : {check_event_from(ta, p0, a0, p1, a1, p2, a2, p3, a3) ==
+         check_event_from(ta, p0, a0, p1, a1, p2, a2, p3, _) : Bool}
+  {==}
+
+def eval_def_let_some(+body: Form, +tr: Trace, +env: List<&2, Nat>, +t: Nat, +v: Nat,
+    h: {step_let_val(step_at(tr, t)) == Some{v} : Maybe<&2, Nat>}) ->
+    {eval_def(FLetDom{body}, tr, env, t) == eval_def(body, tr, v <> env, t) : Bool}:
+  %Equal.sym(Maybe<&2, Nat>, step_let_val(step_at(tr, t)), Some{v}, h) :
+    {Bool.and(maybe_nat_def(_), eval_def(body, tr, maybe_nat_val(_) <> env, t)) ==
+     eval_def(body, tr, v <> env, t) : Bool}
+  {==}
+
+def eval_denote_let_some(+body: Form, +tr: Trace, +env: List<&2, Nat>, +t: Nat, +s: Bool, +v: Nat,
+    h: {step_let_val(step_at(tr, t)) == Some{v} : Maybe<&2, Nat>}) ->
+    {eval_denote(FLetDom{body}, tr, env, t, s) == eval_denote(body, tr, v <> env, t, s) : Bool}:
+  %Equal.sym(Maybe<&2, Nat>, step_let_val(step_at(tr, t)), Some{v}, h) :
+    {eval_denote(body, tr, maybe_nat_val(_) <> env, t, s) ==
+     eval_denote(body, tr, v <> env, t, s) : Bool}
+  {==}
+
+# [proof->req~behavioral-environments~1]
+# [proof->req~behavioral-reference-atoms~1]
+def frame_const_let_next_def_eq(+tr: Trace, +env: List<&2, Nat>, +t: Nat, +v: Nat, +a: Form,
+    ht: {step_let_val(step_at(tr, t)) == Some{v} : Maybe<&2, Nat>},
+    ht1: {step_let_val(step_at(tr, 1n+t)) == Some{v} : Maybe<&2, Nat>}) ->
+    {eval_def(FLetDom{FNext{a}}, tr, env, t) == eval_def(FNext{FLetDom{a}}, tr, env, t) : Bool}:
+  Equal.trans(Bool,
+    eval_def(FLetDom{FNext{a}}, tr, env, t),
+    Logic.imp_bool(parent_at(tr, 1n+t), eval_def(a, tr, v <> env, 1n+t)),
+    eval_def(FNext{FLetDom{a}}, tr, env, t),
+    eval_def_let_some(FNext{a}, tr, env, t, v, ht),
+    Equal.sym(Bool,
+      eval_def(FNext{FLetDom{a}}, tr, env, t),
+      Logic.imp_bool(parent_at(tr, 1n+t), eval_def(a, tr, v <> env, 1n+t)),
+      imp_bool_cong_nd(parent_at(tr, 1n+t),
+        eval_def(FLetDom{a}, tr, env, 1n+t),
+        eval_def(a, tr, v <> env, 1n+t),
+        eval_def_let_some(a, tr, env, 1n+t, v, ht1))))
+
+# [proof->req~behavioral-environments~1]
+# [proof->req~behavioral-formula-denotation~1]
+# [proof->req~behavioral-signed-normalization~1]
+def frame_const_let_next_denote_eq(+tr: Trace, +env: List<&2, Nat>, +t: Nat, +s: Bool,
+    +v: Nat, +a: Form,
+    ht: {step_let_val(step_at(tr, t)) == Some{v} : Maybe<&2, Nat>},
+    ht1: {step_let_val(step_at(tr, 1n+t)) == Some{v} : Maybe<&2, Nat>}) ->
+    {eval_denote(FLetDom{FNext{a}}, tr, env, t, s) ==
+     eval_denote(FNext{FLetDom{a}}, tr, env, t, s) : Bool}:
+  Equal.trans(Bool,
+    eval_denote(FLetDom{FNext{a}}, tr, env, t, s),
+    Logic.imp_bool(parent_at(tr, 1n+t), eval_denote(a, tr, v <> env, 1n+t, s)),
+    eval_denote(FNext{FLetDom{a}}, tr, env, t, s),
+    eval_denote_let_some(FNext{a}, tr, env, t, s, v, ht),
+    Equal.sym(Bool,
+      eval_denote(FNext{FLetDom{a}}, tr, env, t, s),
+      Logic.imp_bool(parent_at(tr, 1n+t), eval_denote(a, tr, v <> env, 1n+t, s)),
+      imp_bool_cong_nd(parent_at(tr, 1n+t),
+        eval_denote(FLetDom{a}, tr, env, 1n+t, s),
+        eval_denote(a, tr, v <> env, 1n+t, s),
+        eval_denote_let_some(a, tr, env, 1n+t, s, v, ht1))))
+
+# [proof->req~behavioral-environments~1]
+# [proof->req~behavioral-formula-denotation~1]
+# [proof->req~behavioral-signed-normalization~1]
+# [proof->req~behavioral-reference-atoms~1]
+def frame_const_let_next_sat_eq(+tr: Trace, +env: List<&2, Nat>, +t: Nat, +s: Bool,
+    +v: Nat, +a: Form,
+    +ht: {step_let_val(step_at(tr, t)) == Some{v} : Maybe<&2, Nat>},
+    +ht1: {step_let_val(step_at(tr, 1n+t)) == Some{v} : Maybe<&2, Nat>}) ->
+    {eval_sat(FLetDom{FNext{a}}, tr, env, t, s) ==
+     eval_sat(FNext{FLetDom{a}}, tr, env, t, s) : Bool}:
+  bool_and_cong(
+    eval_def(FLetDom{FNext{a}}, tr, env, t),
+    eval_def(FNext{FLetDom{a}}, tr, env, t),
+    eval_denote(FLetDom{FNext{a}}, tr, env, t, s),
+    eval_denote(FNext{FLetDom{a}}, tr, env, t, s),
+    frame_const_let_next_def_eq(tr, env, t, v, a, ht, ht1),
+    frame_const_let_next_denote_eq(tr, env, t, s, v, a, ht, ht1))
+
+# [proof->req~behavioral-environments~1]
+# [proof->req~behavioral-reference-atoms~1]
+def frame_const_let_always_def_eq(+tr: Trace, +env: List<&2, Nat>, +t: Nat, +v: Nat, +a: Form,
+    +h0: {step_let_val(step_at(tr, t)) == Some{v} : Maybe<&2, Nat>},
+    +h1: {step_let_val(step_at(tr, 1n+t)) == Some{v} : Maybe<&2, Nat>},
+    +h2: {step_let_val(step_at(tr, 2n+t)) == Some{v} : Maybe<&2, Nat>},
+    +h3: {step_let_val(step_at(tr, 3n+t)) == Some{v} : Maybe<&2, Nat>}) ->
+    {eval_def(FLetDom{FAlways{a}}, tr, env, t) == eval_def(FAlways{FLetDom{a}}, tr, env, t) : Bool}:
+  Equal.trans(Bool,
+    eval_def(FLetDom{FAlways{a}}, tr, env, t),
+    eval_def(FAlways{a}, tr, v <> env, t),
+    eval_def(FAlways{FLetDom{a}}, tr, env, t),
+    eval_def_let_some(FAlways{a}, tr, env, t, v, h0),
+    Equal.sym(Bool,
+      eval_def(FAlways{FLetDom{a}}, tr, env, t),
+      eval_def(FAlways{a}, tr, v <> env, t),
+      check_always_from_cong(
+        parent_at(tr, t), eval_def(FLetDom{a}, tr, env, t), eval_def(a, tr, v <> env, t),
+        parent_at(tr, 1n+t), eval_def(FLetDom{a}, tr, env, 1n+t), eval_def(a, tr, v <> env, 1n+t),
+        parent_at(tr, 2n+t), eval_def(FLetDom{a}, tr, env, 2n+t), eval_def(a, tr, v <> env, 2n+t),
+        parent_at(tr, 3n+t), eval_def(FLetDom{a}, tr, env, 3n+t), eval_def(a, tr, v <> env, 3n+t),
+        eval_def_let_some(a, tr, env, t, v, h0),
+        eval_def_let_some(a, tr, env, 1n+t, v, h1),
+        eval_def_let_some(a, tr, env, 2n+t, v, h2),
+        eval_def_let_some(a, tr, env, 3n+t, v, h3))))
+
+# [proof->req~behavioral-environments~1]
+# [proof->req~behavioral-formula-denotation~1]
+# [proof->req~behavioral-signed-normalization~1]
+def frame_const_let_always_denote_eq(+tr: Trace, +env: List<&2, Nat>, +t: Nat, +s: Bool,
+    +v: Nat, +a: Form,
+    +h0: {step_let_val(step_at(tr, t)) == Some{v} : Maybe<&2, Nat>},
+    +h1: {step_let_val(step_at(tr, 1n+t)) == Some{v} : Maybe<&2, Nat>},
+    +h2: {step_let_val(step_at(tr, 2n+t)) == Some{v} : Maybe<&2, Nat>},
+    +h3: {step_let_val(step_at(tr, 3n+t)) == Some{v} : Maybe<&2, Nat>}) ->
+    {eval_denote(FLetDom{FAlways{a}}, tr, env, t, s) ==
+     eval_denote(FAlways{FLetDom{a}}, tr, env, t, s) : Bool}:
+  match s:
+    case True{}:
+      Equal.trans(Bool,
+        eval_denote(FLetDom{FAlways{a}}, tr, env, t, True{}),
+        eval_denote(FAlways{a}, tr, v <> env, t, True{}),
+        eval_denote(FAlways{FLetDom{a}}, tr, env, t, True{}),
+        eval_denote_let_some(FAlways{a}, tr, env, t, True{}, v, h0),
+        Equal.sym(Bool,
+          eval_denote(FAlways{FLetDom{a}}, tr, env, t, True{}),
+          eval_denote(FAlways{a}, tr, v <> env, t, True{}),
+          check_always_from_cong(
+            parent_at(tr, t), eval_denote(FLetDom{a}, tr, env, t, True{}), eval_denote(a, tr, v <> env, t, True{}),
+            parent_at(tr, 1n+t), eval_denote(FLetDom{a}, tr, env, 1n+t, True{}), eval_denote(a, tr, v <> env, 1n+t, True{}),
+            parent_at(tr, 2n+t), eval_denote(FLetDom{a}, tr, env, 2n+t, True{}), eval_denote(a, tr, v <> env, 2n+t, True{}),
+            parent_at(tr, 3n+t), eval_denote(FLetDom{a}, tr, env, 3n+t, True{}), eval_denote(a, tr, v <> env, 3n+t, True{}),
+            eval_denote_let_some(a, tr, env, t, True{}, v, h0),
+            eval_denote_let_some(a, tr, env, 1n+t, True{}, v, h1),
+            eval_denote_let_some(a, tr, env, 2n+t, True{}, v, h2),
+            eval_denote_let_some(a, tr, env, 3n+t, True{}, v, h3))))
+    case False{}:
+      Equal.trans(Bool,
+        eval_denote(FLetDom{FAlways{a}}, tr, env, t, False{}),
+        eval_denote(FAlways{a}, tr, v <> env, t, False{}),
+        eval_denote(FAlways{FLetDom{a}}, tr, env, t, False{}),
+        eval_denote_let_some(FAlways{a}, tr, env, t, False{}, v, h0),
+        Equal.sym(Bool,
+          eval_denote(FAlways{FLetDom{a}}, tr, env, t, False{}),
+          eval_denote(FAlways{a}, tr, v <> env, t, False{}),
+          check_event_from_cong(trace_tail_alive(tr),
+            parent_at(tr, t), eval_denote(FLetDom{a}, tr, env, t, False{}), eval_denote(a, tr, v <> env, t, False{}),
+            parent_at(tr, 1n+t), eval_denote(FLetDom{a}, tr, env, 1n+t, False{}), eval_denote(a, tr, v <> env, 1n+t, False{}),
+            parent_at(tr, 2n+t), eval_denote(FLetDom{a}, tr, env, 2n+t, False{}), eval_denote(a, tr, v <> env, 2n+t, False{}),
+            parent_at(tr, 3n+t), eval_denote(FLetDom{a}, tr, env, 3n+t, False{}), eval_denote(a, tr, v <> env, 3n+t, False{}),
+            eval_denote_let_some(a, tr, env, t, False{}, v, h0),
+            eval_denote_let_some(a, tr, env, 1n+t, False{}, v, h1),
+            eval_denote_let_some(a, tr, env, 2n+t, False{}, v, h2),
+            eval_denote_let_some(a, tr, env, 3n+t, False{}, v, h3))))
+
+# [proof->req~behavioral-environments~1]
+# [proof->req~behavioral-formula-denotation~1]
+# [proof->req~behavioral-signed-normalization~1]
+# [proof->req~behavioral-reference-atoms~1]
+def frame_const_let_always_sat_eq(+tr: Trace, +env: List<&2, Nat>, +t: Nat, +s: Bool,
+    +v: Nat, +a: Form,
+    +h0: {step_let_val(step_at(tr, t)) == Some{v} : Maybe<&2, Nat>},
+    +h1: {step_let_val(step_at(tr, 1n+t)) == Some{v} : Maybe<&2, Nat>},
+    +h2: {step_let_val(step_at(tr, 2n+t)) == Some{v} : Maybe<&2, Nat>},
+    +h3: {step_let_val(step_at(tr, 3n+t)) == Some{v} : Maybe<&2, Nat>}) ->
+    {eval_sat(FLetDom{FAlways{a}}, tr, env, t, s) ==
+     eval_sat(FAlways{FLetDom{a}}, tr, env, t, s) : Bool}:
+  bool_and_cong(
+    eval_def(FLetDom{FAlways{a}}, tr, env, t),
+    eval_def(FAlways{FLetDom{a}}, tr, env, t),
+    eval_denote(FLetDom{FAlways{a}}, tr, env, t, s),
+    eval_denote(FAlways{FLetDom{a}}, tr, env, t, s),
+    frame_const_let_always_def_eq(tr, env, t, v, a, h0, h1, h2, h3),
+    frame_const_let_always_denote_eq(tr, env, t, s, v, a, h0, h1, h2, h3))
+
+# ---------------------------------------------------------------------------
+# 6. Occurrence-bag (`occurrencesOf`) preservation & shadowing hygiene
+# ---------------------------------------------------------------------------
+
+# [impl->req~behavioral-integer-aggregates~1]
+def bag_sum(+xs: List<&2, IntLib.Integer>) -> IntLib.Integer:
+  match xs:
+    case Nil{}: IntLib.zero()
+    case h <> t: IntLib.int_add(h, bag_sum(t))
+
+# [impl->req~behavioral-integer-aggregates~1]
+def bag_product(+xs: List<&2, IntLib.Integer>) -> IntLib.Integer:
+  match xs:
+    case Nil{}: IntLib.one()
+    case h <> t: IntLib.int_mul(h, bag_product(t))
+
+def mem_int(+x: IntLib.Integer, +xs: List<&2, IntLib.Integer>) -> Bool:
+  match xs:
+    case Nil{}: False{}
+    case h <> t: Bool.or(IntLib.int_eq(x, h), mem_int(x, t))
+
+def dedup_step(+x: IntLib.Integer, +seen: Bool, +rest: List<&2, IntLib.Integer>) ->
+    List<&2, IntLib.Integer>:
+  match seen:
+    case True{}: rest
+    case False{}: x <> rest
+
+# [impl->req~behavioral-integer-coercion~1]
+def dedup_bag(+xs: List<&2, IntLib.Integer>) -> List<&2, IntLib.Integer>:
+  match xs:
+    case Nil{}: Nil{}
+    case h <> t:
+      +rest: List<&2, IntLib.Integer> = dedup_bag(t)
+      dedup_step(h, mem_int(h, rest), rest)
+
+# [impl->req~behavioral-integer-coercion~1]
+def dedup_sum(+xs: List<&2, IntLib.Integer>) -> IntLib.Integer:
+  bag_sum(dedup_bag(xs))
+
+# [impl->req~behavioral-integer-coercion~1]
+def dedup_product(+xs: List<&2, IntLib.Integer>) -> IntLib.Integer:
+  bag_product(dedup_bag(xs))
+
+# [impl->req~behavioral-environments~1]
+# [impl->req~behavioral-integer-aggregates~1]
+type OccBinding is Data:
+  OccBind{+val: List<&2, IntLib.Integer>, +occ: Maybe<&2, List<&2, IntLib.Integer>>}
+
+type ValEntry is Data:
+  ValEnt{+var: Nat, +val: List<&2, IntLib.Integer>}
+
+type OccEntry is Data:
+  OccEnt{+var: Nat, +occ: Maybe<&2, List<&2, IntLib.Integer>>}
+
+# [impl->req~behavioral-environments~1]
+# [impl->req~behavioral-integer-aggregates~1]
+type OccEnv is Data:
+  OEnv{+vals: List<&2, ValEntry>, +occs: List<&2, OccEntry>}
+
+def oenv_empty() -> OccEnv:
+  OEnv{Nil{}, Nil{}}
+
+def lookup_val_step(+eq: Bool, +v: List<&2, IntLib.Integer>,
+    +rest: Maybe<&2, List<&2, IntLib.Integer>>) -> Maybe<&2, List<&2, IntLib.Integer>>:
+  match eq:
+    case True{}: Some{v}
+    case False{}: rest
+
+def lookup_val(+x: Nat, +vs: List<&2, ValEntry>) -> Maybe<&2, List<&2, IntLib.Integer>>:
+  match vs:
+    case Nil{}: None{}
+    case ValEnt{y, v} <> rest:
+      lookup_val_step(NatLib.nat_eq(x, y), v, lookup_val(x, rest))
+
+def lookup_occ_step(+eq: Bool, +mo: Maybe<&2, List<&2, IntLib.Integer>>,
+    +rest: Maybe<&2, List<&2, IntLib.Integer>>) -> Maybe<&2, List<&2, IntLib.Integer>>:
+  match eq:
+    case True{}: mo
+    case False{}: rest
+
+def lookup_occ(+x: Nat, +os: List<&2, OccEntry>) -> Maybe<&2, List<&2, IntLib.Integer>>:
+  match os:
+    case Nil{}: None{}
+    case OccEnt{y, mo} <> rest:
+      lookup_occ_step(NatLib.nat_eq(x, y), mo, lookup_occ(x, rest))
+
+# Hygienic 2-component binding: updates BOTH `vals` and `occs` (clearing outer
+# `occurrencesOf(x)` whenever `mo == None{}`).
+# [impl->req~behavioral-environments~1]
+def oenv_bind(+env: OccEnv, +x: Nat, +b: OccBinding) -> OccEnv:
+  match env b:
+    case OEnv{vs, os} OccBind{v, mo}:
+      OEnv{ValEnt{x, v} <> vs, OccEnt{x, mo} <> os}
+
+# Buggy `compileLet` pattern: drops explicit `occurrencesOf(x)` to `None{}`.
+def oenv_bind_drop_occ(+env: OccEnv, +x: Nat, +b: OccBinding) -> OccEnv:
+  match env b:
+    case OEnv{vs, os} OccBind{v, _}:
+      OEnv{ValEnt{x, v} <> vs, OccEnt{x, None{}} <> os}
+
+# Buggy `compileLet` / `compileQuant` pattern: updates `vals` without clearing
+# or overwriting outer `occs`, leaking outer `occurrencesOf(x)` into inner scope.
+def oenv_bind_leak_occ(+env: OccEnv, +x: Nat, +v: List<&2, IntLib.Integer>) -> OccEnv:
+  match env:
+    case OEnv{vs, os}:
+      OEnv{ValEnt{x, v} <> vs, os}
+
+def query_mem_step(+z: IntLib.Integer, +mv: Maybe<&2, List<&2, IntLib.Integer>>) -> Maybe<&2, Bool>:
+  match mv:
+    case None{}: None{}
+    case Some{v}: Some{mem_int(z, v)}
+
+def oenv_query_mem(+env: OccEnv, +x: Nat, +z: IntLib.Integer) -> Maybe<&2, Bool>:
+  match env:
+    case OEnv{vs, _}: query_mem_step(z, lookup_val(x, vs))
+
+def query_val_sum_step(+mv: Maybe<&2, List<&2, IntLib.Integer>>) -> Maybe<&2, IntLib.Integer>:
+  match mv:
+    case None{}: None{}
+    case Some{v}: Some{dedup_sum(v)}
+
+def query_sum_step(+mo: Maybe<&2, List<&2, IntLib.Integer>>,
+    +mv: Maybe<&2, List<&2, IntLib.Integer>>) -> Maybe<&2, IntLib.Integer>:
+  match mo:
+    case Some{bag}: Some{bag_sum(bag)}
+    case None{}: query_val_sum_step(mv)
+
+# [impl->req~behavioral-integer-aggregates~1]
+def oenv_query_sum(+env: OccEnv, +x: Nat) -> Maybe<&2, IntLib.Integer>:
+  match env:
+    case OEnv{vs, os}: query_sum_step(lookup_occ(x, os), lookup_val(x, vs))
+
+def query_val_prod_step(+mv: Maybe<&2, List<&2, IntLib.Integer>>) -> Maybe<&2, IntLib.Integer>:
+  match mv:
+    case None{}: None{}
+    case Some{v}: Some{dedup_product(v)}
+
+def query_prod_step(+mo: Maybe<&2, List<&2, IntLib.Integer>>,
+    +mv: Maybe<&2, List<&2, IntLib.Integer>>) -> Maybe<&2, IntLib.Integer>:
+  match mo:
+    case Some{bag}: Some{bag_product(bag)}
+    case None{}: query_val_prod_step(mv)
+
+# [impl->req~behavioral-integer-aggregates~1]
+def oenv_query_product(+env: OccEnv, +x: Nat) -> Maybe<&2, IntLib.Integer>:
+  match env:
+    case OEnv{vs, os}: query_prod_step(lookup_occ(x, os), lookup_val(x, vs))
+
+# [proof->req~behavioral-environments~1]
+# [proof->req~behavioral-integer-aggregates~1]
+def let_occ_preserves_bag_sum(+env: OccEnv, +x: Nat,
+    +val: List<&2, IntLib.Integer>, +bag: List<&2, IntLib.Integer>) ->
+    {oenv_query_sum(oenv_bind(env, x, OccBind{val, Some{bag}}), x) ==
+     Some{bag_sum(bag)} : Maybe<&2, IntLib.Integer>}:
+  match env:
+    case OEnv{vs, os}:
+      %Equal.sym(Bool, NatLib.nat_eq(x, x), True{}, NatLib.nat_eq_refl(x)) :
+        {query_sum_step(lookup_occ_step(_, Some{bag}, lookup_occ(x, os)),
+           lookup_val(x, ValEnt{x, val} <> vs)) ==
+         Some{bag_sum(bag)} : Maybe<&2, IntLib.Integer>}
+      {==}
+
+# [proof->req~behavioral-environments~1]
+# [proof->req~behavioral-integer-aggregates~1]
+def let_occ_shadow_clears_outer(+env: OccEnv, +x: Nat, +outer_b: OccBinding,
+    +inner_val: List<&2, IntLib.Integer>) ->
+    {oenv_query_sum(
+       oenv_bind(oenv_bind(env, x, outer_b), x, OccBind{inner_val, None{}}),
+       x) ==
+     Some{dedup_sum(inner_val)} : Maybe<&2, IntLib.Integer>}:
+  match env outer_b:
+    case OEnv{vs, os} OccBind{ov, omo}:
+      %Equal.sym(Bool, NatLib.nat_eq(x, x), True{}, NatLib.nat_eq_refl(x)) :
+        {query_sum_step(lookup_occ_step(_, None{}, lookup_occ(x, OccEnt{x, omo} <> os)),
+           lookup_val_step(_, inner_val, lookup_val(x, ValEnt{x, ov} <> vs))) ==
+         Some{dedup_sum(inner_val)} : Maybe<&2, IntLib.Integer>}
+      {==}

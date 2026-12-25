@@ -25,6 +25,19 @@ This module formalizes:
      polarity `s = false` when `¬ τ.ParentPresent ρ.this (t + 1)`.
    - `letSet` and `quant` do NOT distribute across `X` in general (mutable
      domains and strict D3 `Defined` obligations at `t`).
+   - Conversely, when a `letSet` domain is **frame-constant and always-defined**
+     (`FrameConstantDomain O d S`), `letSet d (X a)` ↔ `X (letSet d a)`,
+     `letSet d (X^k a)` ↔ `X^k (letSet d a)`, and `letSet d (G a)` ↔ `G (letSet d a)`
+     hold identically in `Defined`, signed `denote` (both signs), and `Satisfies`
+     even under T2 parent death.
+   - Under occurrence-sensitive multiset aggregates (`SUM_VALUES` / `PRODUCT_VALUES`,
+     modeled via `OccBag` and a 2-component binding environment `(valEnv, occEnv)`
+     mirroring `ExpressionEncoder` vs. `SafetyAssertionCompiler.compileLet` /
+     `compileQuant`), frame-constant `let` lifting is sound iff it binds BOTH the
+     set value and the explicit occurrence bag (`occEnv`) while shadowing any outer
+     binding: dropping `occurrencesOf` breaks `sum (1 ++ 1) = 2` (yielding `1`),
+     and failing to clear outer `occurrencesOf` on shadowing leaks `2` into an
+     inner `let s = 5` or `all s : {5}` binding.
 3. **Executable `extractCommonNext` and iterated `extractNextDepth` passes**
    mirroring `SafetyAssertionCompiler.extractCommonNext`, proved sound for both
    source signs and maximal (`extractCommonNext core = none`).
@@ -1529,8 +1542,10 @@ theorem ite_denote_true_of_cases (τ : Trace C U) (T : Observation A D U)
 
 -- [proof->req~behavioral-past-formulas~1]
 -- [proof->req~behavioral-signed-normalization~1]
-/-- For `IsClassicalPast` conditions (no `initially`), positive `ite c a b`
-equals `(c⁺ ∧ a⁺) ∨ (c⁻ ∧ b⁺)` AND equals `(c⁺ → a⁺) ∧ (c⁻ → b⁺)`. -/
+/-- For `IsClassicalPast` conditions (no `initially`), positive `ite c a b` is
+equivalent to the disjunctive branch form `(c⁺ ∧ a⁺) ∨ (c⁻ ∧ b⁺)` (the
+conjunctive form `(c⁺ → a⁺) ∧ (c⁻ → b⁺)` follows directly via
+`ite_denote_true_iff_neg_guards` and `classicalPast_polarity_iff`). -/
 theorem ite_classicalPast_denote_true_iff (τ : Trace C U) (T : Observation A D U)
     {n : Nat} (c a b : Formula A D n) (hc : c.IsClassicalPast)
     (ρ : Environment U n) (t : Nat) :
@@ -1579,5 +1594,853 @@ theorem or_next_guard_iff (τ : Trace C U) (T : Observation A D U)
   classical
   simp only [denote, ↓reduceIte, imp_iff_not_or, not_not]
 
+/-! ## 4. Frame-constant always-defined `letSet` lifting over `X`, `X^k`, `G`, and `F` -/
+
+section FrameConstantLet
+variable {n : Nat}
+
+-- [impl->req~behavioral-environments~1]
+-- [impl->req~behavioral-reference-atoms~1]
+/-- A domain expression `d` is frame-constant and always-defined at environment
+`ρ` with value `S` when `O.domain d ρ t = some S` at every time `t`. -/
+def FrameConstantDomainAt (O : PartialObservation A D U) (d : D n)
+    (ρ : Environment U n) (S : Set U) : Prop :=
+  ∀ t, O.domain d ρ t = some S
+
+-- [impl->req~behavioral-environments~1]
+-- [impl->req~behavioral-reference-atoms~1]
+/-- A domain expression `d` is globally frame-constant and always-defined with
+value `S` when `O.domain d ρ t = some S` for every environment `ρ` and time `t`
+(e.g., constant literals and constant unions such as `1 ++ 1`). -/
+def FrameConstantDomain (O : PartialObservation A D U) (d : D n) (S : Set U) : Prop :=
+  ∀ ρ t, O.domain d ρ t = some S
+
+theorem FrameConstantDomain.at {O : PartialObservation A D U} {d : D n} {S : Set U}
+    (h : FrameConstantDomain O d S) (ρ : Environment U n) :
+    FrameConstantDomainAt O d ρ S :=
+  h ρ
+
+theorem FrameConstantDomainAt.extends_eq {O : PartialObservation A D U} {T : Observation A D U}
+    (hext : O.Extends T) {d : D n} {ρ : Environment U n} {S : Set U}
+    (h : FrameConstantDomainAt O d ρ S) (t : Nat) :
+    T.domain d ρ t = S :=
+  hext.2 n d ρ t S (h t)
+
+theorem FrameConstantDomainAt.canonical_eq {O : PartialObservation A D U}
+    {d : D n} {ρ : Environment U n} {S : Set U}
+    (h : FrameConstantDomainAt O d ρ S) (t : Nat) :
+    O.canonical.domain d ρ t = S :=
+  h.extends_eq (PartialObservation.complete_extends O _) t
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-reference-atoms~1]
+/-- Lifting a frame-constant, always-defined `letSet` across `X` preserves
+strict D3 `Defined`, including under T2 parent death at `t + 1`: because `d` is
+defined at every time `t`, the outer `letSet` definedness obligation at `t`
+always succeeds and both sides reduce to `ParentPresent (t + 1) → a.Defined`. -/
+theorem frameConstantAt_letSet_next_defined_iff (τ : Trace C U) (O : PartialObservation A D U)
+    (d : D n) (a : Formula A D (n + 1)) (ρ : Environment U n) (S : Set U)
+    (hconst : FrameConstantDomainAt O d ρ S) (t : Nat) :
+    (Formula.letSet d (.next a)).Defined τ O ρ t ↔
+      (Formula.next (.letSet d a)).Defined τ O ρ t := by
+  simp only [Defined, hconst t, hconst (t + 1), Environment.push_this, Option.some.injEq,
+    exists_eq_left']
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-formula-denotation~1]
+-- [proof->req~behavioral-signed-normalization~1]
+theorem frameConstantAt_letSet_next_denote_of_extends (τ : Trace C U)
+    (O : PartialObservation A D U) (T : Observation A D U) (hext : O.Extends T)
+    (d : D n) (a : Formula A D (n + 1)) (s : Bool) (ρ : Environment U n) (S : Set U)
+    (hconst : FrameConstantDomainAt O d ρ S) (t : Nat) :
+    (Formula.letSet d (.next a)).denote τ T s ρ t ↔
+      (Formula.next (.letSet d a)).denote τ T s ρ t := by
+  simp only [denote, Lifetime.next, Environment.push_this, hconst.extends_eq hext t,
+    hconst.extends_eq hext (t + 1)]
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-formula-denotation~1]
+-- [proof->req~behavioral-signed-normalization~1]
+theorem frameConstantAt_letSet_next_denote_iff (τ : Trace C U) (O : PartialObservation A D U)
+    (d : D n) (a : Formula A D (n + 1)) (s : Bool) (ρ : Environment U n) (S : Set U)
+    (hconst : FrameConstantDomainAt O d ρ S) (t : Nat) :
+    (Formula.letSet d (.next a)).denote τ O.canonical s ρ t ↔
+      (Formula.next (.letSet d a)).denote τ O.canonical s ρ t :=
+  frameConstantAt_letSet_next_denote_of_extends τ O O.canonical
+    (PartialObservation.complete_extends O _) d a s ρ S hconst t
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-formula-denotation~1]
+-- [proof->req~behavioral-signed-normalization~1]
+-- [proof->req~behavioral-reference-atoms~1]
+theorem frameConstantAt_letSet_next_satisfies_iff (τ : Trace C U) (O : PartialObservation A D U)
+    (d : D n) (a : Formula A D (n + 1)) (s : Bool) (ρ : Environment U n) (S : Set U)
+    (hconst : FrameConstantDomainAt O d ρ S) (t : Nat) :
+    (Formula.letSet d (.next a)).Satisfies τ O s ρ t ↔
+      (Formula.next (.letSet d a)).Satisfies τ O s ρ t :=
+  and_congr (frameConstantAt_letSet_next_defined_iff τ O d a ρ S hconst t)
+    (frameConstantAt_letSet_next_denote_iff τ O d a s ρ S hconst t)
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-reference-atoms~1]
+theorem frameConstant_letSet_next_defined_iff (τ : Trace C U) (O : PartialObservation A D U)
+    (d : D n) (a : Formula A D (n + 1)) (S : Set U)
+    (hconst : FrameConstantDomain O d S) (ρ : Environment U n) (t : Nat) :
+    (Formula.letSet d (.next a)).Defined τ O ρ t ↔
+      (Formula.next (.letSet d a)).Defined τ O ρ t :=
+  frameConstantAt_letSet_next_defined_iff τ O d a ρ S (hconst.at ρ) t
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-formula-denotation~1]
+-- [proof->req~behavioral-signed-normalization~1]
+theorem frameConstant_letSet_next_denote_of_extends (τ : Trace C U)
+    (O : PartialObservation A D U) (T : Observation A D U) (hext : O.Extends T)
+    (d : D n) (a : Formula A D (n + 1)) (s : Bool) (S : Set U)
+    (hconst : FrameConstantDomain O d S) (ρ : Environment U n) (t : Nat) :
+    (Formula.letSet d (.next a)).denote τ T s ρ t ↔
+      (Formula.next (.letSet d a)).denote τ T s ρ t :=
+  frameConstantAt_letSet_next_denote_of_extends τ O T hext d a s ρ S (hconst.at ρ) t
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-formula-denotation~1]
+-- [proof->req~behavioral-signed-normalization~1]
+theorem frameConstant_letSet_next_denote_iff (τ : Trace C U) (O : PartialObservation A D U)
+    (d : D n) (a : Formula A D (n + 1)) (s : Bool) (S : Set U)
+    (hconst : FrameConstantDomain O d S) (ρ : Environment U n) (t : Nat) :
+    (Formula.letSet d (.next a)).denote τ O.canonical s ρ t ↔
+      (Formula.next (.letSet d a)).denote τ O.canonical s ρ t :=
+  frameConstantAt_letSet_next_denote_iff τ O d a s ρ S (hconst.at ρ) t
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-formula-denotation~1]
+-- [proof->req~behavioral-signed-normalization~1]
+-- [proof->req~behavioral-reference-atoms~1]
+theorem frameConstant_letSet_next_satisfies_iff (τ : Trace C U) (O : PartialObservation A D U)
+    (d : D n) (a : Formula A D (n + 1)) (s : Bool) (S : Set U)
+    (hconst : FrameConstantDomain O d S) (ρ : Environment U n) (t : Nat) :
+    (Formula.letSet d (.next a)).Satisfies τ O s ρ t ↔
+      (Formula.next (.letSet d a)).Satisfies τ O s ρ t :=
+  frameConstantAt_letSet_next_satisfies_iff τ O d a s ρ S (hconst.at ρ) t
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-reference-atoms~1]
+theorem frameConstantAt_letSet_iterNext_defined_iff (τ : Trace C U) (O : PartialObservation A D U)
+    (k : Nat) (d : D n) (a : Formula A D (n + 1)) (ρ : Environment U n) (S : Set U)
+    (hconst : FrameConstantDomainAt O d ρ S) (t : Nat) :
+    (Formula.letSet d (iterNext k a)).Defined τ O ρ t ↔
+      (iterNext k (.letSet d a)).Defined τ O ρ t := by
+  have hdom : ∀ j, O.domain d ρ j = some S := hconst
+  simp only [Defined, iterNext_defined_iff, hdom, Environment.push_this, Option.some.injEq,
+    exists_eq_left']
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-formula-denotation~1]
+-- [proof->req~behavioral-signed-normalization~1]
+theorem frameConstantAt_letSet_iterNext_denote_iff (τ : Trace C U) (O : PartialObservation A D U)
+    (k : Nat) (d : D n) (a : Formula A D (n + 1)) (s : Bool) (ρ : Environment U n) (S : Set U)
+    (hconst : FrameConstantDomainAt O d ρ S) (t : Nat) :
+    (Formula.letSet d (iterNext k a)).denote τ O.canonical s ρ t ↔
+      (iterNext k (.letSet d a)).denote τ O.canonical s ρ t := by
+  simp only [denote, iterNext_denote_iff, Environment.push_this, hconst.canonical_eq]
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-formula-denotation~1]
+-- [proof->req~behavioral-signed-normalization~1]
+-- [proof->req~behavioral-reference-atoms~1]
+theorem frameConstant_letSet_iterNext_satisfies_iff (τ : Trace C U) (O : PartialObservation A D U)
+    (k : Nat) (d : D n) (a : Formula A D (n + 1)) (s : Bool) (S : Set U)
+    (hconst : FrameConstantDomain O d S) (ρ : Environment U n) (t : Nat) :
+    (Formula.letSet d (iterNext k a)).Satisfies τ O s ρ t ↔
+      (iterNext k (.letSet d a)).Satisfies τ O s ρ t :=
+  and_congr (frameConstantAt_letSet_iterNext_defined_iff τ O k d a ρ S (hconst.at ρ) t)
+    (frameConstantAt_letSet_iterNext_denote_iff τ O k d a s ρ S (hconst.at ρ) t)
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-reference-atoms~1]
+/-- Lifting a frame-constant, always-defined `letSet` across `G` (`always`)
+preserves strict D3 `Defined`, even if the parent is absent at `t` (where `G`
+is vacuously defined while `letSet` still discharges `O.domain d ρ t = some S`). -/
+theorem frameConstantAt_letSet_always_defined_iff (τ : Trace C U) (O : PartialObservation A D U)
+    (d : D n) (a : Formula A D (n + 1)) (ρ : Environment U n) (S : Set U)
+    (hconst : FrameConstantDomainAt O d ρ S) (t : Nat) :
+    (Formula.letSet d (.always a)).Defined τ O ρ t ↔
+      (Formula.always (.letSet d a)).Defined τ O ρ t := by
+  have hdom : ∀ j, O.domain d ρ j = some S := hconst
+  simp only [Defined, hdom, Environment.push_this, Option.some.injEq, exists_eq_left']
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-formula-denotation~1]
+-- [proof->req~behavioral-signed-normalization~1]
+theorem frameConstantAt_letSet_always_denote_of_extends (τ : Trace C U)
+    (O : PartialObservation A D U) (T : Observation A D U) (hext : O.Extends T)
+    (d : D n) (a : Formula A D (n + 1)) (s : Bool) (ρ : Environment U n) (S : Set U)
+    (hconst : FrameConstantDomainAt O d ρ S) (t : Nat) :
+    (Formula.letSet d (.always a)).denote τ T s ρ t ↔
+      (Formula.always (.letSet d a)).denote τ T s ρ t := by
+  cases s <;>
+    simp only [denote, Bool.false_eq_true, ↓reduceIte, Environment.push_this,
+      hconst.extends_eq hext]
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-formula-denotation~1]
+-- [proof->req~behavioral-signed-normalization~1]
+theorem frameConstantAt_letSet_always_denote_iff (τ : Trace C U) (O : PartialObservation A D U)
+    (d : D n) (a : Formula A D (n + 1)) (s : Bool) (ρ : Environment U n) (S : Set U)
+    (hconst : FrameConstantDomainAt O d ρ S) (t : Nat) :
+    (Formula.letSet d (.always a)).denote τ O.canonical s ρ t ↔
+      (Formula.always (.letSet d a)).denote τ O.canonical s ρ t :=
+  frameConstantAt_letSet_always_denote_of_extends τ O O.canonical
+    (PartialObservation.complete_extends O _) d a s ρ S hconst t
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-formula-denotation~1]
+-- [proof->req~behavioral-signed-normalization~1]
+-- [proof->req~behavioral-reference-atoms~1]
+theorem frameConstantAt_letSet_always_satisfies_iff (τ : Trace C U) (O : PartialObservation A D U)
+    (d : D n) (a : Formula A D (n + 1)) (s : Bool) (ρ : Environment U n) (S : Set U)
+    (hconst : FrameConstantDomainAt O d ρ S) (t : Nat) :
+    (Formula.letSet d (.always a)).Satisfies τ O s ρ t ↔
+      (Formula.always (.letSet d a)).Satisfies τ O s ρ t :=
+  and_congr (frameConstantAt_letSet_always_defined_iff τ O d a ρ S hconst t)
+    (frameConstantAt_letSet_always_denote_iff τ O d a s ρ S hconst t)
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-reference-atoms~1]
+theorem frameConstant_letSet_always_defined_iff (τ : Trace C U) (O : PartialObservation A D U)
+    (d : D n) (a : Formula A D (n + 1)) (S : Set U)
+    (hconst : FrameConstantDomain O d S) (ρ : Environment U n) (t : Nat) :
+    (Formula.letSet d (.always a)).Defined τ O ρ t ↔
+      (Formula.always (.letSet d a)).Defined τ O ρ t :=
+  frameConstantAt_letSet_always_defined_iff τ O d a ρ S (hconst.at ρ) t
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-formula-denotation~1]
+-- [proof->req~behavioral-signed-normalization~1]
+theorem frameConstant_letSet_always_denote_iff (τ : Trace C U) (O : PartialObservation A D U)
+    (d : D n) (a : Formula A D (n + 1)) (s : Bool) (S : Set U)
+    (hconst : FrameConstantDomain O d S) (ρ : Environment U n) (t : Nat) :
+    (Formula.letSet d (.always a)).denote τ O.canonical s ρ t ↔
+      (Formula.always (.letSet d a)).denote τ O.canonical s ρ t :=
+  frameConstantAt_letSet_always_denote_iff τ O d a s ρ S (hconst.at ρ) t
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-formula-denotation~1]
+-- [proof->req~behavioral-signed-normalization~1]
+-- [proof->req~behavioral-reference-atoms~1]
+theorem frameConstant_letSet_always_satisfies_iff (τ : Trace C U) (O : PartialObservation A D U)
+    (d : D n) (a : Formula A D (n + 1)) (s : Bool) (S : Set U)
+    (hconst : FrameConstantDomain O d S) (ρ : Environment U n) (t : Nat) :
+    (Formula.letSet d (.always a)).Satisfies τ O s ρ t ↔
+      (Formula.always (.letSet d a)).Satisfies τ O s ρ t :=
+  frameConstantAt_letSet_always_satisfies_iff τ O d a s ρ S (hconst.at ρ) t
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-formula-denotation~1]
+-- [proof->req~behavioral-signed-normalization~1]
+-- [proof->req~behavioral-reference-atoms~1]
+theorem frameConstant_letSet_eventually_satisfies_iff (τ : Trace C U) (O : PartialObservation A D U)
+    (d : D n) (a : Formula A D (n + 1)) (s : Bool) (S : Set U)
+    (hconst : FrameConstantDomain O d S) (ρ : Environment U n) (t : Nat) :
+    (Formula.letSet d (.eventually a)).Satisfies τ O s ρ t ↔
+      (Formula.eventually (.letSet d a)).Satisfies τ O s ρ t := by
+  have hρ := hconst.at ρ
+  have hdom : ∀ j, O.domain d ρ j = some S := hρ
+  constructor <;> rintro ⟨hd, hv⟩
+  · refine ⟨?_, ?_⟩
+    · simp only [Defined, hdom, Environment.push_this, Option.some.injEq, exists_eq_left'] at hd ⊢
+      exact hd
+    · cases s <;>
+        simpa only [denote, Bool.false_eq_true, ↓reduceIte, Environment.push_this,
+          hρ.canonical_eq] using hv
+  · refine ⟨?_, ?_⟩
+    · simp only [Defined, hdom, Environment.push_this, Option.some.injEq, exists_eq_left'] at hd ⊢
+      exact hd
+    · cases s <;>
+        simpa only [denote, Bool.false_eq_true, ↓reduceIte, Environment.push_this,
+          hρ.canonical_eq] using hv
+
+end FrameConstantLet
+
 end Formula
+
+/-! ## 5. Occurrence-bag (`occurrencesOf`) preservation & shadowing hygiene boundaries
+
+Models explicit union occurrence bags (`OccBag := List Int`) and a 2-component
+named binding environment `(valEnv, occEnv)` mirroring `ExpressionEncoder.let`
+vs. `SafetyAssertionCompiler.compileLet` / `compileQuant`:
+- `valEnv` stores the set value (deduplicated membership / fallback coercion).
+- `occEnv` (`occurrencesOf`) stores the optional explicit occurrence bag used by
+  occurrence-sensitive multiset aggregates (`SUM_VALUES` / `PRODUCT_VALUES`).
+
+Proves:
+1. `bagSum` / `bagProduct` match canonical `Aggregate.Fold.eval` over
+   occurrence indices `Fin bag.length`, while `dedupSum` / `dedupProduct` match
+   `Finset.sum` / `Finset.prod` over `bag.toFinset`.
+2. `frameConstant_letOcc_sound`: a frame-constant, always-defined `let` lifting
+   across `X` and `G` preserves BOTH set queries AND multiset aggregates
+   (`SUM_VALUES`/`PRODUCT_VALUES`) in both source signs and strict D3
+   definedness when it binds BOTH `valEnv` and `occEnv` while hygienically
+   shadowing any outer binding of the same name.
+3. `let_dropped_occurrences_sum_boundary` & `let_dropped_occurrences_product_boundary`:
+   dropping `occurrencesOf` on `let s = (1 ++ 1)` (resp. `2 ++ 2`) changes
+   `sum s` from `2` to `1` (resp. `product s` from `4` to `2`).
+4. `let_shadow_leaked_occurrences_boundary`: under outer `let s = (1 ++ 1)`
+   shadowed by inner `let s = 5` (or `all s : {5}`), failing to clear outer
+   `occurrencesOf("s")` leaks `sum s = 2` instead of `5`, whereas hygienic
+   binding clears `occEnv("s")` and yields `5`. -/
+
+open scoped BigOperators
+
+abbrev OccBag := List Int
+
+-- [impl->req~behavioral-integer-aggregates~1]
+/-- Occurrence-preserving sum (`SUM_VALUES`) over an explicit occurrence bag:
+duplicate entries contribute separately (e.g., `bagSum [1, 1] = 2`). -/
+def bagSum (xs : OccBag) : Int :=
+  xs.foldr (· + ·) 0
+
+@[simp] theorem bagSum_nil : bagSum [] = 0 := rfl
+@[simp] theorem bagSum_cons (x : Int) (xs : OccBag) : bagSum (x :: xs) = x + bagSum xs := rfl
+
+-- [impl->req~behavioral-integer-aggregates~1]
+/-- Occurrence-preserving product (`PRODUCT_VALUES`) over an explicit occurrence
+bag: duplicate entries contribute separately (e.g., `bagProduct [2, 2] = 4`). -/
+def bagProduct (xs : OccBag) : Int :=
+  xs.foldr (· * ·) 1
+
+@[simp] theorem bagProduct_nil : bagProduct [] = 1 := rfl
+@[simp] theorem bagProduct_cons (x : Int) (xs : OccBag) :
+    bagProduct (x :: xs) = x * bagProduct xs := rfl
+
+-- [impl->req~behavioral-integer-coercion~1]
+/-- Deduplicated list preserving distinct integer values (set-value fallback
+when explicit occurrence metadata `occurrencesOf` is absent). -/
+def dedupBag (xs : OccBag) : OccBag :=
+  xs.foldr (fun x rest => if x ∈ rest then rest else x :: rest) []
+
+@[simp] theorem dedupBag_nil : dedupBag [] = [] := rfl
+@[simp] theorem dedupBag_cons (x : Int) (xs : OccBag) :
+    dedupBag (x :: xs) = if x ∈ dedupBag xs then dedupBag xs else x :: dedupBag xs := rfl
+
+-- [impl->req~behavioral-integer-coercion~1]
+/-- Deduplicated set-fallback sum (agrees with `Finset.sum` over `xs.toFinset`). -/
+def dedupSum (xs : OccBag) : Int := bagSum (dedupBag xs)
+
+-- [impl->req~behavioral-integer-coercion~1]
+/-- Deduplicated set-fallback product (agrees with `Finset.prod` over `xs.toFinset`). -/
+def dedupProduct (xs : OccBag) : Int := bagProduct (dedupBag xs)
+
+theorem mem_dedupBag (x : Int) (xs : OccBag) : x ∈ dedupBag xs ↔ x ∈ xs := by
+  induction xs with
+  | nil => simp [dedupBag_nil]
+  | cons y ys ih =>
+    simp only [dedupBag_cons, List.mem_cons]
+    by_cases hy : y ∈ dedupBag ys
+    · simp only [hy, ↓reduceIte, ih]
+      constructor
+      · exact Or.inr
+      · rintro (rfl | h)
+        · exact ih.mp hy
+        · exact h
+    · simp [hy, ih]
+
+theorem dedupBag_nodup (xs : OccBag) : (dedupBag xs).Nodup := by
+  induction xs with
+  | nil => simp [dedupBag_nil]
+  | cons y ys ih =>
+    simp only [dedupBag_cons]
+    by_cases hy : y ∈ dedupBag ys
+    · simp [hy, ih]
+    · simp [hy, ih]
+
+-- [proof->req~behavioral-integer-coercion~1]
+theorem dedupSum_eq_finset_sum (xs : OccBag) :
+    dedupSum xs = ∑ x ∈ xs.toFinset, x := by
+  induction xs with
+  | nil => simp [dedupSum, dedupBag_nil, bagSum_nil]
+  | cons y ys ih =>
+    simp only [dedupSum, dedupBag_cons, List.toFinset_cons]
+    by_cases hy : y ∈ dedupBag ys
+    · have hys : y ∈ ys.toFinset := List.mem_toFinset.mpr ((mem_dedupBag y ys).mp hy)
+      simp only [hy, ↓reduceIte, Finset.insert_eq_of_mem hys]
+      exact ih
+    · have hnys : y ∉ ys.toFinset := fun h => hy ((mem_dedupBag y ys).mpr (List.mem_toFinset.mp h))
+      simp only [hy, ↓reduceIte, bagSum_cons, Finset.sum_insert hnys]
+      rw [← ih]; rfl
+
+-- [proof->req~behavioral-integer-coercion~1]
+theorem dedupProduct_eq_finset_prod (xs : OccBag) :
+    dedupProduct xs = ∏ x ∈ xs.toFinset, x := by
+  induction xs with
+  | nil => simp [dedupProduct, dedupBag_nil, bagProduct_nil]
+  | cons y ys ih =>
+    simp only [dedupProduct, dedupBag_cons, List.toFinset_cons]
+    by_cases hy : y ∈ dedupBag ys
+    · have hys : y ∈ ys.toFinset := List.mem_toFinset.mpr ((mem_dedupBag y ys).mp hy)
+      simp only [hy, ↓reduceIte, Finset.insert_eq_of_mem hys]
+      exact ih
+    · have hnys : y ∉ ys.toFinset := fun h => hy ((mem_dedupBag y ys).mpr (List.mem_toFinset.mp h))
+      simp only [hy, ↓reduceIte, bagProduct_cons, Finset.prod_insert hnys]
+      rw [← ih]; rfl
+
+private theorem fin_univ_succ_eq (n : Nat) :
+    (Finset.univ : Finset (Fin (n + 1))) =
+      insert 0 (Finset.univ.map ⟨Fin.succ, Fin.succ_injective n⟩) := by
+  ext i
+  simp only [Finset.mem_univ, Finset.mem_insert, Finset.mem_map, Function.Embedding.coeFn_mk,
+    true_and, true_iff]
+  exact Fin.cases (Or.inl rfl) (fun j => Or.inr ⟨j, rfl⟩) i
+
+private theorem fin_zero_not_mem_succ_map (n : Nat) :
+    (0 : Fin (n + 1)) ∉ Finset.univ.map ⟨Fin.succ, Fin.succ_injective n⟩ := by
+  simp [Fin.succ_ne_zero]
+
+-- [proof->req~behavioral-integer-aggregates~1]
+/-- Explicit occurrence-bag sum agrees with canonical occurrence-indexed
+`Aggregate.Fold.sum.eval` over `Fin xs.length`. -/
+theorem bagSum_eq_aggregate_fold (xs : OccBag) :
+    Aggregate.Fold.sum.eval (Set.univ : Set (Fin xs.length))
+      (fun i => some (xs.get i)) = some (bagSum xs) := by
+  classical
+  have hfin : (Set.univ : Set (Fin xs.length)).Finite := Set.finite_univ
+  rw [Aggregate.fold_finite .sum hfin _ (fun _ _ => rfl)]
+  congr 1
+  have hset : hfin.toFinset = (Finset.univ : Finset (Fin xs.length)) := by
+    ext i; simp
+  rw [hset]
+  induction xs with
+  | nil => simp [bagSum_nil]
+  | cons x xs ih =>
+    simp only [bagSum_cons, List.length_cons, Option.getD_some]
+    rw [fin_univ_succ_eq, Finset.sum_insert (fin_zero_not_mem_succ_map _), Finset.sum_map]
+    simp only [Function.Embedding.coeFn_mk]
+    exact congrArg (x + ·) (by simpa [Option.getD_some] using ih)
+
+-- [proof->req~behavioral-integer-aggregates~1]
+/-- Explicit occurrence-bag product agrees with canonical occurrence-indexed
+`Aggregate.Fold.product.eval` over `Fin xs.length`. -/
+theorem bagProduct_eq_aggregate_fold (xs : OccBag) :
+    Aggregate.Fold.product.eval (Set.univ : Set (Fin xs.length))
+      (fun i => some (xs.get i)) = some (bagProduct xs) := by
+  classical
+  have hfin : (Set.univ : Set (Fin xs.length)).Finite := Set.finite_univ
+  rw [Aggregate.fold_finite .product hfin _ (fun _ _ => rfl)]
+  congr 1
+  have hset : hfin.toFinset = (Finset.univ : Finset (Fin xs.length)) := by
+    ext i; simp
+  rw [hset]
+  induction xs with
+  | nil => simp [bagProduct_nil]
+  | cons x xs ih =>
+    simp only [bagProduct_cons, List.length_cons, Option.getD_some]
+    rw [fin_univ_succ_eq, Finset.prod_insert (fin_zero_not_mem_succ_map _), Finset.prod_map]
+    simp only [Function.Embedding.coeFn_mk]
+    exact congrArg (x * ·) (by simpa [Option.getD_some] using ih)
+
+-- [impl->req~behavioral-environments~1]
+-- [impl->req~behavioral-integer-aggregates~1]
+/-- Resolved binding entry combining its set value (`val`) with its optional
+explicit occurrence bag (`occ`, mirroring `occurrencesOf` for `SUM_VALUES` /
+`PRODUCT_VALUES`). -/
+structure OccBinding where
+  val : OccBag
+  occ : Option OccBag
+  deriving DecidableEq, Repr
+
+-- [impl->req~behavioral-environments~1]
+-- [impl->req~behavioral-integer-aggregates~1]
+/-- Two-component named binding environment mirroring `ExpressionEncoder` vs.
+`SafetyAssertionCompiler`: maps each variable name `V` to its set value
+(`valEnv`) and its separate optional occurrence bag (`occEnv`, `occurrencesOf`). -/
+structure OccEnv (V : Type) where
+  valEnv : V → Option OccBag
+  occEnv : V → Option OccBag
+
+namespace OccEnv
+variable {V : Type}
+
+@[ext]
+theorem ext {e₁ e₂ : OccEnv V}
+    (hv : ∀ y, e₁.valEnv y = e₂.valEnv y) (ho : ∀ y, e₁.occEnv y = e₂.occEnv y) :
+    e₁ = e₂ := by
+  cases e₁; cases e₂; congr 1 <;> funext y <;> [exact hv y; exact ho y]
+
+def empty : OccEnv V where
+  valEnv _ := none
+  occEnv _ := none
+
+section Decidable
+variable [DecidableEq V]
+
+-- [impl->req~behavioral-environments~1]
+/-- Hygienic binding (`ExpressionEncoder.let` / fixed `compileLet` / `compileQuant`):
+binds `x` to `b.val` in `valEnv` AND replaces `occEnv x` with `b.occ`
+(preserving explicit occurrences when present and clearing any outer
+`occurrencesOf(x)` when `b.occ = none`). -/
+def bind (env : OccEnv V) (x : V) (b : OccBinding) : OccEnv V where
+  valEnv y := if y = x then some b.val else env.valEnv y
+  occEnv y := if y = x then b.occ else env.occEnv y
+
+/-- Buggy `compileLet` pattern (dropped occurrences): binds `x` in `valEnv`
+while dropping `occurrencesOf(x)` to `none`. -/
+def bindDropOcc (env : OccEnv V) (x : V) (b : OccBinding) : OccEnv V where
+  valEnv y := if y = x then some b.val else env.valEnv y
+  occEnv y := if y = x then none else env.occEnv y
+
+/-- Buggy `compileLet` / `compileQuant` pattern (leaked shadowing): updates
+`valEnv` for `x` without clearing or updating an outer `occEnv(x)`. -/
+def bindLeakOcc (env : OccEnv V) (x : V) (val : OccBag) : OccEnv V where
+  valEnv y := if y = x then some val else env.valEnv y
+  occEnv := env.occEnv
+
+/-- Set membership query (`z ∈ x`): reads only `valEnv`. -/
+def queryMem (env : OccEnv V) (x : V) (z : Int) : Option Bool :=
+  (env.valEnv x).map (fun vs => decide (z ∈ vs))
+
+/-- Effective set elements of variable `x`: reads only `valEnv`. -/
+def querySet (env : OccEnv V) (x : V) : Option (Set Int) :=
+  (env.valEnv x).map (fun vs => {z | z ∈ vs})
+
+-- [impl->req~behavioral-integer-aggregates~1]
+/-- Occurrence-sensitive `SUM_VALUES` lookup mirroring `ExpressionEncoder`:
+uses `occEnv x` (`occurrencesOf`) if present, otherwise falls back to
+deduplicated `dedupSum` over `valEnv x`. -/
+def querySum (env : OccEnv V) (x : V) : Option Int :=
+  match env.occEnv x with
+  | some bag => some (bagSum bag)
+  | none => (env.valEnv x).map dedupSum
+
+-- [impl->req~behavioral-integer-aggregates~1]
+/-- Occurrence-sensitive `PRODUCT_VALUES` lookup mirroring `ExpressionEncoder`:
+uses `occEnv x` (`occurrencesOf`) if present, otherwise falls back to
+deduplicated `dedupProduct` over `valEnv x`. -/
+def queryProduct (env : OccEnv V) (x : V) : Option Int :=
+  match env.occEnv x with
+  | some bag => some (bagProduct bag)
+  | none => (env.valEnv x).map dedupProduct
+
+-- [proof->req~behavioral-environments~1]
+/-- Hygienic shadowing completely overwrites both components for `x`, leaving
+zero trace of any outer `valEnv x` or `occEnv x`. -/
+theorem bind_shadow_eq (env : OccEnv V) (x : V) (bOuter bInner : OccBinding) :
+    (env.bind x bOuter).bind x bInner = env.bind x bInner := by
+  ext y <;> by_cases h : y = x <;> simp [bind, h]
+
+theorem bind_queryMem_self (env : OccEnv V) (x : V) (b : OccBinding) (z : Int) :
+    (env.bind x b).queryMem x z = some (decide (z ∈ b.val)) := by
+  simp [queryMem, bind]
+
+theorem bind_querySet_self (env : OccEnv V) (x : V) (b : OccBinding) :
+    (env.bind x b).querySet x = some {z | z ∈ b.val} := by
+  simp [querySet, bind]
+
+theorem bind_querySum_self (env : OccEnv V) (x : V) (b : OccBinding) :
+    (env.bind x b).querySum x =
+      some (match b.occ with | some bag => bagSum bag | none => dedupSum b.val) := by
+  cases ho : b.occ <;> simp [querySum, bind, ho]
+
+theorem bind_queryProduct_self (env : OccEnv V) (x : V) (b : OccBinding) :
+    (env.bind x b).queryProduct x =
+      some (match b.occ with | some bag => bagProduct bag | none => dedupProduct b.val) := by
+  cases ho : b.occ <;> simp [queryProduct, bind, ho]
+
+theorem bind_queryMem_other (env : OccEnv V) {x y : V} (hne : y ≠ x) (b : OccBinding) (z : Int) :
+    (env.bind x b).queryMem y z = env.queryMem y z := by
+  simp [queryMem, bind, hne]
+
+theorem bind_querySet_other (env : OccEnv V) {x y : V} (hne : y ≠ x) (b : OccBinding) :
+    (env.bind x b).querySet y = env.querySet y := by
+  simp [querySet, bind, hne]
+
+theorem bind_querySum_other (env : OccEnv V) {x y : V} (hne : y ≠ x) (b : OccBinding) :
+    (env.bind x b).querySum y = env.querySum y := by
+  simp [querySum, bind, hne]
+
+theorem bind_queryProduct_other (env : OccEnv V) {x y : V} (hne : y ≠ x) (b : OccBinding) :
+    (env.bind x b).queryProduct y = env.queryProduct y := by
+  simp [queryProduct, bind, hne]
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-integer-aggregates~1]
+/-- Shadowing an outer occurrence-bearing binding with a scalar or quantifier
+binding (`occ = none`) clears `occEnv x` and evaluates `SUM_VALUES` /
+`PRODUCT_VALUES` on the inner binding alone. -/
+theorem bind_shadow_clears_occ (env : OccEnv V) (x : V) (bOuter : OccBinding) (innerVal : OccBag) :
+    ((env.bind x bOuter).bind x ⟨innerVal, none⟩).occEnv x = none ∧
+    ((env.bind x bOuter).bind x ⟨innerVal, none⟩).querySum x = some (dedupSum innerVal) ∧
+    ((env.bind x bOuter).bind x ⟨innerVal, none⟩).queryProduct x = some (dedupProduct innerVal) := by
+  rw [bind_shadow_eq]
+  simp [bind, querySum, queryProduct]
+
+end Decidable
+end OccEnv
+
+-- [impl->req~behavioral-integer-aggregates~1]
+/-- Set and multiset-aggregate queries evaluated over an `OccEnv`. -/
+inductive OccQuery (V : Type) where
+  | mem (y : V) (z : Int)
+  | sumEq (y : V) (k : Int)
+  | prodEq (y : V) (k : Int)
+  deriving DecidableEq, Repr
+
+def OccQuery.eval {V : Type} [DecidableEq V] (env : OccEnv V) : OccQuery V → Option Prop
+  | .mem y z => (env.valEnv y).map (fun vs => z ∈ vs)
+  | .sumEq y k => (env.querySum y).map (fun total => total = k)
+  | .prodEq y k => (env.queryProduct y).map (fun total => total = k)
+
+-- [impl->req~behavioral-environments~1]
+/-- Partial time-indexed observation of `let` / quantifier binding RHSs yielding
+both set value and optional occurrence bag. -/
+structure OccObservation (D V : Type) where
+  rhs : D → OccEnv V → Nat → Option OccBinding
+
+/-- Globally frame-constant, always-defined binding RHS: evaluates to `some b`
+(both set value AND occurrence bag) in every environment and at every time `t`. -/
+def FrameConstantOcc {D V : Type} (O : OccObservation D V) (d : D) (b : OccBinding) : Prop :=
+  ∀ env t, O.rhs d env t = some b
+
+-- [impl->req~behavioral-environments~1]
+-- [impl->req~behavioral-integer-aggregates~1]
+/-- Temporal formula fragment over `OccEnv` supporting set queries, `SUM_VALUES`,
+`PRODUCT_VALUES`, Boolean connectives, `X`/`G`, hygienic `letOcc`, and hygienic
+universal quantification `quantAll` (binding singleton `[v]` with `occ = none`). -/
+inductive OccFormula (D V : Type) where
+  | truth
+  | query (q : OccQuery V)
+  | not (a : OccFormula D V)
+  | and (a b : OccFormula D V)
+  | or (a b : OccFormula D V)
+  | implies (a b : OccFormula D V)
+  | next (a : OccFormula D V)
+  | always (a : OccFormula D V)
+  | letOcc (x : V) (d : D) (body : OccFormula D V)
+  | quantAll (x : V) (d : D) (body : OccFormula D V)
+
+namespace OccFormula
+variable {D V : Type} [DecidableEq V]
+
+-- [impl->req~behavioral-reference-atoms~1]
+noncomputable def Defined (P : Signal) (O : OccObservation D V) : OccFormula D V → OccEnv V → Nat → Prop
+  | .truth, _, _ => True
+  | .query q, env, _ => ∃ p, q.eval env = some p
+  | .not a, env, t => a.Defined P O env t
+  | .and a b, env, t | .or a b, env, t | .implies a b, env, t =>
+      a.Defined P O env t ∧ b.Defined P O env t
+  | .next a, env, t => P (t + 1) → a.Defined P O env (t + 1)
+  | .always a, env, t => ∀ j, t ≤ j → Lifetime.Through P t j → a.Defined P O env j
+  | .letOcc x d body, env, t =>
+      ∃ b, O.rhs d env t = some b ∧ body.Defined P O (env.bind x b) t
+  | .quantAll x d body, env, t =>
+      ∃ b, O.rhs d env t = some b ∧ ∀ v ∈ b.val, body.Defined P O (env.bind x ⟨[v], none⟩) t
+
+-- [impl->req~behavioral-formula-denotation~1]
+-- [impl->req~behavioral-signed-normalization~1]
+noncomputable def denote (P : Signal) (O : OccObservation D V) :
+    OccFormula D V → Bool → OccEnv V → Nat → Prop
+  | .truth, s, _, _ => polarity s True
+  | .query q, s, env, _ => polarity s ((q.eval env).getD False)
+  | .not a, s, env, t => a.denote P O (!s) env t
+  | .and a b, s, env, t =>
+      if s then a.denote P O true env t ∧ b.denote P O true env t
+      else a.denote P O false env t ∨ b.denote P O false env t
+  | .or a b, s, env, t =>
+      if s then a.denote P O true env t ∨ b.denote P O true env t
+      else a.denote P O false env t ∧ b.denote P O false env t
+  | .implies a b, s, env, t =>
+      if s then a.denote P O false env t ∨ b.denote P O true env t
+      else a.denote P O true env t ∧ b.denote P O false env t
+  | .next a, s, env, t => Lifetime.next P (a.denote P O s env) t
+  | .always a, s, env, t =>
+      if s then Lifetime.always P (a.denote P O true env) t
+      else Lifetime.eventually P (a.denote P O false env) t
+  | .letOcc x d body, s, env, t =>
+      match O.rhs d env t with
+      | some b => body.denote P O s (env.bind x b) t
+      | none => polarity s False
+  | .quantAll x d body, s, env, t =>
+      match O.rhs d env t with
+      | some b =>
+          if s then ∀ v ∈ b.val, body.denote P O true (env.bind x ⟨[v], none⟩) t
+          else ∃ v ∈ b.val, body.denote P O false (env.bind x ⟨[v], none⟩) t
+      | none => polarity s False
+
+def Satisfies (P : Signal) (O : OccObservation D V)
+    (f : OccFormula D V) (s : Bool) (env : OccEnv V) (t : Nat) : Prop :=
+  f.Defined P O env t ∧ f.denote P O s env t
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-reference-atoms~1]
+theorem frameConstant_letOcc_next_defined_iff (P : Signal) (O : OccObservation D V)
+    (x : V) (d : D) (b : OccBinding) (hconst : FrameConstantOcc O d b)
+    (body : OccFormula D V) (env : OccEnv V) (t : Nat) :
+    (OccFormula.letOcc x d (.next body)).Defined P O env t ↔
+      (OccFormula.next (.letOcc x d body)).Defined P O env t := by
+  simp only [Defined, hconst env t, hconst env (t + 1), Option.some.injEq, exists_eq_left']
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-formula-denotation~1]
+-- [proof->req~behavioral-signed-normalization~1]
+theorem frameConstant_letOcc_next_denote_iff (P : Signal) (O : OccObservation D V)
+    (x : V) (d : D) (b : OccBinding) (hconst : FrameConstantOcc O d b)
+    (body : OccFormula D V) (s : Bool) (env : OccEnv V) (t : Nat) :
+    (OccFormula.letOcc x d (.next body)).denote P O s env t ↔
+      (OccFormula.next (.letOcc x d body)).denote P O s env t := by
+  simp only [denote, Lifetime.next, hconst env t, hconst env (t + 1)]
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-formula-denotation~1]
+-- [proof->req~behavioral-signed-normalization~1]
+-- [proof->req~behavioral-reference-atoms~1]
+theorem frameConstant_letOcc_next_satisfies_iff (P : Signal) (O : OccObservation D V)
+    (x : V) (d : D) (b : OccBinding) (hconst : FrameConstantOcc O d b)
+    (body : OccFormula D V) (s : Bool) (env : OccEnv V) (t : Nat) :
+    (OccFormula.letOcc x d (.next body)).Satisfies P O s env t ↔
+      (OccFormula.next (.letOcc x d body)).Satisfies P O s env t :=
+  and_congr (frameConstant_letOcc_next_defined_iff P O x d b hconst body env t)
+    (frameConstant_letOcc_next_denote_iff P O x d b hconst body s env t)
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-reference-atoms~1]
+theorem frameConstant_letOcc_always_defined_iff (P : Signal) (O : OccObservation D V)
+    (x : V) (d : D) (b : OccBinding) (hconst : FrameConstantOcc O d b)
+    (body : OccFormula D V) (env : OccEnv V) (t : Nat) :
+    (OccFormula.letOcc x d (.always body)).Defined P O env t ↔
+      (OccFormula.always (.letOcc x d body)).Defined P O env t := by
+  have hrhs : ∀ j, O.rhs d env j = some b := hconst env
+  simp only [Defined, hrhs, Option.some.injEq, exists_eq_left']
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-formula-denotation~1]
+-- [proof->req~behavioral-signed-normalization~1]
+theorem frameConstant_letOcc_always_denote_iff (P : Signal) (O : OccObservation D V)
+    (x : V) (d : D) (b : OccBinding) (hconst : FrameConstantOcc O d b)
+    (body : OccFormula D V) (s : Bool) (env : OccEnv V) (t : Nat) :
+    (OccFormula.letOcc x d (.always body)).denote P O s env t ↔
+      (OccFormula.always (.letOcc x d body)).denote P O s env t := by
+  have hrhs : ∀ j, O.rhs d env j = some b := hconst env
+  cases s <;> simp only [denote, Bool.false_eq_true, ↓reduceIte, hrhs]
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-formula-denotation~1]
+-- [proof->req~behavioral-signed-normalization~1]
+-- [proof->req~behavioral-reference-atoms~1]
+theorem frameConstant_letOcc_always_satisfies_iff (P : Signal) (O : OccObservation D V)
+    (x : V) (d : D) (b : OccBinding) (hconst : FrameConstantOcc O d b)
+    (body : OccFormula D V) (s : Bool) (env : OccEnv V) (t : Nat) :
+    (OccFormula.letOcc x d (.always body)).Satisfies P O s env t ↔
+      (OccFormula.always (.letOcc x d body)).Satisfies P O s env t :=
+  and_congr (frameConstant_letOcc_always_defined_iff P O x d b hconst body env t)
+    (frameConstant_letOcc_always_denote_iff P O x d b hconst body s env t)
+
+end OccFormula
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-formula-denotation~1]
+-- [proof->req~behavioral-integer-aggregates~1]
+-- [proof->req~behavioral-reference-atoms~1]
+/-- Preservation law for frame-constant `let` lifting with explicit occurrence
+bags (`occurrencesOf`): binding BOTH `valEnv` and `occEnv` while hygienically
+shadowing any outer binding preserves:
+1. Set queries (`querySet`) and multiset aggregates (`SUM_VALUES` / `PRODUCT_VALUES`)
+   at `x` (and leaves every outer variable `y ≠ x` untouched),
+2. Complete outer shadowing hygiene (`(env.bind x bOuter).bind x b = env.bind x b`),
+3. Exact strict-D3 signed `Satisfies` equivalence for lifting across `X`
+   (`letOcc x d (X body) ↔ X (letOcc x d body)`), and
+4. Exact strict-D3 signed `Satisfies` equivalence for lifting across `G`
+   (`letOcc x d (G body) ↔ G (letOcc x d body)`). -/
+theorem frameConstant_letOcc_sound {D V : Type} [DecidableEq V]
+    (P : Signal) (O : OccObservation D V) (x : V) (d : D) (b : OccBinding)
+    (hconst : FrameConstantOcc O d b) (body : OccFormula D V)
+    (s : Bool) (env : OccEnv V) (t : Nat) :
+    ((env.bind x b).querySet x = some {z | z ∈ b.val} ∧
+     (env.bind x b).querySum x =
+       some (match b.occ with | some bag => bagSum bag | none => dedupSum b.val) ∧
+     (env.bind x b).queryProduct x =
+       some (match b.occ with | some bag => bagProduct bag | none => dedupProduct b.val)) ∧
+    (∀ bOuter : OccBinding, (env.bind x bOuter).bind x b = env.bind x b) ∧
+    ((OccFormula.letOcc x d (.next body)).Satisfies P O s env t ↔
+      (OccFormula.next (.letOcc x d body)).Satisfies P O s env t) ∧
+    ((OccFormula.letOcc x d (.always body)).Satisfies P O s env t ↔
+      (OccFormula.always (.letOcc x d body)).Satisfies P O s env t) :=
+  ⟨⟨env.bind_querySet_self x b, env.bind_querySum_self x b, env.bind_queryProduct_self x b⟩,
+   fun bOuter => env.bind_shadow_eq x bOuter b,
+   OccFormula.frameConstant_letOcc_next_satisfies_iff P O x d b hconst body s env t,
+   OccFormula.frameConstant_letOcc_always_satisfies_iff P O x d b hconst body s env t⟩
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-integer-aggregates~1]
+/-- Dropped-occurrences counterexample (`let s = (1 ++ 1)`):
+preserving `occurrencesOf` gives `bagSum [1, 1] = 2`, whereas dropping
+`occurrencesOf` falls back to deduplicated `dedupBag [1, 1] = [1]` and yields
+`1 ≠ 2`, even though both bindings agree on set membership (`1 ∈ s`). -/
+theorem let_dropped_occurrences_sum_boundary {V : Type} [DecidableEq V]
+    (env : OccEnv V) (x : V) :
+    let b : OccBinding := ⟨dedupBag [1, 1], some [1, 1]⟩
+    bagSum [1, 1] = 2 ∧
+    dedupBag [1, 1] = [1] ∧
+    dedupSum [1, 1] = 1 ∧
+    (env.bind x b).queryMem x 1 = some true ∧
+    (env.bindDropOcc x b).queryMem x 1 = some true ∧
+    (env.bind x b).querySum x = some 2 ∧
+    (env.bindDropOcc x b).querySum x = some 1 ∧
+    (env.bind x b).querySum x ≠ (env.bindDropOcc x b).querySum x := by
+  refine ⟨by decide, by decide, by decide, ?_, ?_, ?_, ?_, ?_⟩
+  · simp [OccEnv.queryMem, OccEnv.bind, dedupBag]
+  · simp [OccEnv.queryMem, OccEnv.bindDropOcc, dedupBag]
+  · simp [OccEnv.querySum, OccEnv.bind, bagSum]
+  · simp [OccEnv.querySum, OccEnv.bindDropOcc, dedupSum, dedupBag, bagSum]
+  · simp [OccEnv.querySum, OccEnv.bind, OccEnv.bindDropOcc, dedupSum, dedupBag, bagSum]
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-integer-aggregates~1]
+/-- Dropped-occurrences counterexample for `PRODUCT_VALUES` (`let s = (2 ++ 2)`):
+preserving `occurrencesOf` gives `bagProduct [2, 2] = 4`, whereas dropping
+`occurrencesOf` falls back to deduplicated `[2]` and yields `2 ≠ 4`. -/
+theorem let_dropped_occurrences_product_boundary {V : Type} [DecidableEq V]
+    (env : OccEnv V) (x : V) :
+    let b : OccBinding := ⟨dedupBag [2, 2], some [2, 2]⟩
+    bagProduct [2, 2] = 4 ∧
+    dedupProduct [2, 2] = 2 ∧
+    (env.bind x b).queryProduct x = some 4 ∧
+    (env.bindDropOcc x b).queryProduct x = some 2 ∧
+    (env.bind x b).queryProduct x ≠ (env.bindDropOcc x b).queryProduct x := by
+  refine ⟨by decide, by decide, ?_, ?_, ?_⟩
+  · simp [OccEnv.queryProduct, OccEnv.bind, bagProduct]
+  · simp [OccEnv.queryProduct, OccEnv.bindDropOcc, dedupProduct, dedupBag, bagProduct]
+  · simp [OccEnv.queryProduct, OccEnv.bind, OccEnv.bindDropOcc, dedupProduct, dedupBag, bagProduct]
+
+-- [proof->req~behavioral-environments~1]
+-- [proof->req~behavioral-integer-aggregates~1]
+/-- Leaked-shadowing counterexample: under outer `let s = (1 ++ 1)`
+(`occ = some [1, 1]`) shadowed by inner `let s = 5` or `all s : {5}`
+(`val = [5], occ = none`), failing to clear outer `occurrencesOf("s")` leaves
+`occEnv x = some [1, 1]` and evaluates `sum s` to `2 ≠ 5` even while set
+membership sees `{5}`, whereas hygienic shadowing clears `occEnv x` and yields
+`sum s = 5`. -/
+theorem let_shadow_leaked_occurrences_boundary {V : Type} [DecidableEq V]
+    (env : OccEnv V) (x : V) :
+    let bOuter : OccBinding := ⟨dedupBag [1, 1], some [1, 1]⟩
+    let bInner : OccBinding := ⟨[5], none⟩
+    let envGood := (env.bind x bOuter).bind x bInner
+    let envLeak := (env.bind x bOuter).bindLeakOcc x [5]
+    envGood.occEnv x = none ∧
+    envGood.queryMem x 5 = some true ∧
+    envGood.querySum x = some 5 ∧
+    envGood.queryProduct x = some 5 ∧
+    envLeak.valEnv x = some [5] ∧
+    envLeak.occEnv x = some [1, 1] ∧
+    envLeak.queryMem x 5 = some true ∧
+    envLeak.querySum x = some 2 ∧
+    envLeak.querySum x ≠ some 5 := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · simp [OccEnv.bind]
+  · simp [OccEnv.queryMem, OccEnv.bind]
+  · simp [OccEnv.querySum, OccEnv.bind, dedupSum, dedupBag, bagSum]
+  · simp [OccEnv.queryProduct, OccEnv.bind, dedupProduct, dedupBag, bagProduct]
+  · simp [OccEnv.bindLeakOcc]
+  · simp [OccEnv.bindLeakOcc, OccEnv.bind]
+  · simp [OccEnv.queryMem, OccEnv.bindLeakOcc]
+  · simp [OccEnv.querySum, OccEnv.bindLeakOcc, OccEnv.bind, bagSum]
+  · simp [OccEnv.querySum, OccEnv.bindLeakOcc, OccEnv.bind, bagSum]
+
 end Clafer.Behavioral

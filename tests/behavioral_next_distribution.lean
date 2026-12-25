@@ -68,6 +68,39 @@ open Clafer.Behavioral
 #check Formula.implies_next_guard_iff
 #check Formula.or_next_guard_iff
 
+#check Formula.FrameConstantDomain
+#check Formula.FrameConstantDomainAt
+#check Formula.frameConstant_letSet_next_defined_iff
+#check Formula.frameConstant_letSet_next_denote_iff
+#check Formula.frameConstant_letSet_next_satisfies_iff
+#check Formula.frameConstant_letSet_iterNext_satisfies_iff
+#check Formula.frameConstant_letSet_always_defined_iff
+#check Formula.frameConstant_letSet_always_denote_iff
+#check Formula.frameConstant_letSet_always_satisfies_iff
+#check Formula.frameConstant_letSet_eventually_satisfies_iff
+
+#check OccBag
+#check bagSum
+#check bagProduct
+#check dedupBag
+#check dedupSum
+#check dedupProduct
+#check bagSum_eq_aggregate_fold
+#check bagProduct_eq_aggregate_fold
+#check dedupSum_eq_finset_sum
+#check dedupProduct_eq_finset_prod
+#check OccBinding
+#check OccEnv
+#check OccEnv.bind_shadow_eq
+#check OccEnv.bind_shadow_clears_occ
+#check FrameConstantOcc
+#check OccFormula.frameConstant_letOcc_next_satisfies_iff
+#check OccFormula.frameConstant_letOcc_always_satisfies_iff
+#check frameConstant_letOcc_sound
+#check let_dropped_occurrences_sum_boundary
+#check let_dropped_occurrences_product_boundary
+#check let_shadow_leaked_occurrences_boundary
+
 #check NextDistributionExamples.letSet_next_mutable_domain_ne
 #check NextDistributionExamples.letSet_next_partial_defined_boundary
 #check NextDistributionExamples.quant_next_mutable_domain_ne
@@ -77,6 +110,9 @@ open Clafer.Behavioral
 #check NextDistributionExamples.iff_xor_ite_next_both_signs_cancel
 #check NextDistributionExamples.raw_counting_barrier_and_truth_boundaries
 #check NextDistributionExamples.past_disjunct_and_initially_overlap_witness
+#check NextDistributionExamples.frameConstant_letSet_next_and_always_witness
+#check NextDistributionExamples.letOcc_preservation_and_dropped_witness
+#check NextDistributionExamples.letOcc_shadow_hygiene_and_leak_witness
 
 -- Executable checks on `extractCommonNext`, `extractNextDepth`, `isPastOnly`, `isClassicalPast`.
 example :
@@ -116,4 +152,12 @@ example :
   unless (Formula.initially (.atom false) : NextDistributionExamples.TwoF 0).isPastOnly == true &&
          (Formula.initially (.atom false) : NextDistributionExamples.TwoF 0).isClassicalPast == false do
     throw (IO.userError "initially past classification mismatch")
-  IO.println "behavioral next_distribution: executable extractNextDepth & past checkers passed"
+  let b11 : OccBinding := ⟨dedupBag [1, 1], some [1, 1]⟩
+  let envGood := (OccEnv.empty.bind "s" b11).bind "s" ⟨[5], none⟩
+  let envLeak := (OccEnv.empty.bind "s" b11).bindLeakOcc "s" [5]
+  unless (OccEnv.empty.bind "s" b11).querySum "s" == some 2 &&
+         (OccEnv.empty.bindDropOcc "s" b11).querySum "s" == some 1 &&
+         envGood.querySum "s" == some 5 &&
+         envLeak.querySum "s" == some 2 do
+    throw (IO.userError "occurrence-bag / shadowing evaluation mismatch")
+  IO.println "behavioral next_distribution: executable extractNextDepth, past & OccBag checkers passed"

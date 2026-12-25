@@ -1,4 +1,5 @@
 import Base
+import ../../../Common/Int.bend as IntLib
 import ./NextDistribution.bend as ND
 
 # Concrete finite-trace fixtures matching `Clafer/Behavioral/NextDistributionExamples.lean`.
@@ -101,3 +102,31 @@ def form_xor_next() -> ND.Form:
 def form_ite_next() -> ND.Form:
   ND.FIte{ND.FNext{ND.FAtomP{}}, ND.FNext{ND.FAlways{ND.FAtomP{}}},
     ND.FNext{ND.FEvent{ND.FAtomQ{}}}}
+
+# 6. Frame-constant always-defined `let` trace with parent death at t = 2
+#    (matches `partialQMissingAt2` with `domain = some {5}` at every step while
+#    parent is live at t = 0, 1 and dead at t = 2 with `q = None{}`).
+def const_let_parent_death_trace() -> ND.Trace:
+  ND.Trace{
+    False{},
+    ND.Step{True{}, True{}, Some{True{}}, Some{True{}}, Some{5n}, ND.Dom1{5n}},
+    ND.Step{True{}, False{}, Some{False{}}, Some{True{}}, Some{5n}, ND.Dom1{5n}},
+    ND.Step{False{}, False{}, Some{False{}}, None{}, Some{5n}, ND.Dom1{5n}},
+    ND.Step{True{}, True{}, Some{False{}}, Some{True{}}, Some{5n}, ND.Dom1{5n}}
+  }
+
+# Occurrence-bag bindings mirroring `let s = (1 ++ 1)`, `let s = (2 ++ 2)`, `let s = 5`.
+def bag_one_plus_one() -> List<&2, IntLib.Integer>:
+  [IntLib.of_nat(1n), IntLib.of_nat(1n)]
+
+def bag_two_plus_two() -> List<&2, IntLib.Integer>:
+  [IntLib.of_nat(2n), IntLib.of_nat(2n)]
+
+def occ_bind_one_plus_one() -> ND.OccBinding:
+  ND.OccBind{ND.dedup_bag(bag_one_plus_one()), Some{bag_one_plus_one()}}
+
+def occ_bind_two_plus_two() -> ND.OccBinding:
+  ND.OccBind{ND.dedup_bag(bag_two_plus_two()), Some{bag_two_plus_two()}}
+
+def occ_bind_five() -> ND.OccBinding:
+  ND.OccBind{[IntLib.of_nat(5n)], None{}}

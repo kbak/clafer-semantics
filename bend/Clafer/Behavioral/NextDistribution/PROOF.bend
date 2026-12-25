@@ -6,7 +6,8 @@ import ./Comparison.bend as Comparison
 import ./LAWS.bend as Laws
 
 # All proofs mentioning `Candidate` live here so mutating `Candidate.extract_common_next`
-# keeps all non-proof modules well-typed and fails at `Laws.extract_common_next_sound`.
+# keeps all non-proof modules well-typed and fails first at
+# `Laws.extract_common_next_def_sound` alongside `Laws.extract_common_next_sound`.
 
 def maybe_is_some(+m: Maybe<&2, ND.Form>) -> Data:
   match m:
@@ -502,6 +503,30 @@ def Laws.mutable_let_breaks_next_pull():
 
 # [proof->req~behavioral-formula-denotation~1]
 def Laws.mutable_quant_breaks_next_pull():
+  {==}
+
+# [proof->req~behavioral-environments~1]
+def Laws.frame_const_let_next_sat_eq(tr, env, t, s, v, a, ht, ht1):
+  ND.frame_const_let_next_sat_eq(tr, env, t, s, v, a, ht, ht1)
+
+# [proof->req~behavioral-environments~1]
+def Laws.frame_const_let_always_sat_eq(tr, env, t, s, v, a, h0, h1, h2, h3):
+  ND.frame_const_let_always_sat_eq(tr, env, t, s, v, a, h0, h1, h2, h3)
+
+# [proof->req~behavioral-integer-aggregates~1]
+def Laws.let_occ_preserves_bag_sum(env, x, val, bag):
+  ND.let_occ_preserves_bag_sum(env, x, val, bag)
+
+# [proof->req~behavioral-integer-aggregates~1]
+def Laws.let_occ_bag_drop_breaks_sum():
+  {==}
+
+# [proof->req~behavioral-environments~1]
+def Laws.let_occ_shadow_clears_outer(env, x, outer_b, inner_val):
+  ND.let_occ_shadow_clears_outer(env, x, outer_b, inner_val)
+
+# [proof->req~behavioral-environments~1]
+def Laws.let_occ_shadow_leak_breaks_sum():
   {==}
 
 # [utest->req~behavioral-formula-denotation~1]

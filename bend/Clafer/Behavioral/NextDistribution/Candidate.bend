@@ -7,7 +7,8 @@ import ./NextDistribution.bend as ND
 # Single-site mutation gate: mutating the `ND.FLetDom{body}` branch from `None{}`
 # to `map_let_dom(extract_common_next(body))` unsoundly pulls `X` across a
 # mutable `let` binding, flipping the mutable-let observation in Comparison.bend
-# and failing the universal soundness law `Laws.extract_common_next_sound`!
+# and failing `Laws.extract_common_next_def_sound` (first failing obligation
+# reported by BendTT) alongside `Laws.extract_common_next_sound`!
 
 def map_not(+m: Maybe<&2, ND.Form>) -> Maybe<&2, ND.Form>:
   match m:
