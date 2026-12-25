@@ -129,12 +129,14 @@ class PublicLibrariesTest(unittest.TestCase):
             "Clafer.Behavioral.LeafQuotient", "Clafer.Behavioral.CapacityBoundsExamples",
             "Clafer.Behavioral.IndexedSequence", "Clafer.Behavioral.IndexedSequenceExamples",
             "Clafer.Behavioral.TemporalTester", "Clafer.Behavioral.ModelVerification",
-            "Clafer.Behavioral.KInductionExamples",
+            "Clafer.Behavioral.KInductionExamples", "Clafer.Behavioral.L2SStrengtheningExamples",
             "Clafer.Behavioral.GroupObservation", "Clafer.Semantics.Groups",
             "Clafer.Behavioral.ReferenceObservation", "Clafer.Behavioral.ReferenceObservationExamples",
             "Clafer.Behavioral.InheritedReference", "Clafer.Behavioral.InheritedReferenceExamples",
             "Clafer.Behavioral.IntegerObservation", "Clafer.Behavioral.IntegerObservationExamples",
             "Clafer.Behavioral.Arithmetic", "Clafer.Behavioral.ArithmeticExamples",
+            "Clafer.Behavioral.BitVector", "Clafer.Behavioral.BitVectorVerification",
+            "Clafer.Behavioral.BitVectorExamples",
             "Clafer.Behavioral.AbstractMultiplicity", "Clafer.Behavioral.AbstractMultiplicityExamples",
             "Clafer.Behavioral.Aggregate", "Clafer.Behavioral.AggregateExamples",
             "Clafer.Behavioral.FilteredAggregate", "Clafer.Behavioral.FilteredAggregateExamples",
@@ -240,6 +242,7 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/behavioral_k_induction.lean"), tests)
         self.assertIn(Path("tests/behavioral_capacity_bounds.lean"), tests)
         self.assertIn(Path("tests/behavioral_filtered_aggregate.lean"), tests)
+        self.assertIn(Path("tests/behavioral_bitvector.lean"), tests)
         self.assertIn(Path("tests/behavioral_indexed_sequence.lean"), tests)
         self.assertIn(Path("tests/behavioral_lasso.lean"), tests)
         self.assertIn(Path("tests/structural_without_behavioral.lean"), tests)
@@ -263,6 +266,8 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/bend_behavioral_capacity_bounds_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_behavioral_k_induction_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_behavioral_filtered_aggregate_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_behavioral_bitvector_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_behavioral_l2s_strengthening_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_behavioral_indexed_sequence_comparison.lean"), tests)
         self.assertIn(Path("tests/resolved_import.lean"), tests)
 

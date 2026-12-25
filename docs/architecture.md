@@ -57,12 +57,13 @@ compatibility. The separate [finite verification API](behavioral-verification.md
 `Verification`, with `LassoExamples` as checked fixtures. Its imports may reuse
 the guarded structural checker; `Clafer.Behavioral` retains source independence.
 The separate [unbounded k-induction foundation](behavioral-k-induction.md) adds
-`TransitionSystem`, `TraceSystem`, `TemporalTester`, `ModelVerification` and
-`KInductionExamples` for infinite-trace safety verification, T1 `everAlive`
-trace-wide scope latches, shallow modifier transition bridges, 1-step temporal
-testers, past-future safety duality, generalized Büchi `l2s`, and certified
-counterexamples, likewise keeping `Clafer.Behavioral` independent of
-verification modules.
+`TransitionSystem`, `TraceSystem`, `TemporalTester`, `ModelVerification`,
+`KInductionExamples` and `L2SStrengtheningExamples` for infinite-trace safety
+verification, T1 `everAlive` trace-wide scope latches, shallow modifier
+transition bridges, 1-step temporal testers, past-future safety duality,
+generalized Büchi `l2s` (with invariant/lemma strengthening, unbounded
+emptiness/feasibility, and vacuity transfer), and certified counterexamples,
+likewise keeping `Clafer.Behavioral` independent of verification modules.
 The [qualification layer](behavioral-qualification.md) adds source-only
 `PartialLowering` and `Composition`, plus separate `FinitePartial` and
 `FiniteComposition` modules. Strict source domains and signed truth reduce to
