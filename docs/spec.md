@@ -659,6 +659,17 @@ atoms have neither source polarity at active observations. Do not infer presence
 from every arithmetic comparison or promise elimination of unrelated trace
 symmetries.
 
+For finite-domain set-intersection lowering, prove exact agreement between
+`#(A ∩ B) op k` (and `no`/`some`/`lone`/`one`, including 2-SAT exclusion clauses
+for `no`) and pseudo-Boolean indicator sums over a covering finite domain `D` across
+all six comparison operators and arbitrary integer thresholds, while preserving
+strict D3 `Option` definedness and rejecting uncovered-element undercounting or
+undefined operands. Prove exact disjoint clique-cover bounds (`∑ c_i ≤ |D|` and
+unique domain coverage at saturation `∑ c_i = |D|`), and prove strictly monotonic
+and antitone lookup comparison rewrites alongside the non-strict monotonic plateau
+obstruction, with executable witnesses and a parallel Bend 2 companion slice. See
+the [finite-domain set-intersection contract](behavioral-structure.md#finite-domain-set-intersection-lowering-clique-covers-and-monotonic-lookups).
+
 Covers:
 - `intent~formalization-foundation~1`
 

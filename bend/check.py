@@ -965,6 +965,59 @@ def check_behavioral_k_induction(command, environment, out):
     run_slice(BEHAVIORAL_K_INDUCTION_SPEC, command, environment, out)
 
 
+BEHAVIORAL_FINITE_SET_INTERSECTION_SPEC = SliceSpec(
+    name='behavioral_finite_set_intersection',
+    label='Clafer/Behavioral/FiniteSetIntersection PB lowering, exact disjoint clique covers and monotonic lookup rewrites',
+    directory='Clafer/Behavioral/FiniteSetIntersection',
+    modules=(
+        'FiniteSetIntersection.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'pb_count_eq_true_card',
+        'pb_count_le_dom_card',
+        'pb_no_2sat_eq_zero',
+        'pb_some_eq_ge_one',
+        'pb_lone_eq_le_one',
+        'pb_one_eq_one',
+        'partial_inter_card_none_l',
+        'partial_inter_card_none_r',
+        'partial_inter_card_eq_guarded_pb',
+        'pb_card_le_neg_false',
+        'disjoint_clique_sum_le_dom_card',
+        'disjoint_clique_exact_cover',
+        'strict_mono_preserves_card_op',
+        'strict_anti_flips_card_op',
+        'candidate_lower_inter_card_sound',
+        'candidate_mono_rewrite_sound',
+        'observations',
+    ),
+    expected=[1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1],
+    mutated=[1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1],
+    mutation_file='Clafer/Behavioral/FiniteSetIntersection/Candidate.bend',
+    mutation_before='def is_safe_increasing_table(+n: Nat, +tbl: FinLib.Vec(IntLib.Integer, n)) -> Bool:\n  FSI.is_strict_mono_vec(n, tbl)',
+    mutation_after='def is_safe_increasing_table(+n: Nat, +tbl: FinLib.Vec(IntLib.Integer, n)) -> Bool:\n  FSI.is_weak_mono_vec(n, tbl)',
+    mutation_location='candidate_mono_rewrite_sound',
+    lean_oracle='tests/bend_behavioral_finite_set_intersection_comparison.lean',
+    mutant_files=(
+        'FiniteSetIntersection.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{FiniteSetIntersection,FiniteSetIntersectionExamples}',
+)
+
+
+# [utest->req~behavioral-reference-atoms~1]
+def check_behavioral_finite_set_intersection(command, environment, out):
+    run_slice(BEHAVIORAL_FINITE_SET_INTERSECTION_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
@@ -982,6 +1035,7 @@ SLICES = (
     check_behavioral_guarded_safety,
     check_behavioral_capacity_bounds,
     check_behavioral_k_induction,
+    check_behavioral_finite_set_intersection,
 )
 
 
