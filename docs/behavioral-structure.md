@@ -240,6 +240,54 @@ operands can therefore contribute repeatedly. Agreement with a deduplicated unio
 requires disjointness, or the frontend must retain separate operand occurrences.
 Neither the selector nor the fold makes the whole primitive domain finite.
 
+### Filtered comprehension aggregates and lowering boundaries
+
+[`FilteredAggregate`](../Clafer/Behavioral/FilteredAggregate.lean) extends
+occurrence-indexed folds with filtered comprehension aggregates
+`sum v : D where P(v) | e(v)` and `product v : D where P(v) | e(v)` via
+`Aggregate.Fold.evalFiltered` without altering existing `IntegerExpr` inductives.
+The [filtered-aggregate formalization issue](https://github.com/kbak/clafer-semantics/issues/441)
+and the [ChocoSolver filtered-comprehension design](https://github.com/gsdlab/chocosolver/issues/198)
+motivate these exact D3 definedness and lowering boundaries:
+
+- **Domain and filter strictness:** `foldFiltered_defined_iff` requires a finite
+  domain `S` (`S.Finite`) and a defined filter `pred x` on every `x ∈ S`
+  (D3 strict filter definedness). `filter_missing_invalidates_fold` shows that an
+  undefined filter on any domain element invalidates the entire aggregate even
+  when every body value is `some 0`; `foldFiltered_infinite` rejects an infinite
+  domain even when the filter selects a finite subset.
+- **Non-strict body on unselected elements:** body definedness `(value x).isSome`
+  is required only on selected members (`pred x = some True`). Empty selected
+  sets evaluate to `Fold.identity` (`0` for `sum`, `1` for `product`) via
+  `foldFiltered_empty_selected`, even when unselected members have missing bodies.
+- **Exact guarded-term lowering:** `foldFiltered_eq_guarded_sum` proves
+  unconditional equality with `Fold.eval S (fun x => guardedTerm op (pred x) (value x))`
+  across both `sum` and `product`, finite and infinite domains, undefined filters,
+  and missing unselected bodies. `guardedTerm` is strict in the filter predicate
+  and short-circuits to `some op.identity` without evaluating `v` when `¬ P`.
+- **Naive D3-strict `ite` boundary:** `strictIteTerm` models lowering to Clafer's
+  D3-strict conditional `if P then v else identity`, which requires both `P` and
+  `v` defined. `foldFiltered_eq_strictIte_of_total` proves exact agreement when
+  `value` is total on `S`; `strictIte_missing_of_any_none` and the VM-packing
+  counterexample `strictIte_unsound_on_unselected_missing` in
+  [`FilteredAggregateExamples`](../Clafer/Behavioral/FilteredAggregateExamples.lean)
+  prove naive strict-`ite` lowering unsound whenever an unselected element has an
+  absent optional attribute or partial expression (such as division by zero).
+- **Inverted set-reference equivalence:** `foldFiltered_eq_inverse_setRef` and
+  `foldFiltered_eq_inverse_setRef_heads` prove exact equivalence with folding over
+  an inverted set-reference `hosted -> VM *` whenever the target map is injective
+  on the parent's head fiber (`Set.InjOn`) and covers `{v ∈ VM | host v = s}`.
+  `structural_setRef_heads_injOn` derives injectivity directly from `Structural.Keys`
+  for `.referenceSet`; `bag_reference_double_counts_witness` demonstrates why
+  dropping set uniqueness (bag references `->>`) double-counts repeated targets.
+- **Temporal `PrimitiveExpression` bridge:** `evalComprehension` lifts
+  `Fold.evalFiltered` over `CollectionExpr` domains, `Formula` filters (via
+  completion-independent `formulaObservation`), and `IntegerExpr` bodies at any
+  trace state `t`, with `evalComprehension_defined_iff`,
+  `evalComprehension_eq_guarded_fold`, `evalComprehension_structural_finite_ref`,
+  `evalComprehension_structural_inverse_setRef`, and admitted-trace division-by-zero
+  witnesses in [`FilteredAggregateExamples`](../Clafer/Behavioral/FilteredAggregateExamples.lean).
+
 ## Candidate initializer equations
 
 The [presence-guard decision](https://github.com/kbak/clafer-semantics/issues/169)
