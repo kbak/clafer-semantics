@@ -759,6 +759,30 @@ infinite occurrence collection even if its values coincide or contain zero.
 Frontend expansion of aggregate operands must preserve the intended occurrences;
 a syntactic union split into separate aggregates is not a deduplicated head union.
 
+Provide filtered comprehension aggregates (`sum`/`product` with `where` filter
+predicates) with
+[D3](behavioral-structure.md#captured-static-atoms-and-partial-temporal-composition)-strict
+domain finiteness and filter definedness across the entire domain, while
+requiring body definedness only on selected elements and returning `0`/`1` on
+empty selected sets. Evaluate comprehension filters using raw value-barrier
+truth (`Formula.raw`) guarded by strict `Formula.Defined`, matching
+`Initializers.Transport.condition` and `one`/`lone` counting barriers, so
+classical filter complementation and partition additivity hold even under
+[T2 parent-lifetime cancellation](behavioral-formulas.md#attachment-and-cancellation)
+and agree with positive signed `Formula.Satisfies` on temporal-free filters.
+Prove exact unconditional equivalence with non-strict guarded-term lowering,
+exact agreement with naive
+[D3](behavioral-structure.md#captured-static-atoms-and-partial-temporal-composition)-strict
+`ite` lowering when the body is total on the domain, and kernel-checked
+counterexamples for missing unselected bodies (e.g., strict singleton extraction
+`IntegerExpr.extract` as opposed to
+[D3](behavioral-structure.md#captured-static-atoms-and-partial-temporal-composition)
+empty-to-zero `IntegerExpr.coerce`, or partial expressions such as division by
+zero), undefined filters, infinite domains, and bag-reference double-counting.
+Prove inverted set-reference equivalence (`Structural.Keys` injectivity for
+`.referenceSet`) and lift filtered comprehensions over finite `CollectionExpr`
+domains, `Formula` filters and `IntegerExpr` bodies under `Structural.Valid`.
+
 Provide minimum/maximum as selectors of integer objects in finite observations.
 The empty observation yields a defined empty collection, so presence/equality
 remain empty while arithmetic conversion gives zero. A nonempty finite integer
