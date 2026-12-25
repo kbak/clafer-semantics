@@ -1013,6 +1013,380 @@ def check_behavioral_filtered_aggregate(command, environment, out):
     run_slice(BEHAVIORAL_FILTERED_AGGREGATE_SPEC, command, environment, out)
 
 
+BEHAVIORAL_BITVECTOR_SPEC = SliceSpec(
+    name='behavioral_bitvector',
+    label='Clafer/Behavioral/BitVector fixed-width bitvectors, D3 strict partiality, wrapping folds and rotate boundaries',
+    directory='Clafer/Behavioral/BitVector',
+    modules=(
+        'BitVector.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'of_nat_to_nat',
+        'of_int_to_int',
+        'extract_empty_none',
+        'extract_singleton',
+        'extract_pair_none',
+        'extract_empty_contrasts_int_coerce',
+        'bv4_not_not',
+        'bv4_and_comm',
+        'bv4_or_comm',
+        'bv4_xor_comm',
+        'bv4_xor_self',
+        'bv4_add_comm',
+        'bv4_add_zero_r',
+        'bv4_sub_self',
+        'bv4_mul_comm',
+        'bv4_mul_one_r',
+        'bv4_shl_ge4',
+        'bv4_lshr_ge4',
+        'bv4_ashr_ge4',
+        'bv4_rotr_rotl',
+        'bv4_rotl_rotr',
+        'bv4_udiv_zero_none',
+        'bv4_urem_zero_none',
+        'bv4_sdiv_zero_none',
+        'bv4_srem_zero_none',
+        'bv4_sdiv_int_min_neg_one',
+        'bv4_srem_int_min_neg_one',
+        'fold_sum_empty',
+        'fold_prod_empty',
+        'extreme_min_empty_extract_none',
+        'candidate_udiv_zero_none',
+        'candidate_extract_empty_none',
+        'observations',
+    ),
+    expected=[1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1],
+    mutated=[1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1],
+    mutation_file='Clafer/Behavioral/BitVector/Candidate.bend',
+    mutation_before='    case True{}: None{}',
+    mutation_after='    case True{}: Some{BV.all_ones()}',
+    mutation_location='candidate_udiv_zero_none',
+    lean_oracle='tests/bend_behavioral_bitvector_comparison.lean',
+    mutant_files=(
+        'BitVector.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{BitVector,BitVectorVerification,BitVectorExamples}',
+)
+
+
+# [utest->req~behavioral-reference-atoms~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_bitvector(command, environment, out):
+    run_slice(BEHAVIORAL_BITVECTOR_SPEC, command, environment, out)
+
+
+BEHAVIORAL_L2S_STRENGTHENING_SPEC = SliceSpec(
+    name='behavioral_l2s_strengthening',
+    label='Clafer/Behavioral/L2SStrengthening generalized Buchi l2s invariant strengthening, obs-respecting boundary, emptiness and vacuity',
+    directory='Clafer/Behavioral/L2SStrengthening',
+    modules=(
+        'L2SStrengthening.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'strengthen_lemma_init_ok',
+        'strengthen_lemma_step_preserved',
+        'strengthen_lemma_path_invariant',
+        'strengthen_restrict_l2s_seen_viol_step',
+        'strengthen_restrict_l2s_never_bad',
+        'saved_ok_strengthened_l2s_step1_sound',
+        'inf_branch_obs_congruence',
+        'inf_branch_lemma_not_invariant',
+        'inf_branch_strengthened_certifies_bad',
+        'hidden_base_obs_congruence',
+        'restrict_preserves_obs_congruence',
+        'hidden_non_obs_lemma_breaks_congruence',
+        'non_inv_restrict_l2s_never_bad',
+        'non_inv_unrestricted_has_bad_lasso',
+        'vacuous_all_prefixes_valid',
+        'vacuous_emptiness_inv_init',
+        'vacuous_emptiness_inv_step',
+        'vacuous_emptiness_never_bad',
+        'vacuous_asserts_all',
+        'vacuous_iff_asserts_false',
+        'feasible_inf_obs_congruence',
+        'feasible_inf_emptiness_certifies_bad',
+        'counter_has_succ',
+        'counter_no_loop_012',
+        'candidate_admits_only_congruent_lemmas',
+        'observations',
+    ),
+    expected=[1, 0, 1, 1, 0, 0, 1, 1, 1, 0],
+    mutated=[1, 0, 1, 1, 1, 0, 1, 1, 1, 0],
+    mutation_file='Clafer/Behavioral/L2SStrengthening/Candidate.bend',
+    mutation_before='def require_obs_respecting_lemma() -> Bool:\n  True{}',
+    mutation_after='def require_obs_respecting_lemma() -> Bool:\n  False{}',
+    mutation_location='candidate_admits_only_congruent_lemmas',
+    lean_oracle='tests/bend_behavioral_l2s_strengthening_comparison.lean',
+    mutant_files=(
+        'L2SStrengthening.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{TransitionSystem,ModelVerification,L2SStrengtheningExamples}',
+)
+
+
+# [utest->req~behavioral-k-induction~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_l2s_strengthening(command, environment, out):
+    run_slice(BEHAVIORAL_L2S_STRENGTHENING_SPEC, command, environment, out)
+
+
+BEHAVIORAL_INDEXED_SEQUENCE_SPEC = SliceSpec(
+    name='behavioral_indexed_sequence',
+    label='Clafer/Behavioral/IndexedSequence compile-time indexed sequences, balanced unions, inclusive ranges and monomorphization hygiene',
+    directory='Clafer/Behavioral/IndexedSequence',
+    modules=(
+        'IndexedSequence.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'row_major_roundtrip',
+        'of_row_major_roundtrip',
+        'zero_dim_size_l',
+        'zero_dim_size_r',
+        'balanced_union_nil',
+        'balanced_union_eq_fold_union',
+        'rel_image_balanced_union',
+        'for_range_empty_of_gt',
+        'for_range_mem_sound',
+        'for_range_mem_complete',
+        'for_range_hi_in_range',
+        'mask_card_union_disjoint',
+        'mask_sum_union_disjoint',
+        'balanced_union_card_disjoint',
+        'balanced_union_sum_disjoint',
+        'aliasing_slot_discrepancy',
+        'candidate_for_range_inclusive',
+        'candidate_for_range_contains_hi',
+        'zero_dim_no_request',
+        'bidirectional_hygiene_preserves_sub',
+        'empty_slice_gt_fold_neutral',
+        'empty_slice_nil_fold_neutral',
+        'observations',
+    ),
+    expected=[1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1],
+    mutated=[1, 1, 1, 0, 0, 1, 1, 1, 0, 1, 0, 1, 1, 1],
+    mutation_file='Clafer/Behavioral/IndexedSequence/Candidate.bend',
+    mutation_before='def for_range_len(+lo: Nat, +hi: Nat) -> Nat:\n  1n+IS.nat_sub(hi, lo)',
+    mutation_after='def for_range_len(+lo: Nat, +hi: Nat) -> Nat:\n  IS.nat_sub(hi, lo)',
+    mutation_location='candidate_for_range_inclusive',
+    lean_oracle='tests/bend_behavioral_indexed_sequence_comparison.lean',
+    mutant_files=(
+        'IndexedSequence.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{IndexedSequence,IndexedSequenceExamples}',
+)
+
+
+# [itest->req~behavioral-structural-compatibility~1]
+# [utest->req~behavioral-integer-aggregates~1]
+def check_behavioral_indexed_sequence(command, environment, out):
+    run_slice(BEHAVIORAL_INDEXED_SEQUENCE_SPEC, command, environment, out)
+
+
+BEHAVIORAL_SYMMETRY_BREAKING_SPEC = SliceSpec(
+    name='behavioral_symmetry_breaking',
+    label='Clafer/Behavioral/SymmetryBreaking static per-parent disjoint slicing and temporal first-appearance Releases symmetry breaking',
+    directory='Clafer/Behavioral/SymmetryBreaking',
+    modules=(
+        'SymmetryBreaking.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'slice_end_le_sum',
+        'slice_disjoint_next',
+        'slice_fits_pool',
+        'releases_1p_eq_ft_le',
+        'releases_mp_eq_lex',
+        'releases_mp_eq_simple',
+        'swap01_preserves_count',
+        'swap12_preserves_count',
+        'swap01_preserves_parent_live',
+        'swap12_preserves_parent_live',
+        'sort3_preserves_counts',
+        'sort3_preserves_parent_live',
+        'sort3_preserves_card1',
+        'sort3_satisfies_releases',
+        'card1_pair_key_le_implies_releases',
+        'releases_1p_blocks_slot1_only_at_0',
+        'cyclic_double_break_unsat',
+        'candidate_releases_mp_exact',
+        'observations',
+    ),
+    expected=[1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 0],
+    mutated=[1, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0],
+    mutation_file='Clafer/Behavioral/SymmetryBreaking/Candidate.bend',
+    mutation_before=(
+        'def release_guard(+p: Bool, +c: Bool, +ok: Bool) -> Bool:\n'
+        '  Bool.and(p, Logic.imp_bool(c, ok))'
+    ),
+    mutation_after=(
+        'def release_guard(+p: Bool, +c: Bool, +ok: Bool) -> Bool:\n'
+        '  Bool.and(p, ok)'
+    ),
+    mutation_location='candidate_releases_mp_exact',
+    lean_oracle='tests/bend_behavioral_symmetry_breaking_comparison.lean',
+    mutant_files=(
+        'SymmetryBreaking.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{SymmetryBreaking,SymmetryBreakingExamples}',
+)
+
+
+# [utest->req~behavioral-identities~1]
+# [utest->req~behavioral-k-induction~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_symmetry_breaking(command, environment, out):
+    run_slice(BEHAVIORAL_SYMMETRY_BREAKING_SPEC, command, environment, out)
+
+
+BEHAVIORAL_QUANTIFIER_PRUNING_SPEC = SliceSpec(
+    name='behavioral_quantifier_pruning',
+    label='Clafer/Behavioral/QuantifierPruning D3 strict-definedness dead-pair pruning, static singleton inequality and symmetric-pair folding',
+    directory='Clafer/Behavioral/QuantifierPruning',
+    modules=(
+        'QuantifierPruning.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'undefined_satisfies_neither',
+        'res_imp_defined_iff',
+        'res_and_defined_iff',
+        'res_or_defined_iff',
+        'imp_false_short_circuit_of_defined',
+        'imp_false_undef_diverges',
+        'and_false_short_circuit_of_defined',
+        'and_false_undef_diverges',
+        'or_true_short_circuit_of_defined',
+        'or_true_undef_diverges',
+        'static_singleton_ne_of_nonempty',
+        'optional_both_empty_eq_true',
+        'all_disj_symm_fold',
+        'all_non_disj_symm_fold',
+        'some_disj_symm_fold',
+        'some_non_disj_symm_fold',
+        'no_disj_symm_fold',
+        'no_non_disj_symm_fold',
+        'count_disj_symm_even',
+        'one_lone_disj_fold_diverges',
+        'defined_asymm_fold_diverges',
+        'round_mul10_comm',
+        'round_mul10_non_assoc_and_fold_diverges',
+        'candidate_dead_branch_sound',
+        'observations',
+    ),
+    expected=[1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    mutated=[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    mutation_file='Clafer/Behavioral/QuantifierPruning/Candidate.bend',
+    mutation_before='def guard_dead_branch_defined() -> Bool:\n  True{}',
+    mutation_after='def guard_dead_branch_defined() -> Bool:\n  False{}',
+    mutation_location='candidate_dead_branch_sound',
+    lean_oracle='tests/bend_behavioral_quantifier_pruning_comparison.lean',
+    mutant_files=(
+        'QuantifierPruning.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{QuantifierPruning,QuantifierPruningExamples}',
+)
+
+
+# [utest->req~behavioral-reference-atoms~1]
+# [utest->req~behavioral-formula-denotation~1]
+def check_behavioral_quantifier_pruning(command, environment, out):
+    run_slice(BEHAVIORAL_QUANTIFIER_PRUNING_SPEC, command, environment, out)
+
+
+BEHAVIORAL_FINITE_SET_INTERSECTION_SPEC = SliceSpec(
+    name='behavioral_finite_set_intersection',
+    label='Clafer/Behavioral/FiniteSetIntersection PB lowering, exact disjoint clique covers and monotonic lookup rewrites',
+    directory='Clafer/Behavioral/FiniteSetIntersection',
+    modules=(
+        'FiniteSetIntersection.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'pb_count_eq_true_card',
+        'pb_count_le_dom_card',
+        'pb_no_2sat_eq_zero',
+        'pb_some_eq_ge_one',
+        'pb_lone_eq_le_one',
+        'pb_one_eq_one',
+        'partial_inter_card_none_l',
+        'partial_inter_card_none_r',
+        'partial_inter_card_eq_guarded_pb',
+        'pb_card_le_neg_false',
+        'disjoint_clique_sum_le_dom_card',
+        'disjoint_clique_exact_cover',
+        'strict_mono_preserves_card_op',
+        'strict_anti_flips_card_op',
+        'candidate_lower_inter_card_sound',
+        'candidate_mono_rewrite_sound',
+        'observations',
+    ),
+    expected=[1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1],
+    mutated=[1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1],
+    mutation_file='Clafer/Behavioral/FiniteSetIntersection/Candidate.bend',
+    mutation_before='def is_safe_increasing_table(+n: Nat, +tbl: FinLib.Vec(IntLib.Integer, n)) -> Bool:\n  FSI.is_strict_mono_vec(n, tbl)',
+    mutation_after='def is_safe_increasing_table(+n: Nat, +tbl: FinLib.Vec(IntLib.Integer, n)) -> Bool:\n  FSI.is_weak_mono_vec(n, tbl)',
+    mutation_location='candidate_mono_rewrite_sound',
+    lean_oracle='tests/bend_behavioral_finite_set_intersection_comparison.lean',
+    mutant_files=(
+        'FiniteSetIntersection.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{FiniteSetIntersection,FiniteSetIntersectionExamples}',
+)
+
+
+# [utest->req~behavioral-reference-atoms~1]
+def check_behavioral_finite_set_intersection(command, environment, out):
+    run_slice(BEHAVIORAL_FINITE_SET_INTERSECTION_SPEC, command, environment, out)
+
+
 BEHAVIORAL_SET_SUM_PARTITION_SPEC = SliceSpec(
     name='behavioral_set_sum_partition',
     label='Clafer/Behavioral/SetSumPartition set-reference weighted indicator sums, bag multiplicity, functional-partition duality and optional-parent guarding',
@@ -1092,6 +1466,12 @@ SLICES = (
     check_behavioral_capacity_bounds,
     check_behavioral_k_induction,
     check_behavioral_filtered_aggregate,
+    check_behavioral_bitvector,
+    check_behavioral_l2s_strengthening,
+    check_behavioral_indexed_sequence,
+    check_behavioral_symmetry_breaking,
+    check_behavioral_quantifier_pruning,
+    check_behavioral_finite_set_intersection,
     check_behavioral_set_sum_partition,
 )
 
