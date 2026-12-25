@@ -224,6 +224,101 @@ It preserves the accepted source contract and does not adopt a new language
 meaning from compiler output. The [comparison inputs](../tests/fixtures/temporal-let/README.md)
 separate compiler observations, independent controls and kernel-checked source laws.
 
+## Strict-definedness quantifier pruning and symmetric-pair folding
+
+[QuantifierPruning](../Clafer/Behavioral/QuantifierPruning.lean) formalizes the
+exact preconditions and soundness boundaries for dead-branch short-circuiting,
+static singleton inequality pruning, and symmetric-pair folding over
+`Formula.Defined`, `Formula.denote`, and `Formula.Satisfies` in both source
+signs, without importing any compiler or solver backend.
+
+- **Dead-branch short-circuiting and dead-pair pruning:** Under the adopted
+  [strict partial definedness decision (D3)](behavioral-structure.md#captured-static-atoms-and-partial-temporal-composition),
+  `Formula.Defined` requires both operands of `implies`, `and`, and `or` to be
+  defined. When `a` is defined and false (`¬ a.denote true ∧ a.denote false`),
+  short-circuiting `a => b` to `truth`
+  (`implies_shortCircuit_satisfies_iff_defined`) or `a && b` to `!truth`
+  (`and_shortCircuit_satisfies_iff_defined`) preserves `Formula.Satisfies` in
+  both source signs **if and only if** `b.Defined` holds (the `implies` failure
+  surfaces in positive polarity, whereas the `and` failure surfaces in negative
+  polarity). Likewise, when `a` is defined and true, short-circuiting `a || b`
+  to `truth` preserves both-sign `Satisfies` **if and only if** `b.Defined`
+  holds (`or_shortCircuit_satisfies_iff_defined`). Lifting to quantifiers,
+  pruning dead elements or statically false guarded pairs from `all`, `some`,
+  or `no` preserves both-sign `Satisfies` when the pruned body is defined on
+  every removed element/pair (`quant_all_prune_dead_satisfies`,
+  `quant_all_prune_dead_implies_atom_false`, `quant_some_prune_dead_satisfies`,
+  `quant_no_prune_dead_satisfies`). Without `b.Defined` on pruned pairs,
+  preservation holds only one-way (`quant_all_prune_dead_implies_one_way`); any
+  undefined pruned pair makes the unpruned quantifier fail `Satisfies` in both
+  signs (`quant_all_prune_dead_undef_fails_both_signs`), so a solver model of
+  the pruned formula is unsound for the unpruned constraint.
+- **Static singleton and disjoint-bound inequality:** For any disjoint static
+  upper bounds `lhs ⊆ A`, `rhs ⊆ B` with `Disjoint A B`—and in particular
+  distinct static singletons `lhs ⊆ {x}`, `rhs ⊆ {y}` with `x ≠ y`—equality
+  `lhs = rhs` holds **if and only if** both sets are empty
+  (`static_disjoint_eq_iff_both_empty`, `static_singleton_eq_iff_both_empty`).
+  Static inequality `lhs ≠ rhs` therefore holds whenever **at least one** of
+  `lhs`, `rhs` is non-empty (`static_singleton_ne`,
+  `prim_equal_false_of_singleton_nonempty`), composing directly with
+  [D3](behavioral-structure.md#captured-static-atoms-and-partial-temporal-composition)
+  implication short-circuiting (`prim_equal_implies_shortCircuit_satisfies_iff_defined`).
+  When both optional singletons may be empty, `∅ = ∅` holds despite distinct
+  static target constants (`static_singleton_optional_both_empty_eq`,
+  `prim_equal_true_of_both_empty`), so pruning `lhs = rhs` as dead is unsound.
+- **Symmetric-pair folding (`all`, `some`, `no`; `disj` and non-`disj`):**
+  The pure propositional pair-folding laws (`disj_all_symm_iff_lt`,
+  `nonDisj_all_symm_iff_le`, `disj_some_symm_iff_lt`,
+  `nonDisj_some_symm_iff_le`, `disj_no_symm_iff_lt`, `nonDisj_no_symm_iff_le`)
+  hold over arbitrary `[LinearOrder ι]`. Parameterized over finite
+  `xs : Fin m → U` (with `Function.Injective xs` required for `disj`), folding
+  disjoint quantification `i ≠ j` to `i < j` and non-disjoint quantification to
+  `i ≤ j` preserves `Formula.Satisfies` in both source signs for `all`, `some`,
+  and `no` (`quant_all_disj_symm_fold_satisfies`,
+  `quant_all_nonDisj_symm_fold_satisfies`, `quant_some_disj_symm_fold_satisfies`,
+  `quant_some_nonDisj_symm_fold_satisfies`, `quant_no_disj_symm_fold_satisfies`,
+  `quant_no_nonDisj_symm_fold_satisfies`) whenever the body is **both**
+  signed-truth-symmetric (`BodyDisjTruthSymm` / `BodyTruthSymm`) **and**
+  definedness-symmetric (`BodyDisjDefinedSymm` / `BodyDefinedSymm`). Under the
+  same finite injective `xs : Fin m → U` parameterization, folding also composes
+  soundly with upper-triangular dead-pair pruning
+  (`quant_all_disj_symm_fold_and_prune_satisfies`). Furthermore, under strict
+  [D3](behavioral-structure.md#captured-static-atoms-and-partial-temporal-composition)
+  semantics, rewriting guarded `all u; v | (u ≠ v => body)` into
+  domain-restricted `disj` (`v ∈ S \ {u}`) requires `body` to be defined on
+  diagonal pairs `(u, u)` (`quant_all_disj_guard_vs_domain_satisfies`).
+- **Three kernel-checked soundness boundaries:**
+  1. *Counting quantifiers (`one` / `lone`):* For any symmetric predicate `P`,
+     satisfying distinct ordered pairs occur in distinct twins `(a, b)` and
+     `(b, a)`, so `one disj u; v | P u v` is universally false
+     (`one_disj_symm_always_false`) and `lone disj u; v | P u v` collapses to
+     `no` (`lone_disj_symm_iff_no`). On a 2-element domain `{a, b}` with
+     `P a b`, both `one` and `lone` (multi-variable pair counting and nested
+     `Formula.quant`) flip from false to true under `i < j` folding
+     (`one_and_lone_disj_pair_fold_unsound`, `formula_one_and_lone_disj_fold_unsound`).
+  2. *Truth-symmetric, definedness-asymmetric bodies:* When `body` has equal
+     canonical truth on `(a, b)` and `(b, a)` in both signs yet `Defined` holds
+     on `(a, b)` and fails on `(b, a)`, `i < j` folding drops the undefined
+     pair and flips `all` from undefined to satisfied
+     (`truth_symm_defined_asymm_fold_unsound`).
+  3. *Non-associative commutative operations:* While commutativity plus
+     associativity implies 3-way swap symmetry `op (op u c) v = op (op v c) u`
+     (`comm_assoc_swap_symm`), commutativity alone does not. Fixed-point
+     1-decimal-digit half-up rounded multiplication
+     `roundMul10 x y = (x * y + 5) / 10` is commutative (`roundMul10_comm`) yet
+     non-associative (`roundMul10_not_assoc`), giving
+     `(4 ⊗ 6) ⊗ 7 = 1 ≠ 2 = (7 ⊗ 6) ⊗ 4` (`roundMul10_swap_asymm`) and breaking
+     `all disj` folding on `{4, 7}` (`roundMul10_disj_fold_unsound`).
+
+[QuantifierPruningExamples](../Clafer/Behavioral/QuantifierPruningExamples.lean)
+instantiates every positive theorem and counterexample on an independently
+admitted infinite-integer trace (`pruningTrace`) using `PartialObservation.primitives`,
+including `(10 / u = 10) || True` on `{1, 0}`, `roundMul10` encoded directly in
+`PrimitiveExpression` on `{4, 7}`, optional empty singleton dereferences, and
+the `10 / (u - v)` diagonal boundary. A parallel executable and BendTT-proved
+companion slice lives in
+[`bend/Clafer/Behavioral/QuantifierPruning/`](../bend/README.md).
+
 ## Attachment and cancellation
 
 [`Trace.ParentPresent`](../Clafer/Behavioral/Environment.lean) looks up the fixed
@@ -374,6 +469,104 @@ with raw bounded interpretation; `normalize_lower_agrees` composes the two
 independent proofs. `attached_lower_agrees` lifts the result to all attached
 constraints. Lowering before normalization is not a semantics-preserving source
 translation, as the `late_negation_rejected` countermodel demonstrates.
+
+## General `X`-distribution, `extractCommonNext`, and polarity coverage
+
+[`NextDistribution`](../Clafer/Behavioral/NextDistribution.lean) proves general
+`X`-distribution equivalences across **all seven** Boolean connectives and
+conditionals (`not`, `and`, `or`, `implies`, `iff`, `xor`, `ite`) for
+**arbitrary** temporal subformulas (`G`, `F`, `U`, `W`, nested `X`, past
+operators, `let`, quantifiers) under `Formula.Defined`, signed `Formula.denote`
+(both `s = true` and `s = false`), and `Formula.Satisfies` (`not_next_satisfies_iff`,
+`and_next_satisfies_iff`, `or_next_satisfies_iff`, `implies_next_satisfies_iff`,
+`iff_next_satisfies_iff`, `xor_next_satisfies_iff`, `ite_next_satisfies_iff`).
+In `Formula.denote`, every Boolean connective is a positive monotone combination
+(`∧`/`∨` without classical `¬`) of signed subformulas, and T2 cancels both
+`(.next x).denote true` and `(.next x).denote false` to `True` whenever
+`¬ τ.ParentPresent ρ.this (t + 1)`, so all seven connectives commute with `X`
+in both signs and preserve strict D3 definedness (`P (t + 1) → Da ∧ Db`).
+
+- **Executable `extractCommonNext` and `extractNextDepth`:** `extractCommonNext`
+  peels one shared outermost `.next` through those seven connectives and returns
+  `none` on `.truth`, `.atom`, `.letSet`, `.quant`, anchors, past operators, and
+  non-`X` future operators (`extractCommonNext_satisfies_iff`). Iterated
+  `extractNextDepth` peels every extractable `X` layer to a fixpoint
+  (`extractNextDepth_satisfies_iff`, `extractNextDepth_fixed`, `iterNext_satisfies_iff`).
+- **Exact boundaries (kernel-checked in [`NextDistributionExamples`](../Clafer/Behavioral/NextDistributionExamples.lean)):**
+  - *Counting barriers (`Formula.raw` inside `one`/`lone`):* when
+    `¬ τ.ParentPresent ρ.this (t + 1)`, `!X a` evaluates to `False` while
+    `X !a` evaluates to `True` (`not_next_raw_cancel_ne`,
+    `quant_one_not_next_cancel_ne`), and `(X a) xor (X b)` evaluates to `False`
+    while `X (a xor b)` evaluates to `True` (`xor_next_raw_cancel_ne`). Compilers
+    must therefore not apply `extractCommonNext` inside the raw counting body of
+    `one`/`lone`.
+  - *Constant `.truth`:* under negative polarity `s = false` and parent death,
+    `.truth` is `False` while `X .truth` cancels to `True`
+    (`truth_next_denote_false_cancel_ne`), so `extractCommonNext` refuses `.truth`.
+  - *Binders and non-`X` future operators:* mutable `letSet` and `quant` domains
+    changing between `t` and `t + 1` break pulling `X` across the binder
+    (`letSet_next_mutable_domain_ne`, `quant_next_mutable_domain_ne`), a missing
+    `let` domain at `t` fails strict D3 definedness even when `X` cancels at
+    `t + 1` (`letSet_next_partial_defined_boundary`), and mixed `F p || X q`
+    diverges from `X (F p || q)` (`eventually_or_next_ne`).
+- **Frame-constant always-defined `letSet` lifting and occurrence-bag (`occurrencesOf`) hygiene:**
+  - When a `letSet` domain is **frame-constant and always-defined**
+    (`FrameConstantDomain O d S`, i.e., `∀ ρ t, O.domain d ρ t = some S`, or
+    pointwise `FrameConstantDomainAt O d ρ S`), `letSet d (X a)` ↔ `X (letSet d a)`,
+    `letSet d (X^k a)` ↔ `X^k (letSet d a)`, `letSet d (G a)` ↔ `G (letSet d a)`,
+    and `letSet d (F a)` ↔ `F (letSet d a)` hold identically in `Defined`,
+    signed `denote` (both signs), and `Satisfies` even under T2 parent death
+    (`frameConstant_letSet_next_defined_iff`, `frameConstant_letSet_next_denote_iff`,
+    `frameConstant_letSet_next_satisfies_iff`,
+    `frameConstant_letSet_iterNext_satisfies_iff`,
+    `frameConstant_letSet_always_defined_iff`,
+    `frameConstant_letSet_always_denote_iff`,
+    `frameConstant_letSet_always_satisfies_iff`,
+    `frameConstant_letSet_eventually_satisfies_iff`).
+  - Under occurrence-sensitive multiset aggregates (`SUM_VALUES` / `PRODUCT_VALUES`,
+    modeled via `OccBag := List Int`, `bagSum`/`bagProduct` matching canonical
+    `Aggregate.Fold.eval` via `bagSum_eq_aggregate_fold` /
+    `bagProduct_eq_aggregate_fold`, vs. deduplicated `dedupSum`/`dedupProduct`
+    matching `Finset.sum`/`Finset.prod` via `dedupSum_eq_finset_sum` /
+    `dedupProduct_eq_finset_prod`) and a 2-component named binding environment
+    `OccEnv` `(valEnv, occEnv)` mirroring `ExpressionEncoder.let` vs.
+    `SafetyAssertionCompiler.compileLet`/`compileQuant`:
+    - *Preservation (`frameConstant_letOcc_sound`):* lifting a frame-constant,
+      always-defined `let` across `X` or `G` preserves BOTH set queries and
+      multiset aggregates (`SUM_VALUES`/`PRODUCT_VALUES`) in both source signs
+      and strict D3 definedness when it binds BOTH `valEnv` and `occEnv` while
+      hygienically shadowing any outer binding of the same name
+      (`OccEnv.bind_shadow_eq`, `OccEnv.bind_shadow_clears_occ`).
+    - *Dropped-occurrences boundary (`let_dropped_occurrences_sum_boundary`,
+      `let_dropped_occurrences_product_boundary`):* for `let s = (1 ++ 1)`,
+      preserving `occurrencesOf` yields `bagSum [1, 1] = 2`, whereas dropping
+      `occurrencesOf` falls back to deduplicated `[1]` and yields `1 ≠ 2`
+      (and `2 ++ 2` yields product `2 ≠ 4`), even while set membership (`1 ∈ s`)
+      still matches.
+    - *Leaked-shadowing boundary (`let_shadow_leaked_occurrences_boundary`):*
+      under outer `let s = (1 ++ 1)` (`occ = some [1, 1]`) shadowed by inner
+      `let s = 5` or `all s : {5}` (`val = [5], occ = none`), failing to clear
+      outer `occurrencesOf("s")` leaves stale `some [1, 1]` and evaluates
+      `sum s` to `2 ≠ 5` even while set membership observes `{5}`, whereas
+      hygienic binding clears `occEnv("s")` and yields `5` (witnessed in
+      `frameConstant_letSet_next_and_always_witness`,
+      `letOcc_preservation_and_dropped_witness`, and
+      `letOcc_shadow_hygiene_and_leak_witness`).
+- **Past-disjunct factoring and signed polarity coverage:**
+  `or_next_iff_implies_next` proves `(p || X a)` strictly `Satisfies`-equivalent
+  to `(!p => X a)` in both signs while preserving strict definedness on both
+  operands, and `ite_iff_and_implies_satisfies` equates `ite c a b` to
+  `(c => a) && (!c => b)`. `denote_polarity_cover` proves `f⁺ ∨ f⁻` for every
+  resolved `Formula` (specializing to `past_polarity_cover` for all `IsPastOnly`
+  conditions, backing conditional branch-splitting). Extending
+  `temporalFree_polarity`, `classicalPast_polarity_iff` and
+  `classicalPast_polarity_disjoint` prove that `IsClassicalPast` formulas
+  (past-only excluding `.initially`) are strictly classical (`c⁻ ↔ ¬ c⁺`), so
+  positive `ite c a b` equals `(c⁺ ∧ a⁺) ∨ (c⁻ ∧ b⁺)` (`ite_classicalPast_denote_true_iff`).
+  By contrast, `.initially` is the unique past-only construct whose `+` and `-`
+  signs overlap when `¬ τ.Starts t ρ.this` (`initially_polarity_overlap`), making
+  `ite (initially p) a b` positively `True` even when both branches are false
+  (`ite_initially_overlap_true`, witnessed in `past_disjunct_and_initially_overlap_witness`).
 
 ## Checked boundaries and source correspondence
 
