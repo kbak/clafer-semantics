@@ -1,0 +1,54 @@
+module
+
+import Clafer.Behavioral.FilteredAggregateExamples
+
+/-! Regression checks for filtered comprehension aggregates and D3 guarded-sum
+lowering boundaries (issue kbak/clafer-semantics#441). -/
+
+-- [utest->req~behavioral-integer-aggregates~1]
+#check Clafer.Behavioral.Aggregate.Fold.identity
+#check Clafer.Behavioral.Aggregate.Fold.evalFiltered
+#check Clafer.Behavioral.FilteredAggregate.guardedTerm
+#check Clafer.Behavioral.FilteredAggregate.strictIteTerm
+#check Clafer.Behavioral.FilteredAggregate.guardedTerm_eq_strictIteTerm_of_isSome
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_defined_iff
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_finite
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_empty
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_empty_selected
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_infinite
+#check Clafer.Behavioral.FilteredAggregate.filter_missing_invalidates_fold
+#check Clafer.Behavioral.FilteredAggregate.selected_missing_invalidates_fold
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_eq_fold_selected
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_eq_guarded_sum
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_congr
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_eq_strictIte_of_total
+#check Clafer.Behavioral.FilteredAggregate.strictIte_missing_of_any_none
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_partition_add
+#check Clafer.Behavioral.FilteredAggregate.fold_bij
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_eq_inverse_setRef
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_eq_inverse_setRef_heads
+#check Clafer.Behavioral.FilteredAggregate.formulaObservation
+#check Clafer.Behavioral.FilteredAggregate.formulaObservation_raw_not
+#check Clafer.Behavioral.FilteredAggregate.formulaObservation_temporalFree_satisfies_iff
+#check Clafer.Behavioral.FilteredAggregate.formulaObservation_extension_agrees
+#check Clafer.Behavioral.FilteredAggregate.evalComprehension
+#check Clafer.Behavioral.FilteredAggregate.evalComprehension_defined_iff
+#check Clafer.Behavioral.FilteredAggregate.evalComprehension_partition_add
+#check Clafer.Behavioral.FilteredAggregate.evalComprehension_eq_guarded_fold
+#check Clafer.Behavioral.FilteredAggregate.evalComprehension_eq_strictIte_of_total
+#check Clafer.Behavioral.FilteredAggregate.evalComprehension_extension_agrees
+#check Clafer.Behavioral.FilteredAggregate.evalComprehension_structural_finite_ref
+#check Clafer.Behavioral.FilteredAggregate.structural_setRef_heads_injOn
+#check Clafer.Behavioral.FilteredAggregate.evalComprehension_structural_inverse_setRef
+
+#check Clafer.Behavioral.FilteredAggregateExamples.strictIte_unsound_on_unselected_missing
+#check Clafer.Behavioral.FilteredAggregateExamples.strictIte_agrees_when_total
+#check Clafer.Behavioral.FilteredAggregateExamples.selected_missing_invalidates_witness
+#check Clafer.Behavioral.FilteredAggregateExamples.empty_selection_identities_with_missing_unselected
+#check Clafer.Behavioral.FilteredAggregateExamples.filter_missing_invalidates_fold_witness
+#check Clafer.Behavioral.FilteredAggregateExamples.infinite_domain_filtered_none
+#check Clafer.Behavioral.FilteredAggregateExamples.vm_packing_inverse_setRef_witness
+#check Clafer.Behavioral.FilteredAggregateExamples.bag_reference_double_counts_witness
+#check Clafer.Behavioral.FilteredAggregateExamples.temporal_comprehension_unselected_div_zero
+#check Clafer.Behavioral.FilteredAggregateExamples.temporal_comprehension_undefined_filter
+#check Clafer.Behavioral.FilteredAggregateExamples.t2_cancellation_filter_partition_witness
