@@ -354,6 +354,110 @@ theorem uniformParentSlices_singleton_canonical (P poolSize : Nat) (hfit : P * 1
     change b.val * 1 ≤ b.val ∧ b.val < b.val * 1 + 1
     omega
 
+private theorem finset_sum_mul_right {α : Type*} [DecidableEq α] (s : Finset α)
+    (f : α → Nat) (H : Nat) :
+    (∑ i ∈ s, f i) * H = ∑ i ∈ s, f i * H := by
+  induction s using Finset.induction_on with
+  | empty => simp
+  | @insert a s ha ih => rw [Finset.sum_insert ha, Nat.add_mul, ih, Finset.sum_insert ha]
+
+theorem sliceOffset_mul_right {P : Nat} (len : Fin P → Nat) (H : Nat) (b : Fin P) :
+    sliceOffset (fun i => len i * H) b = sliceOffset len b * H := by
+  unfold sliceOffset
+  exact (finset_sum_mul_right _ len H).symm
+
+-- [impl->req~behavioral-identities~1]
+/-- Flattened parent index in `Fin (∑ j, blockSize j)` for local index `i : Fin (blockSize b)`
+within static parent block `b : Fin P`. -/
+def flatBlockIndex {P : Nat} (blockSize : Fin P → Nat) (b : Fin P) (i : Fin (blockSize b)) :
+    Fin (∑ j : Fin P, blockSize j) :=
+  ⟨sliceOffset blockSize b + i.val,
+    Nat.lt_of_lt_of_le (Nat.add_lt_add_left i.isLt _) (sliceOffset_add_le_sum blockSize b)⟩
+
+-- [proof->req~behavioral-identities~1]
+theorem flatBlockIndex_injective {P : Nat} (blockSize : Fin P → Nat) :
+    Function.Injective (fun p : (b : Fin P) × Fin (blockSize b) =>
+      flatBlockIndex blockSize p.1 p.2) := by
+  rintro ⟨b₁, i₁⟩ ⟨b₂, i₂⟩ heq
+  have hval : sliceOffset blockSize b₁ + i₁.val = sliceOffset blockSize b₂ + i₂.val :=
+    congrArg Fin.val heq
+  have hb : b₁ = b₂ := by
+    by_contra hne
+    rcases lt_or_gt_of_ne hne with hlt | hgt
+    · have h := sliceOffset_add_le_offset blockSize hlt
+      have hi1 := i₁.isLt
+      omega
+    · have h := sliceOffset_add_le_offset blockSize hgt
+      have hi2 := i₂.isLt
+      omega
+  subst hb
+  have hi : i₁ = i₂ := Fin.ext (by omega)
+  subst hi
+  rfl
+
+/-- Flattening bridge (containment): for each parent block `b` and local index
+`i : Fin (blockSize b)`, the uniform `H`-atom sub-slice at flattened parent index
+`flatBlockIndex blockSize b i` is contained in the weighted block slice
+`DisjointParentSlices blockSize H poolSize hfit b`. -/
+theorem uniformParentSlices_flatBlockIndex_subset {P : Nat} (blockSize : Fin P → Nat)
+    (H poolSize : Nat) (hfit : ∑ j : Fin P, blockSize j * H ≤ poolSize)
+    (b : Fin P) (i : Fin (blockSize b)) :
+    uniformParentSlices (∑ j : Fin P, blockSize j) H poolSize
+        (by rwa [finset_sum_mul_right]) (flatBlockIndex blockSize b i) ⊆
+      DisjointParentSlices blockSize H poolSize hfit b := by
+  intro a ha
+  rw [uniformParentSlices_mem_iff] at ha
+  rcases ha with ⟨hlo, hhi⟩
+  change sliceOffset (fun j => blockSize j * H) b ≤ a.val ∧
+    a.val < sliceOffset (fun j => blockSize j * H) b + blockSize b * H
+  rw [sliceOffset_mul_right]
+  have hflat : (flatBlockIndex blockSize b i).val = sliceOffset blockSize b + i.val := rfl
+  rw [hflat, Nat.add_mul] at hlo hhi
+  have hi_le : i.val * H + H ≤ blockSize b * H := by
+    have h1 : (i.val + 1) * H ≤ blockSize b * H := Nat.mul_le_mul_right H i.isLt
+    simpa [Nat.add_mul] using h1
+  omega
+
+/-- Flattening bridge (exact union): each weighted block slice
+`DisjointParentSlices blockSize H poolSize hfit b` is the exact union of the
+`uniformParentSlices (∑ j, blockSize j) H poolSize` sub-slices indexed by
+`flatBlockIndex blockSize b i` for `i : Fin (blockSize b)`. -/
+theorem disjointParentSlices_eq_iUnion_uniform {P : Nat} (blockSize : Fin P → Nat)
+    (H poolSize : Nat) (hfit : ∑ j : Fin P, blockSize j * H ≤ poolSize) (b : Fin P) :
+    DisjointParentSlices blockSize H poolSize hfit b =
+      ⋃ i : Fin (blockSize b),
+        uniformParentSlices (∑ j : Fin P, blockSize j) H poolSize
+          (by rwa [finset_sum_mul_right]) (flatBlockIndex blockSize b i) := by
+  apply Set.Subset.antisymm
+  · intro a ha
+    change sliceOffset (fun j => blockSize j * H) b ≤ a.val ∧
+      a.val < sliceOffset (fun j => blockSize j * H) b + blockSize b * H at ha
+    rw [sliceOffset_mul_right] at ha
+    rcases ha with ⟨hlo, hhi⟩
+    have hHpos : 0 < H := by
+      rcases Nat.eq_zero_or_pos H with rfl | hpos
+      · simp at hhi
+      · exact hpos
+    let off : Nat := a.val - sliceOffset blockSize b * H
+    have hoff_lt : off < blockSize b * H := by omega
+    have hq_lt : off / H < blockSize b := by
+      have : off / H * H ≤ off := Nat.div_mul_le_self off H
+      by_contra hge
+      have hle : blockSize b ≤ off / H := Nat.le_of_not_lt hge
+      have hmul : blockSize b * H ≤ off / H * H := Nat.mul_le_mul_right H hle
+      omega
+    refine Set.mem_iUnion.mpr ⟨⟨off / H, hq_lt⟩, ?_⟩
+    rw [uniformParentSlices_mem_iff]
+    have hflat : (flatBlockIndex blockSize b ⟨off / H, hq_lt⟩).val =
+        sliceOffset blockSize b + off / H := rfl
+    rw [hflat, Nat.add_mul]
+    have hdivmod : H * (off / H) + off % H = off := Nat.div_add_mod off H
+    have hmod_lt : off % H < H := Nat.mod_lt off hHpos
+    have hcomm : off / H * H = H * (off / H) := Nat.mul_comm _ _
+    omega
+  · exact Set.iUnion_subset
+      (fun i => uniformParentSlices_flatBlockIndex_subset blockSize H poolSize hfit b i)
+
 /-- A static disjoint-slice parent partition for declaration `d` under `P` static
 `c`-parents `parents : Fin P ↪ U` using a flat child atom pool `atoms : Fin poolSize ↪ U`
 with `P * H ≤ poolSize`. Every atom in slice `b` has fixed parent `parents b` in `idsPart`. -/
@@ -365,12 +469,10 @@ structure DisjointSlicePool {k P poolSize : Nat} (U : Type u)
   idsPart : Identities (Fin k) U
   validPart : IdentitiesValidPool m idsPart
   parent_eq : m.family.parent d = some c
-  concrete_d : m.authoredAbstract d = false
   atoms_type : ∀ a : Fin poolSize, idsPart.directType (atoms a) = d
   slice_parent : ∀ (b : Fin P) (a : Fin poolSize),
     a ∈ uniformParentSlices P H poolSize hfit b →
     idsPart.parent (atoms a) = some (parents b)
-  no_child_of_atom : ∀ x p, idsPart.parent x = some p → p ∉ Set.range atoms
 
 private theorem extend_inj_fin_to_perm {n : Nat} {S : Finset (Fin n)}
     (g : {x // x ∈ S} → Fin n) (hg : Function.Injective g) :
@@ -418,7 +520,8 @@ private theorem extend_inj_fin_to_perm {n : Nat} {S : Finset (Fin n)}
 
 /-- Mechanism 1 bijection & `CarrierEmbedding` theorem:
 for any valid trace `τ` whose `identities` agree with a `DisjointSlicePool` `sp`
-outside `sp.atoms` (assigning every ever-live `d`-atom a parent in `Set.range sp.parents`)
+outside `sp.atoms` (assigning every ever-live `d`-atom a parent in `Set.range sp.parents`),
+assuming no element of `sp.idsPart` has a parent inside `Set.range sp.atoms` (`hno_child`),
 and whose per-parent `EverLiveUnder` counts fit `≤ H`, there exists a full carrier
 bijection `π : Equiv.Perm U` fixing everything outside `sp.atoms` and yielding a
 `CarrierEmbedding (EverAlive τ) τ.identities sp.idsPart`. -/
@@ -426,6 +529,7 @@ bijection `π : Equiv.Perm U` fixing everything outside `sp.atoms` and yielding 
 theorem exists_disjointSlice_bijection_of_cap {k P poolSize H : Nat} {U : Type u}
     {m : Structural.Core k} {d c : Fin k}
     (sp : DisjointSlicePool (P := P) (poolSize := poolSize) U m d c H)
+    (hno_child : ∀ x p, sp.idsPart.parent x = some p → p ∉ Set.range sp.atoms)
     {τ : Trace (Fin k) U} (hv : Structural.Valid m τ)
     (hroot : τ.identities.root = sp.idsPart.root)
     (htype : τ.identities.directType = sp.idsPart.directType)
@@ -558,11 +662,11 @@ theorem exists_disjointSlice_bijection_of_cap {k P poolSize H : Nat} {U : Type u
         let a0 : Fin poolSize := ⟨b.val * H, hlt_pool⟩
         have ha0 : a0 ∈ uniformParentSlices P H poolSize sp.hfit b := by
           rw [uniformParentSlices_mem_iff]; exact ⟨le_rfl, Nat.lt_add_of_pos_right hH_pos⟩
-        exact sp.no_child_of_atom (sp.atoms a0) (sp.parents b) (sp.slice_parent b a0 ha0)
+        exact hno_child (sp.atoms a0) (sp.parents b) (sp.slice_parent b a0 ha0)
       rw [slotPerm_apply_slot, hπFin a ha_live, slotPerm_apply_of_notMem sp.atoms πFin hp_not_atom, ← hb_eq]
       exact sp.slice_parent (parIdx ⟨a, ha_live⟩) (g ⟨a, ha_live⟩) (hg_slice ⟨a, ha_live⟩)
     · rw [hpar_out x hxA] at hp
-      have hp_not_atom : p ∉ Set.range sp.atoms := sp.no_child_of_atom x p hp
+      have hp_not_atom : p ∉ Set.range sp.atoms := hno_child x p hp
       rw [slotPerm_apply_of_notMem sp.atoms πFin hxA,
           slotPerm_apply_of_notMem sp.atoms πFin hp_not_atom, hp]
 
@@ -602,6 +706,7 @@ theorem disjointSlice_sets_asserts_and_possible_iff {k P poolSize H : Nat} {U : 
     {m : Structural.Core k} {d c : Fin k}
     (sp : DisjointSlicePool (P := P) (poolSize := poolSize) U m d c H)
     (hpart_mem : sp.idsPart ∈ UnpartitionedSliceIds sp)
+    (hno_child : ∀ x p, sp.idsPart.parent x = some p → p ∉ Set.range sp.atoms)
     (declared : Fin k → Set Modifiers.Modifier) (scopes : Fin k → Option Nat)
     (specs : Set (ConstraintSpec k (SetAtom (Fin k)) (SetExpr (Fin k))))
     (hcap : ∀ τ, τ.identities ∈ UnpartitionedSliceIds sp → Structural.Valid m τ →
@@ -623,7 +728,7 @@ theorem disjointSlice_sets_asserts_and_possible_iff {k P poolSize H : Nat} {U : 
         mdlPart.Satisfies (transportTrace sp.idsPart e.toFun τ) := by
     rintro τ ⟨⟨hids, hv, hmod, hsc⟩, hcs⟩
     obtain ⟨hroot, htype, hpar_out, hpar_in⟩ := hids
-    obtain ⟨_, e, _, _⟩ := exists_disjointSlice_bijection_of_cap sp hv hroot htype hpar_out
+    obtain ⟨_, e, _, _⟩ := exists_disjointSlice_bijection_of_cap sp hno_child hv hroot htype hpar_out
       (fun a _ => hpar_in a) (hcap τ ⟨hroot, htype, hpar_out, hpar_in⟩ hv hmod hsc)
     have hobs := transportTrace_sets_equivariantObs hv sp.validPart Set.Subset.rfl e
     refine ⟨e, ⟨⟨rfl, transportTrace_structuralValid hv sp.validPart Set.Subset.rfl e,
@@ -681,19 +786,20 @@ theorem disjointSlice_sets_asserts_and_possible_iff {k P poolSize H : Nat} {U : 
       exact ⟨τ, hsub τ hsat, hsc⟩
 
 /-- Direct Mechanism 1 corollary for `final` children under a `StaticFinalChain` parent
-with `card.high d = H`: `final_staticParent_capacity_le` discharges the per-parent
-capacity bound automatically. -/
+with `card.high d = H`: `final_staticParent_everLiveUnder_eq_heads_zero` and
+`inRange_encard_le_upper` discharge the per-parent capacity bound directly without
+requiring a finite global scope `scopes d = some S`. -/
 -- [proof->req~behavioral-identities~1]
 -- [proof->req~behavioral-k-induction~1]
-theorem final_disjointSlice_sets_asserts_and_possible_iff {k P poolSize H S : Nat} {U : Type u}
+theorem final_disjointSlice_sets_asserts_and_possible_iff {k P poolSize H : Nat} {U : Type u}
     {m : Structural.Core k} {d c : Fin k}
     (sp : DisjointSlicePool (P := P) (poolSize := poolSize) U m d c H)
     (hpart_mem : sp.idsPart ∈ UnpartitionedSliceIds sp)
+    (hno_child : ∀ x p, sp.idsPart.parent x = some p → p ∉ Set.range sp.atoms)
     (declared : Fin k → Set Modifiers.Modifier) (scopes : Fin k → Option Nat)
     (specs : Set (ConstraintSpec k (SetAtom (Fin k)) (SetExpr (Fin k))))
     (hfin : Modifiers.Effective m.family declared d .final)
     (hchain : StaticFinalChain m declared c)
-    (hscope : scopes d = some S)
     (hhi : (m.family.multiplicity d).upper = .finite H) :
     let mdlUnpart := unpartitionedSliceSetsModel sp declared scopes specs
     let mdlPart := scopedSetsModel m sp.idsPart declared scopes specs
@@ -702,11 +808,18 @@ theorem final_disjointSlice_sets_asserts_and_possible_iff {k P poolSize H S : Na
     (∀ sc : Set (ConstraintSpec k (SetAtom (Fin k)) (SetExpr (Fin k))),
       mdlUnpart.Possible (ConstraintSpec.toConstraint m '' sc) ↔
       mdlPart.Possible (ConstraintSpec.toConstraint m '' sc)) := by
-  refine disjointSlice_sets_asserts_and_possible_iff sp hpart_mem declared scopes specs ?_
-  intro τ _ hv hmod hsc b
-  have hle := final_staticParent_capacity_le m τ declared scopes hv hmod hsc
-    sp.parent_eq hfin hchain hscope hhi (sp.parents b)
-  exact le_trans hle (Nat.cast_le.mpr (Nat.min_le_right S H))
+  refine disjointSlice_sets_asserts_and_possible_iff sp hpart_mem hno_child declared scopes specs ?_
+  intro τ _ hv hmod _ b
+  rw [final_staticParent_everLiveUnder_eq_heads_zero m τ declared hv hmod sp.parent_eq hfin hchain
+    (sp.parents b)]
+  by_cases hne : (ReferenceObservation.heads (Structural.current m τ 0) d (sp.parents b)).Nonempty
+  · obtain ⟨x, hx⟩ := hne
+    obtain ⟨_, c', hc', hpc'⟩ := (hv.states 0).typed.1 d (sp.parents b) x hx
+    have hcc' : c = c' := Option.some.inj (sp.parent_eq.symm.trans hc')
+    rcases hcc' with rfl
+    exact inRange_encard_le_upper ((hv.states 0).multiplicities d c sp.parent_eq (sp.parents b) hpc') hhi
+  · rw [Set.not_nonempty_iff_eq_empty.mp hne, Set.encard_empty]
+    exact zero_le
 
 /-- Every parent `sp.parents b` in a `DisjointSlicePool` owns at least `H` direct-type-`d`
 slots in `sp.idsPart`, bridging Mechanism 1 directly to `HasPerParentSlots` in
@@ -736,6 +849,7 @@ theorem disjointSlice_equivariant_asserts_and_possible_iff {k P poolSize H : Nat
     {A D : Nat → Type} {U : Type u} {m : Structural.Core k} {d c : Fin k}
     (sp : DisjointSlicePool (P := P) (poolSize := poolSize) U m d c H)
     (hpart_mem : sp.idsPart ∈ UnpartitionedSliceIds sp)
+    (hno_child : ∀ x p, sp.idsPart.parent x = some p → p ∉ Set.range sp.atoms)
     (declared : Fin k → Set Modifiers.Modifier) (scopes : Fin k → Option Nat)
     (obs : Trace (Fin k) U → PartialObservation A D U)
     (constraints Target : Set (Properties.Constraint (Fin k) A D U))
@@ -769,7 +883,7 @@ theorem disjointSlice_equivariant_asserts_and_possible_iff {k P poolSize H : Nat
         mdlPart.Satisfies (transportTrace sp.idsPart e.toFun τ) := by
     rintro τ ⟨⟨hids, hv, hmod, hsc⟩, hcs⟩
     obtain ⟨hroot, htype, hpar_out, hpar_in⟩ := hids
-    obtain ⟨_, e, _, _⟩ := exists_disjointSlice_bijection_of_cap sp hv hroot htype hpar_out
+    obtain ⟨_, e, _, _⟩ := exists_disjointSlice_bijection_of_cap sp hno_child hv hroot htype hpar_out
       (fun a _ => hpar_in a) (hcap τ ⟨hroot, htype, hpar_out, hpar_in⟩ hv hmod hsc)
     refine ⟨e, ⟨⟨rfl, transportTrace_structuralValid hv sp.validPart Set.Subset.rfl e,
       transportTrace_modifiersHolds hv sp.validPart Set.Subset.rfl e hmod,
@@ -1323,21 +1437,21 @@ theorem exists_perm_firstAppearOrdered_lt {m : Nat} {P : Type*} [LinearOrder P]
       omega
 
 /-- Structural `card.high ≤ 1` bridge: in any structurally valid trace, if declaration `d`
-has `parent d = some c` and `(multiplicity d).upper = .finite 1`, then no two distinct
-simultaneously live `d`-siblings can share a parent. -/
+has `parent d = some c` and `(multiplicity d).upper = .finite hi` with `hi ≤ 1`, then no
+two distinct simultaneously live `d`-siblings can share a parent. -/
 -- [proof->req~behavioral-identities~1]
 theorem structuralValid_cardHigh_one_distinct_parents {k slotCount : Nat} {U : Type u}
     {m : Structural.Core k} {τ : Trace (Fin k) U} (hv : Structural.Valid m τ)
     {d c : Fin k} (hpar : m.family.parent d = some c)
-    (hhi : (m.family.multiplicity d).upper = .finite 1)
+    {hi : Nat} (hhi : (m.family.multiplicity d).upper = .finite hi) (hle1 : hi ≤ 1)
     (slots : Fin slotCount ↪ U) (hd : ∀ i, τ.identities.directType (slots i) = d)
     (t : Nat) {i j : Fin slotCount}
-    (hi : slots i ∈ τ.live t) (hj : slots j ∈ τ.live t)
+    (hli : slots i ∈ τ.live t) (hlj : slots j ∈ τ.live t)
     (hpeq : τ.identities.parent (slots i) = τ.identities.parent (slots j)) :
     i = j := by
   have hne_rt : slots i ≠ τ.identities.root := by
     intro hrt
-    have hst := (hv.states t).parents d c hpar (slots i) ⟨hi, by rw [hd i]; exact Relation.ReflTransGen.refl⟩
+    have hst := (hv.states t).parents d c hpar (slots i) ⟨hli, by rw [hd i]; exact Relation.ReflTransGen.refl⟩
     obtain ⟨p, hp, _⟩ := hst
     have hp_par : τ.identities.parent (slots i) = some p := hp.1.2.2
     rw [hrt, hv.identities.root_parent] at hp_par
@@ -1346,15 +1460,15 @@ theorem structuralValid_cardHigh_one_distinct_parents {k slotCount : Nat} {U : T
   have hpj : τ.identities.parent (slots j) = some p := hpeq.symm.trans hpi
   have hpar_ne : m.family.parent d ≠ none := by rw [hpar]; exact Option.some_ne_none _
   have hci : (τ.raw m.toEffectiveCore t).contains d p (slots i) :=
-    ⟨⟨hv.parent_live t (slots i) p hi hpi, hi, hpi⟩, hd i ▸ Relation.ReflTransGen.refl, hpar_ne⟩
+    ⟨⟨hv.parent_live t (slots i) p hli hpi, hli, hpi⟩, hd i ▸ Relation.ReflTransGen.refl, hpar_ne⟩
   have hcj : (τ.raw m.toEffectiveCore t).contains d p (slots j) :=
-    ⟨⟨hv.parent_live t (slots j) p hj hpj, hj, hpj⟩, hd j ▸ Relation.ReflTransGen.refl, hpar_ne⟩
+    ⟨⟨hv.parent_live t (slots j) p hlj hpj, hlj, hpj⟩, hd j ▸ Relation.ReflTransGen.refl, hpar_ne⟩
   obtain ⟨_, c', hc', hpc'⟩ := (hv.states t).typed.1 d p (slots i) hci
   have hcc' : c = c' := Option.some.inj (hpar.symm.trans hc')
   rcases hcc' with rfl
   have hmult := (hv.states t).multiplicities d c hpar p hpc'
   have henc : ({x : U | (τ.raw m.toEffectiveCore t).contains d p x}).encard ≤ 1 :=
-    inRange_encard_le_upper hmult hhi
+    le_trans (inRange_encard_le_upper hmult hhi) (by simpa using (Nat.cast_le (α := ENat)).mpr hle1)
   have hss := Set.encard_le_one_iff_subsingleton.mp henc
   exact slots.injective (hss hci hcj)
 
@@ -1582,7 +1696,7 @@ theorem singleParent_symmetryBreaking_sets_asserts_and_possible_iff
     · exact constraintSpec_univ_context e sp
 
 /-- Multi-parent Mechanism 2 trace canonicalization:
-for any structurally valid trace `τ` with `card.high d = 1` over a finite sibling pool
+for any structurally valid trace `τ` with `card.high d ≤ 1` over a finite sibling pool
 `slots : Fin slotCount ↪ U` whose parents are disjoint from `slots` and ordered by a
 strict linear rank `rank : U → P`, there exists `π : Equiv.Perm (Fin slotCount)` such
 that transporting `τ` along `slotPerm slots π.symm` yields a valid trace satisfying
@@ -1592,7 +1706,7 @@ theorem exists_canonical_multiParent_transport {k slotCount : Nat} {U : Type u}
     {P : Type*} [LinearOrder P]
     {m : Structural.Core k} {τ : Trace (Fin k) U} (hv : Structural.Valid m τ)
     {d c : Fin k} (hpar : m.family.parent d = some c)
-    (hhi : (m.family.multiplicity d).upper = .finite 1)
+    {hi : Nat} (hhi : (m.family.multiplicity d).upper = .finite hi) (hle1 : hi ≤ 1)
     (slots : Fin slotCount ↪ U)
     (hd : ∀ i, τ.identities.directType (slots i) = d)
     (hdisj_par : ∀ i p, τ.identities.parent (slots i) = some p → p ∉ Set.range slots)
@@ -1627,11 +1741,11 @@ theorem exists_canonical_multiParent_transport {k slotCount : Nat} {U : Type u}
   let parRank (i : Fin slotCount) : P := rank (parAtom i)
   have hcard1 : ∀ t (i j : Fin slotCount),
       slots i ∈ τ.live t → slots j ∈ τ.live t → parRank i = parRank j → i = j := by
-    intro t i j hi hj hr
+    intro t i j hli hlj hr
     have hpeq_atom : parAtom i = parAtom j := hrank_inj i j _ _ (hparAtom i) (hparAtom j) hr
     have hpeq : τ.identities.parent (slots i) = τ.identities.parent (slots j) := by
       rw [hparAtom i, hparAtom j, hpeq_atom]
-    exact structuralValid_cardHigh_one_distinct_parents hv hpar hhi slots hd t hi hj hpeq
+    exact structuralValid_cardHigh_one_distinct_parents hv hpar hhi hle1 slots hd t hli hlj hpeq
   obtain ⟨π, hπ⟩ := exists_perm_firstAppearOrdered_lt (fun i t => slots i ∈ τ.live t) parRank hcard1
   refine ⟨π, ?_⟩
   let f : Equiv.Perm U := slotPerm slots π.symm
@@ -1645,9 +1759,9 @@ theorem exists_canonical_multiParent_transport {k slotCount : Nat} {U : Type u}
   have hv' : Structural.Valid m τ' :=
     transportTrace_structuralValid hv hids' (Set.subset_univ _) e
   refine ⟨hids', hv', ?_⟩
-  intro i hi
-  let prevIdx : Fin slotCount := ⟨i, Nat.lt_of_succ_lt hi⟩
-  let currIdx : Fin slotCount := ⟨i + 1, hi⟩
+  intro i hilt
+  let prevIdx : Fin slotCount := ⟨i, Nat.lt_of_succ_lt hilt⟩
+  let currIdx : Fin slotCount := ⟨i + 1, hilt⟩
   have h1 : (fun t => slots prevIdx ∈ τ'.live t) = (fun t => slots (π prevIdx) ∈ τ.live t) := by
     funext t
     apply propext
@@ -1683,12 +1797,12 @@ theorem exists_canonical_multiParent_transport {k slotCount : Nat} {U : Type u}
     (∃ p₁ p₂, ids'.parent (slots prevIdx) = some p₁ ∧
       ids'.parent (slots currIdx) = some p₂ ∧ rank p₁ < rank p₂)
   rw [h1, h2, propext hok_iff]
-  exact hπ i hi
+  exact hπ i hilt
 
 /-- Multi-parent Mechanism 2 end-to-end `Model.Asserts` and `Model.Possible` equivalence
 for `Observation.sets`: restricting a slot-permutation-closed pool family by
 `MultiParentFirstAppearOrdered` preserves all `Observation.sets` assertions and scenarios
-identically whenever `card.high d = 1`. -/
+identically whenever `card.high d ≤ 1`. -/
 -- [proof->req~behavioral-identities~1]
 -- [proof->req~behavioral-k-induction~1]
 theorem multiParent_symmetryBreaking_sets_asserts_and_possible_iff
@@ -1697,7 +1811,7 @@ theorem multiParent_symmetryBreaking_sets_asserts_and_possible_iff
     (declared : Fin k → Set Modifiers.Modifier) (scopes : Fin k → Option Nat)
     (specs : Set (ConstraintSpec k (SetAtom (Fin k)) (SetExpr (Fin k))))
     {d c : Fin k} (hpar : m.family.parent d = some c)
-    (hhi : (m.family.multiplicity d).upper = .finite 1)
+    {hi : Nat} (hhi : (m.family.multiplicity d).upper = .finite hi) (hle1 : hi ≤ 1)
     (slots : Fin slotCount ↪ U)
     (hclosed : PermClosedPools slots Pools)
     (hd : ∀ ids ∈ Pools, ∀ i, ids.directType (slots i) = d)
@@ -1724,7 +1838,7 @@ theorem multiParent_symmetryBreaking_sets_asserts_and_possible_iff
     rintro _ ⟨sp, _, rfl⟩
     exact ⟨sp, rfl⟩
   · rintro τ ⟨hpool, hv, hmod, hsc⟩
-    obtain ⟨π, hids', hv', hsym⟩ := exists_canonical_multiParent_transport hv hpar hhi slots
+    obtain ⟨π, hids', hv', hsym⟩ := exists_canonical_multiParent_transport hv hpar hhi hle1 slots
       (hd τ.identities hpool) (hdisj_par τ.identities hpool) rank (hrank_inj τ.identities hpool)
     let f : Equiv.Perm U := slotPerm slots π.symm
     let ids' := permuteIdentities τ.identities f

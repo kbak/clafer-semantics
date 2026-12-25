@@ -9,8 +9,8 @@ public import Mathlib.Tactic.FinCases
 Kernel-checked witnesses for:
 1. **Mechanism 1 (`mech1_final_disjointSlice_equivalence`, `mech1_weighted_blocks_disjoint_and_card`):**
    Disjoint-slice partitioning of `final` child atoms under static `final` parents
-   (singleton canonicalization at `H = 1`, weighted blocks `[2, 1] × H = 2`, swapped
-   trace transport, and end-to-end `Model.Asserts`/`Model.Possible` equivalence).
+   (singleton canonicalization at `H = 1`, weighted blocks `[2, 1] × H = 2`, and
+   end-to-end `Model.Asserts`/`Model.Possible` equivalence).
 2. **Mechanism 2 (`mech2_multiParent_sibModel_asserts_and_possible_iff`,
    `mech2_sibModel_trace_witnesses`):**
    2-parent (`par 0 < par 1`), 3-sibling mutable `0..1` model demonstrating simultaneous
@@ -150,22 +150,24 @@ def partSlicePool : DisjointSlicePool (P := 2) (poolSize := 2) PartObj partModel
   idsPart := partIdsCanon
   validPart := partIdsCanon_valid
   parent_eq := rfl
-  concrete_d := rfl
   atoms_type _ := rfl
   slice_parent b a ha := by
     rw [uniformParentSlices_singleton_canonical] at ha
     simp only [Set.mem_singleton_iff] at ha
     subst ha
     rfl
-  no_child_of_atom x p hp := by
-    cases x with
-    | root => simp [partIdsCanon] at hp
-    | owner _ =>
-      simp [partIdsCanon] at hp; subst hp
-      rintro ⟨a, ha⟩; cases ha
-    | item a =>
-      simp [partIdsCanon] at hp; subst hp
-      rintro ⟨b, hb⟩; cases hb
+
+theorem partSlicePool_no_child_of_atom :
+    ∀ x p, partSlicePool.idsPart.parent x = some p → p ∉ Set.range partSlicePool.atoms := by
+  intro x p hp
+  cases x with
+  | root => simp [partSlicePool, partIdsCanon] at hp
+  | owner _ =>
+    simp [partSlicePool, partIdsCanon] at hp; subst hp
+    rintro ⟨a, ha⟩; cases ha
+  | item a =>
+    simp [partSlicePool, partIdsCanon] at hp; subst hp
+    rintro ⟨b, hb⟩; cases hb
 
 theorem partIdsCanon_mem_unpartitioned :
     partSlicePool.idsPart ∈ UnpartitionedSliceIds partSlicePool := by
@@ -194,7 +196,8 @@ theorem mech1_final_disjointSlice_equivalence
   have hfin : Modifiers.Effective partModel.family partDeclared 2 .final :=
     Modifiers.effective_own _ _ 2 .final (by simp [partDeclared])
   have heq := final_disjointSlice_sets_asserts_and_possible_iff partSlicePool
-    partIdsCanon_mem_unpartitioned partDeclared partScopes specs hfin hchain rfl rfl
+    partIdsCanon_mem_unpartitioned partSlicePool_no_child_of_atom
+    partDeclared partScopes specs hfin hchain rfl
   exact ⟨uniformParentSlices_singleton_canonical 2 2 (by decide) 0,
          uniformParentSlices_singleton_canonical 2 2 (by decide) 1,
          heq.1, heq.2⟩
@@ -299,7 +302,7 @@ theorem mech2_multiParent_sibModel_asserts_and_possible_iff
       mdl.Possible (ConstraintSpec.toConstraint sibModel '' sc) ↔
       mdlSym.Possible (ConstraintSpec.toConstraint sibModel '' sc)) := by
   refine multiParent_symmetryBreaking_sets_asserts_and_possible_iff
-    sibModel sibPools sibDeclared sibScopes specs (d := 2) (c := 1) rfl rfl
+    sibModel sibPools sibDeclared sibScopes specs (d := 2) (c := 1) rfl rfl le_rfl
     sibSlots sibPools_permClosed ?_ ?_ sibRank ?_
   · rintro ids ⟨_, hdt, _⟩ i; rw [hdt]; rfl
   · rintro ids ⟨_, _, _, _, hpc⟩ i p hp

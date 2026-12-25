@@ -13,10 +13,15 @@ first-appearance sibling-slot symmetry breaking (#444). -/
 
 #check Clafer.Behavioral.SymmetryBreaking.sliceOffset_add_le_offset
 #check Clafer.Behavioral.SymmetryBreaking.sliceOffset_add_le_sum
+#check Clafer.Behavioral.SymmetryBreaking.sliceOffset_mul_right
+#check Clafer.Behavioral.SymmetryBreaking.flatBlockIndex
+#check Clafer.Behavioral.SymmetryBreaking.flatBlockIndex_injective
 #check Clafer.Behavioral.SymmetryBreaking.disjointParentSlices_pairwiseDisjoint
 #check Clafer.Behavioral.SymmetryBreaking.disjointParentSlices_encard
 #check Clafer.Behavioral.SymmetryBreaking.uniformParentSlices_encard
 #check Clafer.Behavioral.SymmetryBreaking.uniformParentSlices_singleton_canonical
+#check Clafer.Behavioral.SymmetryBreaking.uniformParentSlices_flatBlockIndex_subset
+#check Clafer.Behavioral.SymmetryBreaking.disjointParentSlices_eq_iUnion_uniform
 #check Clafer.Behavioral.SymmetryBreaking.exists_disjointSlice_bijection_of_cap
 #check Clafer.Behavioral.SymmetryBreaking.disjointSlicePool_parent_slots_ge
 #check Clafer.Behavioral.SymmetryBreaking.disjointSlice_equivariant_asserts_and_possible_iff
@@ -46,6 +51,7 @@ first-appearance sibling-slot symmetry breaking (#444). -/
 #check Clafer.Behavioral.SymmetryBreaking.exists_perm_firstAppearOrdered_le
 #check Clafer.Behavioral.SymmetryBreaking.exists_perm_firstAppearOrdered_lt
 #check Clafer.Behavioral.SymmetryBreaking.structuralValid_cardHigh_one_distinct_parents
+#check Clafer.Behavioral.SymmetryBreaking.parent_not_in_slots_of_not_ancestor
 #check Clafer.Behavioral.SymmetryBreaking.symmetryBreaking_equivariant_asserts_and_possible_iff
 #check Clafer.Behavioral.SymmetryBreaking.singleParent_symmetryBreaking_sets_asserts_and_possible_iff
 #check Clafer.Behavioral.SymmetryBreaking.exists_canonical_multiParent_transport
