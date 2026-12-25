@@ -1126,6 +1126,16 @@ source-versus-parent attachment, U/W and anchor witnesses. Prove both-sign
 symmetric-pair folding for `all`, `some`, and `no` (`disj` and non-`disj`) and
 retain kernel-checked soundness boundaries for `one`/`lone` pair counting and
 non-associative commutative operations under [quantifier pruning and symmetric-pair folding](behavioral-formulas.md#strict-definedness-quantifier-pruning-and-symmetric-pair-folding).
+Formalize general `X`-distribution equivalences across all Boolean connectives
+and conditionals (`not`, `and`, `or`, `implies`, `iff`, `xor`, `ite`) for
+arbitrary temporal subformulas under T2 parent cancellation and strict D3
+definedness, executable common-`X` extraction (`extractCommonNext` and maximal
+iterated `extractNextDepth`), past-disjunct factoring (`p || X a` ↔ `!p => X a`),
+frame-constant always-defined `letSet` lifting across `X`, `X^k`, `G`, and `F`
+(including occurrence-bag preservation and shadowing hygiene for
+`SUM_VALUES`/`PRODUCT_VALUES`), and concrete negative boundary witnesses for
+mutable `let`/quantifiers, non-`X` future combinations, dropped occurrences,
+and leaked outer occurrences on shadowing.
 Keep ordinary temporal logic separate from the source signs and from any finite
 representation.
 
@@ -1152,7 +1162,11 @@ Supply contrasting valid-trace witnesses where F error and its source negation
 both hold after parent cancellation, where negating the lowered F fails, and a
 theorem excluding both F polarities for a total atom under persistent-parent
 assumptions. Include nested negation, Boolean combinations and quantifier/counting
-boundaries. Apply the [signed formula contract](behavioral-formulas.md#signed-source-meaning-and-normalization)
+boundaries. Prove universal signed polarity coverage (`f⁺ ∨ f⁻`), strict
+classicality and `+`/`-` disjointness on `IsClassicalPast` (past-only without
+`initially`) vs. `initially` polarity overlap inside conditionals, and the
+`Formula.raw` (`one`/`lone` counting-barrier) and negative-`.truth` boundaries
+for `X`-distribution under parent death. Apply the [signed formula contract](behavioral-formulas.md#signed-source-meaning-and-normalization)
 and pinned temporal erratum T2; do not infer unrestricted classical contradiction
 for source negation or claim compiler preservation from normalization alone.
 
@@ -1180,8 +1194,12 @@ singleton while its current dereference image is empty; a replacement identity
 with the required value cannot discharge the original identity's obligation.
 Distinguish lexical capture avoidance from retaining an evaluated value across
 time. Preserve the [let comparison boundary](behavioral-formulas.md#let-capture-and-substitution):
-prove a sufficient stable-domain law for moving total capture through next and
-retain a valid-trace counterexample when the domain changes. Formalize
+prove a sufficient stable-domain law for moving total capture through next,
+exact `Defined`/`denote`/`Satisfies` lifting laws for frame-constant
+always-defined `letSet` bindings across `X`, `X^k`, `G`, and `F` alongside
+2-component `(valEnv, occEnv)` occurrence-bag preservation and shadowing-hygiene
+laws and counterexamples (dropped `occurrencesOf` and leaked outer `occurrencesOf`
+under shadowing), and retain a valid-trace counterexample when the domain changes. Formalize
 sufficient equivalence conditions, one-way `Satisfies` preservation, and
 strict-D3 definedness boundaries for rewriting equality-guarded primitive
 quantifiers (`all v : integer | x = v => ...`, guarded conjunctions, and

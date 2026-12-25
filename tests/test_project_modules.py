@@ -121,6 +121,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "Clafer.Behavioral.FormulaExamples",
             "Clafer.Behavioral.LetCapture", "Clafer.Behavioral.LetCaptureExamples",
             "Clafer.Behavioral.QuantifierPruning", "Clafer.Behavioral.QuantifierPruningExamples",
+            "Clafer.Behavioral.NextDistribution", "Clafer.Behavioral.NextDistributionExamples",
             "Clafer.Behavioral.Orbit", "Clafer.Behavioral.Lasso",
             "Clafer.Behavioral.FiniteEvaluation", "Clafer.Behavioral.LassoValidation",
             "Clafer.Behavioral.FiniteSets", "Clafer.Behavioral.Verification",
@@ -253,6 +254,7 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/behavioral_quantifier_pruning.lean"), tests)
         self.assertIn(Path("tests/behavioral_finite_set_intersection.lean"), tests)
         self.assertIn(Path("tests/behavioral_set_sum_partition.lean"), tests)
+        self.assertIn(Path("tests/behavioral_next_distribution.lean"), tests)
         self.assertIn(Path("tests/behavioral_lasso.lean"), tests)
         self.assertIn(Path("tests/structural_without_behavioral.lean"), tests)
         self.assertIn(Path("tests/group_dependencies.lean"), tests)
@@ -282,6 +284,7 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/bend_behavioral_quantifier_pruning_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_behavioral_finite_set_intersection_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_behavioral_set_sum_partition_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_behavioral_next_distribution_comparison.lean"), tests)
         self.assertIn(Path("tests/resolved_import.lean"), tests)
 
     def test_project_artifact_cache_preserves_environment_control(self):

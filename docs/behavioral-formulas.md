@@ -470,6 +470,104 @@ independent proofs. `attached_lower_agrees` lifts the result to all attached
 constraints. Lowering before normalization is not a semantics-preserving source
 translation, as the `late_negation_rejected` countermodel demonstrates.
 
+## General `X`-distribution, `extractCommonNext`, and polarity coverage
+
+[`NextDistribution`](../Clafer/Behavioral/NextDistribution.lean) proves general
+`X`-distribution equivalences across **all seven** Boolean connectives and
+conditionals (`not`, `and`, `or`, `implies`, `iff`, `xor`, `ite`) for
+**arbitrary** temporal subformulas (`G`, `F`, `U`, `W`, nested `X`, past
+operators, `let`, quantifiers) under `Formula.Defined`, signed `Formula.denote`
+(both `s = true` and `s = false`), and `Formula.Satisfies` (`not_next_satisfies_iff`,
+`and_next_satisfies_iff`, `or_next_satisfies_iff`, `implies_next_satisfies_iff`,
+`iff_next_satisfies_iff`, `xor_next_satisfies_iff`, `ite_next_satisfies_iff`).
+In `Formula.denote`, every Boolean connective is a positive monotone combination
+(`∧`/`∨` without classical `¬`) of signed subformulas, and T2 cancels both
+`(.next x).denote true` and `(.next x).denote false` to `True` whenever
+`¬ τ.ParentPresent ρ.this (t + 1)`, so all seven connectives commute with `X`
+in both signs and preserve strict D3 definedness (`P (t + 1) → Da ∧ Db`).
+
+- **Executable `extractCommonNext` and `extractNextDepth`:** `extractCommonNext`
+  peels one shared outermost `.next` through those seven connectives and returns
+  `none` on `.truth`, `.atom`, `.letSet`, `.quant`, anchors, past operators, and
+  non-`X` future operators (`extractCommonNext_satisfies_iff`). Iterated
+  `extractNextDepth` peels every extractable `X` layer to a fixpoint
+  (`extractNextDepth_satisfies_iff`, `extractNextDepth_fixed`, `iterNext_satisfies_iff`).
+- **Exact boundaries (kernel-checked in [`NextDistributionExamples`](../Clafer/Behavioral/NextDistributionExamples.lean)):**
+  - *Counting barriers (`Formula.raw` inside `one`/`lone`):* when
+    `¬ τ.ParentPresent ρ.this (t + 1)`, `!X a` evaluates to `False` while
+    `X !a` evaluates to `True` (`not_next_raw_cancel_ne`,
+    `quant_one_not_next_cancel_ne`), and `(X a) xor (X b)` evaluates to `False`
+    while `X (a xor b)` evaluates to `True` (`xor_next_raw_cancel_ne`). Compilers
+    must therefore not apply `extractCommonNext` inside the raw counting body of
+    `one`/`lone`.
+  - *Constant `.truth`:* under negative polarity `s = false` and parent death,
+    `.truth` is `False` while `X .truth` cancels to `True`
+    (`truth_next_denote_false_cancel_ne`), so `extractCommonNext` refuses `.truth`.
+  - *Binders and non-`X` future operators:* mutable `letSet` and `quant` domains
+    changing between `t` and `t + 1` break pulling `X` across the binder
+    (`letSet_next_mutable_domain_ne`, `quant_next_mutable_domain_ne`), a missing
+    `let` domain at `t` fails strict D3 definedness even when `X` cancels at
+    `t + 1` (`letSet_next_partial_defined_boundary`), and mixed `F p || X q`
+    diverges from `X (F p || q)` (`eventually_or_next_ne`).
+- **Frame-constant always-defined `letSet` lifting and occurrence-bag (`occurrencesOf`) hygiene:**
+  - When a `letSet` domain is **frame-constant and always-defined**
+    (`FrameConstantDomain O d S`, i.e., `∀ ρ t, O.domain d ρ t = some S`, or
+    pointwise `FrameConstantDomainAt O d ρ S`), `letSet d (X a)` ↔ `X (letSet d a)`,
+    `letSet d (X^k a)` ↔ `X^k (letSet d a)`, `letSet d (G a)` ↔ `G (letSet d a)`,
+    and `letSet d (F a)` ↔ `F (letSet d a)` hold identically in `Defined`,
+    signed `denote` (both signs), and `Satisfies` even under T2 parent death
+    (`frameConstant_letSet_next_defined_iff`, `frameConstant_letSet_next_denote_iff`,
+    `frameConstant_letSet_next_satisfies_iff`,
+    `frameConstant_letSet_iterNext_satisfies_iff`,
+    `frameConstant_letSet_always_defined_iff`,
+    `frameConstant_letSet_always_denote_iff`,
+    `frameConstant_letSet_always_satisfies_iff`,
+    `frameConstant_letSet_eventually_satisfies_iff`).
+  - Under occurrence-sensitive multiset aggregates (`SUM_VALUES` / `PRODUCT_VALUES`,
+    modeled via `OccBag := List Int`, `bagSum`/`bagProduct` matching canonical
+    `Aggregate.Fold.eval` via `bagSum_eq_aggregate_fold` /
+    `bagProduct_eq_aggregate_fold`, vs. deduplicated `dedupSum`/`dedupProduct`
+    matching `Finset.sum`/`Finset.prod` via `dedupSum_eq_finset_sum` /
+    `dedupProduct_eq_finset_prod`) and a 2-component named binding environment
+    `OccEnv` `(valEnv, occEnv)` mirroring `ExpressionEncoder.let` vs.
+    `SafetyAssertionCompiler.compileLet`/`compileQuant`:
+    - *Preservation (`frameConstant_letOcc_sound`):* lifting a frame-constant,
+      always-defined `let` across `X` or `G` preserves BOTH set queries and
+      multiset aggregates (`SUM_VALUES`/`PRODUCT_VALUES`) in both source signs
+      and strict D3 definedness when it binds BOTH `valEnv` and `occEnv` while
+      hygienically shadowing any outer binding of the same name
+      (`OccEnv.bind_shadow_eq`, `OccEnv.bind_shadow_clears_occ`).
+    - *Dropped-occurrences boundary (`let_dropped_occurrences_sum_boundary`,
+      `let_dropped_occurrences_product_boundary`):* for `let s = (1 ++ 1)`,
+      preserving `occurrencesOf` yields `bagSum [1, 1] = 2`, whereas dropping
+      `occurrencesOf` falls back to deduplicated `[1]` and yields `1 ≠ 2`
+      (and `2 ++ 2` yields product `2 ≠ 4`), even while set membership (`1 ∈ s`)
+      still matches.
+    - *Leaked-shadowing boundary (`let_shadow_leaked_occurrences_boundary`):*
+      under outer `let s = (1 ++ 1)` (`occ = some [1, 1]`) shadowed by inner
+      `let s = 5` or `all s : {5}` (`val = [5], occ = none`), failing to clear
+      outer `occurrencesOf("s")` leaves stale `some [1, 1]` and evaluates
+      `sum s` to `2 ≠ 5` even while set membership observes `{5}`, whereas
+      hygienic binding clears `occEnv("s")` and yields `5` (witnessed in
+      `frameConstant_letSet_next_and_always_witness`,
+      `letOcc_preservation_and_dropped_witness`, and
+      `letOcc_shadow_hygiene_and_leak_witness`).
+- **Past-disjunct factoring and signed polarity coverage:**
+  `or_next_iff_implies_next` proves `(p || X a)` strictly `Satisfies`-equivalent
+  to `(!p => X a)` in both signs while preserving strict definedness on both
+  operands, and `ite_iff_and_implies_satisfies` equates `ite c a b` to
+  `(c => a) && (!c => b)`. `denote_polarity_cover` proves `f⁺ ∨ f⁻` for every
+  resolved `Formula` (specializing to `past_polarity_cover` for all `IsPastOnly`
+  conditions, backing conditional branch-splitting). Extending
+  `temporalFree_polarity`, `classicalPast_polarity_iff` and
+  `classicalPast_polarity_disjoint` prove that `IsClassicalPast` formulas
+  (past-only excluding `.initially`) are strictly classical (`c⁻ ↔ ¬ c⁺`), so
+  positive `ite c a b` equals `(c⁺ ∧ a⁺) ∨ (c⁻ ∧ b⁺)` (`ite_classicalPast_denote_true_iff`).
+  By contrast, `.initially` is the unique past-only construct whose `+` and `-`
+  signs overlap when `¬ τ.Starts t ρ.this` (`initially_polarity_overlap`), making
+  `ite (initially p) a b` positively `True` even when both branches are false
+  (`ite_initially_overlap_true`, witnessed in `past_disjunct_and_initially_overlap_witness`).
+
 ## Checked boundaries and source correspondence
 
 [`FormulaExamples`](../Clafer/Behavioral/FormulaExamples.lean) uses the valid
