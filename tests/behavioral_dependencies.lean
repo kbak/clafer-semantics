@@ -67,3 +67,12 @@ run_cmd do
 #check Clafer.Behavioral.AbstractMultiplicity.snapshot_iff
 #check Clafer.Behavioral.AbstractMultiplicity.constant_iff
 #check Clafer.Behavioral.AbstractMultiplicity.model_satisfies_iff
+
+-- [utest->req~behavioral-integer-aggregates~1]
+#check Clafer.Behavioral.SetSumPartition.set_ref_fold_sum_eq_weightedIndicatorSum
+#check Clafer.Behavioral.SetSumPartition.structural_set_ref_primitive_fold_eq_weightedIndicatorSum
+#check Clafer.Behavioral.SetSumPartition.scopedPartialPartitionEquiv
+#check Clafer.Behavioral.SetSumPartition.scopedTotalPartitionEquiv
+#check Clafer.Behavioral.SetSumPartition.binPacking_partial_load_conservation
+#check Clafer.Behavioral.SetSumPartition.binPacking_total_load_conservation
+#check Clafer.Behavioral.SetSumPartition.optional_parent_guarded_sat_vs_unguarded_unsat

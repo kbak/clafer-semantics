@@ -30,6 +30,7 @@ public import Clafer.Behavioral.ModifierLowering
 public import Clafer.Behavioral.Transitions
 public import Clafer.Behavioral.Patterns
 public import Clafer.Behavioral.Properties
+public import Clafer.Behavioral.SetSumPartition
 public import Clafer.Behavioral.Composition
 
 /-! Optional behavioral source semantics. Structural `import Clafer` stays independent. -/

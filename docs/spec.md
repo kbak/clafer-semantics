@@ -766,6 +766,22 @@ observation selects exactly one observed object with the extremal value. Reject
 infinite or noninteger observations. Prove domain, selection, singleton and
 empty-conversion laws, with positive/negative witnesses for repeated targets,
 missing values, infinity, nonintegers and the empty-versus-zero distinction.
+
+Prove the set-reference weighted membership-indicator sum equivalence from
+`Structural.Keys` `.referenceSet` injectivity, retaining strict D3 partiality so
+selected targets require defined attributes while unselected `none` attributes
+contribute zero, alongside the bag-reference multiplicity decomposition and
+duplicate-head undercounting boundary. Formalize functional-partition duality
+between `one`/`lone` quantifier forms and live-scoped `owner : T → Option P`
+assignments, proving per-bin indicator-load agreement, absent-parent zero load,
+global bin-packing load and cardinality conservation (including the `Unused` bin
+for `lone`), per-bin multiplicity bounds, and the shared-item counterexample
+violating conservation. Formalize optional-parent constraint guarding, proving
+vacuity of `Constraint.nested` when an optional parent is absent and showing that
+dropping the parent-liveness guard to emit an unconditional global negation turns
+a satisfiable model into false UNSAT. Provide matching Lean 4 witnesses and a
+Bend 2 companion slice verified by BendTT proofs, a bag-reference indicator-sum
+mutation gate and direct canonical Lean oracle comparison.
 See the [aggregate contract](behavioral-structure.md#aggregates-and-extrema).
 
 Covers:

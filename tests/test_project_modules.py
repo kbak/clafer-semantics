@@ -184,6 +184,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "Clafer.Behavioral.Transitions", "Clafer.Behavioral.TransitionExamples",
             "Clafer.Behavioral.Patterns", "Clafer.Behavioral.PatternExamples",
             "Clafer.Behavioral.Properties", "Clafer.Behavioral.PropertyExamples",
+            "Clafer.Behavioral.SetSumPartition", "Clafer.Behavioral.SetSumPartitionExamples",
             "Clafer.Context", "Clafer.Syntax", "Clafer.Shape",
             "Clafer.Shape.Diagram", "Clafer.Examples",
             "Clafer.MCS.Basic", "Clafer.MCS.Laws", "Clafer.MCS.Metamodel",
@@ -237,6 +238,7 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/behavioral_dependencies.lean"), tests)
         self.assertIn(Path("tests/behavioral_k_induction.lean"), tests)
         self.assertIn(Path("tests/behavioral_capacity_bounds.lean"), tests)
+        self.assertIn(Path("tests/behavioral_set_sum_partition.lean"), tests)
         self.assertIn(Path("tests/behavioral_lasso.lean"), tests)
         self.assertIn(Path("tests/structural_without_behavioral.lean"), tests)
         self.assertIn(Path("tests/group_dependencies.lean"), tests)
@@ -258,6 +260,7 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/bend_behavioral_guarded_safety_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_behavioral_capacity_bounds_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_behavioral_k_induction_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_behavioral_set_sum_partition_comparison.lean"), tests)
         self.assertIn(Path("tests/resolved_import.lean"), tests)
 
     def test_project_artifact_cache_preserves_environment_control(self):

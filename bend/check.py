@@ -965,6 +965,65 @@ def check_behavioral_k_induction(command, environment, out):
     run_slice(BEHAVIORAL_K_INDUCTION_SPEC, command, environment, out)
 
 
+BEHAVIORAL_SET_SUM_PARTITION_SPEC = SliceSpec(
+    name='behavioral_set_sum_partition',
+    label='Clafer/Behavioral/SetSumPartition set-reference weighted indicator sums, bag multiplicity, functional-partition duality and optional-parent guarding',
+    directory='Clafer/Behavioral/SetSumPartition',
+    modules=(
+        'SetSumPartition.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'int_add_comm',
+        'int_add_assoc',
+        'count_head_target_eq_bool_of_distinct',
+        'set_ref_fold_sum_eq_indicator_sum',
+        'unselected_head_entry_irrelevant',
+        'bag_dup_occ_ne_indicator',
+        'bag_dup_occ_is_ten',
+        'bag_dup_indicator_is_five',
+        'owner_rel_roundtrip',
+        'rel_owner_roundtrip',
+        'rel_of_owner_is_lone',
+        'rel_of_total_owner_is_one',
+        'bin_packing_partial_conservation',
+        'bin_packing_unused_conservation',
+        'bin_packing_total_conservation',
+        'bin_load_absent_parent_zero',
+        'guarded_vacuous_when_opt_absent',
+        'unguarded_false_unsat_when_item_mandatory',
+        'candidate_compile_ref_sum_sound',
+        'candidate_opt_guard_sound',
+        'observations',
+    ),
+    expected=[1, 1, 1, 0, 1, 1, 1, 0, 1, 0],
+    mutated=[1, 1, 0, 0, 1, 1, 1, 0, 1, 0],
+    mutation_file='Clafer/Behavioral/SetSumPartition/Candidate.bend',
+    mutation_before='    case SSP.BagRef{}: SSP.fold_sum_heads(heads, targets)',
+    mutation_after='    case SSP.BagRef{}: SSP.indicator_sum_targets(targets, heads)',
+    mutation_location='candidate_compile_ref_sum_sound',
+    lean_oracle='tests/bend_behavioral_set_sum_partition_comparison.lean',
+    mutant_files=(
+        'SetSumPartition.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{SetSumPartition,SetSumPartitionExamples}',
+)
+
+
+# [utest->req~behavioral-integer-aggregates~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_set_sum_partition(command, environment, out):
+    run_slice(BEHAVIORAL_SET_SUM_PARTITION_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
@@ -982,6 +1041,7 @@ SLICES = (
     check_behavioral_guarded_safety,
     check_behavioral_capacity_bounds,
     check_behavioral_k_induction,
+    check_behavioral_set_sum_partition,
 )
 
 

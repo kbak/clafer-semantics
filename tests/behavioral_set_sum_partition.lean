@@ -1,0 +1,55 @@
+module
+
+import Clafer.Behavioral.SetSumPartitionExamples
+
+/-! Regression checks for set-reference weighted indicator sums, functional-partition
+duality (`one`/`lone`), bag-reference multiplicity boundaries, and optional-parent
+guarding (#446). -/
+
+-- [utest->req~behavioral-integer-aggregates~1]
+#check Clafer.Behavioral.SetSumPartition.weightedIndicatorSum_defined_iff
+#check Clafer.Behavioral.SetSumPartition.weightedIndicatorSum_congr_on_selected
+#check Clafer.Behavioral.SetSumPartition.sum_heads_eq_multiplicity_weighted
+#check Clafer.Behavioral.SetSumPartition.fold_sum_eq_multiplicity_weighted
+#check Clafer.Behavioral.SetSumPartition.fiberCard_eq_ite_of_injOn
+#check Clafer.Behavioral.SetSumPartition.set_ref_fold_sum_eq_weightedIndicatorSum
+#check Clafer.Behavioral.SetSumPartition.bag_vs_indicator_difference
+#check Clafer.Behavioral.SetSumPartition.bag_duplicate_head_strictly_greater
+
+#check Clafer.Behavioral.SetSumPartition.structural_keys_injOn_heads
+#check Clafer.Behavioral.SetSumPartition.structural_set_ref_primitive_fold_eq_weightedIndicatorSum
+
+#check Clafer.Behavioral.SetSumPartition.functionalPartitionTotal_implies_partial
+#check Clafer.Behavioral.SetSumPartition.totalPartitionEquiv
+#check Clafer.Behavioral.SetSumPartition.partialPartitionEquiv
+#check Clafer.Behavioral.SetSumPartition.scopedPartialPartitionEquiv
+#check Clafer.Behavioral.SetSumPartition.scopedTotalPartitionEquiv
+#check Clafer.Behavioral.SetSumPartition.formula_all_one_iff_functionalPartitionTotal
+#check Clafer.Behavioral.SetSumPartition.formula_all_lone_iff_functionalPartitionPartial
+#check Clafer.Behavioral.SetSumPartition.binLoad_eq_weightedIndicatorSum
+#check Clafer.Behavioral.SetSumPartition.binLoad_and_card_absent_parent
+#check Clafer.Behavioral.SetSumPartition.binLoad_nonneg_and_le_total
+#check Clafer.Behavioral.SetSumPartition.binPacking_partial_load_conservation
+#check Clafer.Behavioral.SetSumPartition.binPacking_total_load_conservation
+#check Clafer.Behavioral.SetSumPartition.binPacking_cardinality_conservation
+#check Clafer.Behavioral.SetSumPartition.binPacking_total_cardinality_conservation
+#check Clafer.Behavioral.SetSumPartition.binCard_inRange_of_setRef_multiplicity
+#check Clafer.Behavioral.SetSumPartition.nonPartition_shared_item_breaks_conservation
+
+#check Clafer.Behavioral.SetSumPartition.nested_constraint_vacuous_when_absent
+#check Clafer.Behavioral.SetSumPartition.absent_parent_ref_sum_zero
+#check Clafer.Behavioral.SetSumPartition.optional_parent_guarded_sat_vs_unguarded_unsat
+
+#check Clafer.Behavioral.SetSumPartitionExamples.totalSetTrace_admissible
+#check Clafer.Behavioral.SetSumPartitionExamples.partialSetTrace_admissible
+#check Clafer.Behavioral.SetSumPartitionExamples.bagDupTrace_admissible
+#check Clafer.Behavioral.SetSumPartitionExamples.setModel_rejects_bagDupTrace
+#check Clafer.Behavioral.SetSumPartitionExamples.set_ref_sum_agrees_with_indicator
+#check Clafer.Behavioral.SetSumPartitionExamples.unselected_none_preserves_set_ref_sum
+#check Clafer.Behavioral.SetSumPartitionExamples.bag_ref_double_counts_vs_indicator
+#check Clafer.Behavioral.SetSumPartitionExamples.functional_partition_total_one_witness
+#check Clafer.Behavioral.SetSumPartitionExamples.functional_partition_partial_lone_witness
+#check Clafer.Behavioral.SetSumPartitionExamples.shared_item_non_partition_counterexample
+#check Clafer.Behavioral.SetSumPartitionExamples.optAbsentTrace_admissible
+#check Clafer.Behavioral.SetSumPartitionExamples.optPresentTrace_admissible
+#check Clafer.Behavioral.SetSumPartitionExamples.optional_parent_guarded_sat_unguarded_false_unsat
