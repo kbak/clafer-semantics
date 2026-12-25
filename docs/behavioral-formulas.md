@@ -260,24 +260,31 @@ signs, without importing any compiler or solver backend.
   (`static_disjoint_eq_iff_both_empty`, `static_singleton_eq_iff_both_empty`).
   Static inequality `lhs ≠ rhs` therefore holds whenever **at least one** of
   `lhs`, `rhs` is non-empty (`static_singleton_ne`,
-  `prim_equal_false_of_singleton_nonempty`), composing directly with D3
+  `prim_equal_false_of_singleton_nonempty`), composing directly with
+  [D3](behavioral-structure.md#captured-static-atoms-and-partial-temporal-composition)
   implication short-circuiting (`prim_equal_implies_shortCircuit_satisfies_iff_defined`).
   When both optional singletons may be empty, `∅ = ∅` holds despite distinct
   static target constants (`static_singleton_optional_both_empty_eq`,
   `prim_equal_true_of_both_empty`), so pruning `lhs = rhs` as dead is unsound.
 - **Symmetric-pair folding (`all`, `some`, `no`; `disj` and non-`disj`):**
-  Over any linearly ordered index domain (`Fin m` or arbitrary `[LinearOrder ι]`),
-  folding disjoint quantification `i ≠ j` to `i < j` and non-disjoint
-  quantification to `i ≤ j` preserves `Formula.Satisfies` in both source signs
-  for `all`, `some`, and `no` (`quant_all_disj_symm_fold_satisfies`,
+  The pure propositional pair-folding laws (`disj_all_symm_iff_lt`,
+  `nonDisj_all_symm_iff_le`, `disj_some_symm_iff_lt`,
+  `nonDisj_some_symm_iff_le`, `disj_no_symm_iff_lt`, `nonDisj_no_symm_iff_le`)
+  hold over arbitrary `[LinearOrder ι]`. Parameterized over finite
+  `xs : Fin m → U` (with `Function.Injective xs` required for `disj`), folding
+  disjoint quantification `i ≠ j` to `i < j` and non-disjoint quantification to
+  `i ≤ j` preserves `Formula.Satisfies` in both source signs for `all`, `some`,
+  and `no` (`quant_all_disj_symm_fold_satisfies`,
   `quant_all_nonDisj_symm_fold_satisfies`, `quant_some_disj_symm_fold_satisfies`,
   `quant_some_nonDisj_symm_fold_satisfies`, `quant_no_disj_symm_fold_satisfies`,
   `quant_no_nonDisj_symm_fold_satisfies`) whenever the body is **both**
   signed-truth-symmetric (`BodyDisjTruthSymm` / `BodyTruthSymm`) **and**
-  definedness-symmetric (`BodyDisjDefinedSymm` / `BodyDefinedSymm`). Folding
-  also composes soundly with upper-triangular dead-pair pruning
+  definedness-symmetric (`BodyDisjDefinedSymm` / `BodyDefinedSymm`). Under the
+  same finite injective `xs : Fin m → U` parameterization, folding also composes
+  soundly with upper-triangular dead-pair pruning
   (`quant_all_disj_symm_fold_and_prune_satisfies`). Furthermore, under strict
-  D3 semantics, rewriting guarded `all u; v | (u ≠ v => body)` into
+  [D3](behavioral-structure.md#captured-static-atoms-and-partial-temporal-composition)
+  semantics, rewriting guarded `all u; v | (u ≠ v => body)` into
   domain-restricted `disj` (`v ∈ S \ {u}`) requires `body` to be defined on
   diagonal pairs `(u, u)` (`quant_all_disj_guard_vs_domain_satisfies`).
 - **Three kernel-checked soundness boundaries:**

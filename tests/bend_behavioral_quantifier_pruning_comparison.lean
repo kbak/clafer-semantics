@@ -14,12 +14,14 @@ def observations : List Nat :=
     accept (And.intro dead_implies_defined_vs_undef.1 dead_implies_defined_vs_undef.2.1),
     -- 1. Dead-branch `implies` with undefined body (`(1 = 2) => (10 / 0 > 0)`) fails `Satisfies true` (mutation-sensitive!)
     reject dead_implies_defined_vs_undef.2.2.1,
-    -- 2. Dead-branch `and` (`(1 = 2) && b`): defined agrees with `!truth` (satisfies `false`), undefined fails both signs
-    accept (And.intro dead_and_defined_vs_undef.2.1
-      (And.intro dead_and_defined_vs_undef.2.2.1 dead_and_defined_vs_undef.2.2.2.1)),
-    -- 3. Dead-branch `or` (`(1 = 1) || b`): defined agrees with `truth` (satisfies `true`), undefined fails both signs
-    accept (And.intro dead_or_defined_vs_undef.2.1
-      (And.intro dead_or_defined_vs_undef.2.2.1 dead_or_defined_vs_undef.2.2.2.1)),
+    -- 2. Dead-branch `and` (`(1 = 2) && b`): defined agrees with `!truth` in both signs (satisfies `false`), undefined fails both signs
+    accept (And.intro dead_and_defined_vs_undef.1
+      (And.intro dead_and_defined_vs_undef.2.1
+        (And.intro dead_and_defined_vs_undef.2.2.1 dead_and_defined_vs_undef.2.2.2.1))),
+    -- 3. Dead-branch `or` (`(1 = 1) || b`): defined agrees with `truth` in both signs (satisfies `true`), undefined fails both signs
+    accept (And.intro dead_or_defined_vs_undef.1
+      (And.intro dead_or_defined_vs_undef.2.1
+        (And.intro dead_or_defined_vs_undef.2.2.1 dead_or_defined_vs_undef.2.2.2.1))),
     -- 4. Static singleton inequality with at least one non-empty (`{1} = {2}` and `{1} = ∅` false, guarded `!truth` holds)
     accept (And.intro static_singleton_and_optional_empty_boundary.1
       (And.intro static_singleton_and_optional_empty_boundary.2.1

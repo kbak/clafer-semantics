@@ -471,8 +471,9 @@ private theorem xs3_inj : Function.Injective xs3 := by
   intro i j h
   fin_cases i <;> fin_cases j <;> simp [xs3] at h <;> rfl
 
-/-- Alive predicate on `Fin 3 × Fin 3` marking `(0, 2)` (`1 + 3`) as dead and
-`(0, 1)`, `(1, 2)` as alive (modeled via guard `u + v < 4` vs `u + v = 4`). -/
+/-- Alive predicate on `Fin 3 × Fin 3` marking upper-triangular pair `(0, 2)`
+(`(1, 3)`) as dead and `(0, 1)`, `(1, 2)` as alive, matching the statically
+false `u + v = 10` guard used in `symm_fold_and_prune_agrees`. -/
 def alive3 (i j : Fin 3) : Prop := ¬ (i = 0 ∧ j = 2)
 
 noncomputable def triPO : PartialObservation (PrimitiveExpression.Atom (Fin 3)) TriDom Object where
@@ -501,10 +502,6 @@ def sumEqTen : TriPF 2 :=
   .atom (.integerEqual (.binary .add (.coerce (.set (.var 1))) (.coerce (.set (.var 0))))
     (.literal 10))
 
-def prodEqThreeAtom : PrimitiveExpression.Atom (Fin 3) 2 :=
-  .integerEqual (.binary .multiply (.coerce (.set (.var 1))) (.coerce (.set (.var 0))))
-    (.literal 3)
-
 private theorem tri_sum_eval (a b : Int) (op_val : Int) :
     triPO.atom (.integerEqual (.binary .add (.coerce (.set (.var 1))) (.coerce (.set (.var 0))))
       (.literal op_val)) ((rootEnv.push {Sum.inr a}).push {Sum.inr b}) 0 =
@@ -517,14 +514,6 @@ private theorem tri_sum_gt_eval (a b : Int) :
     triPO.atom (.less (.literal 2) (.binary .add (.coerce (.set (.var 1))) (.coerce (.set (.var 0)))))
       ((rootEnv.push {Sum.inr a}).push {Sum.inr b}) 0 = some ((2 : Int) < a + b) := by
   simp only [triPO, pruningPO, PartialObservation.primitives, Atom.eval, integer_binary_eval]
-  rw [coerce_var_singleton _ 1 a 0 rfl, coerce_var_singleton _ 0 b 0 rfl]
-  rfl
-
-private theorem tri_prod_eval (a b : Int) :
-    triPO.atom prodEqThreeAtom ((rootEnv.push {Sum.inr a}).push {Sum.inr b}) 0 =
-      some (a * b = 3) := by
-  simp only [triPO, pruningPO, PartialObservation.primitives, prodEqThreeAtom, Atom.eval,
-    integer_binary_eval]
   rw [coerce_var_singleton _ 1 a 0 rfl, coerce_var_singleton _ 0 b 0 rfl]
   rfl
 
@@ -589,7 +578,15 @@ theorem symm_fold_all_some_no_agrees :
     (∀ s : Bool,
       (Formula.quant .no .dom3 (.quant .some .disj3 sumEqTen)).Satisfies pruningTrace triPO s rootEnv 0 ↔
       (Formula.quant .no .dom3 (.quant .some .lt3 sumEqTen)).Satisfies pruningTrace triPO s rootEnv 0) ∧
-    (Formula.quant .no .dom3 (.quant .some .lt3 sumEqTen)).Satisfies pruningTrace triPO true rootEnv 0 := by
+    (Formula.quant .no .dom3 (.quant .some .lt3 sumEqTen)).Satisfies pruningTrace triPO true rootEnv 0 ∧
+    (∀ s : Bool,
+      (Formula.quant .some .dom3 (.quant .some .all3 sumEqFive)).Satisfies pruningTrace triPO s rootEnv 0 ↔
+      (Formula.quant .some .dom3 (.quant .some .le3 sumEqFive)).Satisfies pruningTrace triPO s rootEnv 0) ∧
+    (Formula.quant .some .dom3 (.quant .some .le3 sumEqFive)).Satisfies pruningTrace triPO true rootEnv 0 ∧
+    (∀ s : Bool,
+      (Formula.quant .no .dom3 (.quant .some .all3 sumEqTen)).Satisfies pruningTrace triPO s rootEnv 0 ↔
+      (Formula.quant .no .dom3 (.quant .some .le3 sumEqTen)).Satisfies pruningTrace triPO s rootEnv 0) ∧
+    (Formula.quant .no .dom3 (.quant .some .le3 sumEqTen)).Satisfies pruningTrace triPO true rootEnv 0 := by
   have hGtTruth : BodyTruthSymm pruningTrace triPO.canonical sumGtTwo rootEnv 0 (Set.range xs3) := by
     rintro s _ ⟨i, rfl⟩ _ ⟨j, rfl⟩
     fin_cases i <;> fin_cases j <;>
@@ -599,25 +596,25 @@ theorem symm_fold_all_some_no_agrees :
     rintro _ ⟨i, rfl⟩ _ ⟨j, rfl⟩
     fin_cases i <;> fin_cases j <;>
       simp [sumGtTwo, xs3, Formula.Defined, tri_sum_gt_eval]
-  have hEq5Truth : BodyDisjTruthSymm pruningTrace triPO.canonical sumEqFive rootEnv 0 (Set.range xs3) := by
-    rintro s _ ⟨i, rfl⟩ _ ⟨j, rfl⟩ _
+  have hEq5Truth : BodyTruthSymm pruningTrace triPO.canonical sumEqFive rootEnv 0 (Set.range xs3) := by
+    rintro s _ ⟨i, rfl⟩ _ ⟨j, rfl⟩
     fin_cases i <;> fin_cases j <;>
       simp [sumEqFive, xs3, Formula.denote, polarity, PartialObservation.canonical,
         PartialObservation.complete, tri_sum_eval, Int.add_comm]
-  have hEq5Def : BodyDisjDefinedSymm pruningTrace triPO sumEqFive rootEnv 0 (Set.range xs3) := by
-    rintro _ ⟨i, rfl⟩ _ ⟨j, rfl⟩ _
+  have hEq5Def : BodyDefinedSymm pruningTrace triPO sumEqFive rootEnv 0 (Set.range xs3) := by
+    rintro _ ⟨i, rfl⟩ _ ⟨j, rfl⟩
     fin_cases i <;> fin_cases j <;>
       simp [sumEqFive, xs3, Formula.Defined, tri_sum_eval]
-  have hEq10Truth : BodyDisjTruthSymm pruningTrace triPO.canonical sumEqTen rootEnv 0 (Set.range xs3) := by
-    rintro s _ ⟨i, rfl⟩ _ ⟨j, rfl⟩ _
+  have hEq10Truth : BodyTruthSymm pruningTrace triPO.canonical sumEqTen rootEnv 0 (Set.range xs3) := by
+    rintro s _ ⟨i, rfl⟩ _ ⟨j, rfl⟩
     fin_cases i <;> fin_cases j <;>
       simp [sumEqTen, xs3, Formula.denote, polarity, PartialObservation.canonical,
         PartialObservation.complete, tri_sum_eval, Int.add_comm]
-  have hEq10Def : BodyDisjDefinedSymm pruningTrace triPO sumEqTen rootEnv 0 (Set.range xs3) := by
-    rintro _ ⟨i, rfl⟩ _ ⟨j, rfl⟩ _
+  have hEq10Def : BodyDefinedSymm pruningTrace triPO sumEqTen rootEnv 0 (Set.range xs3) := by
+    rintro _ ⟨i, rfl⟩ _ ⟨j, rfl⟩
     fin_cases i <;> fin_cases j <;>
       simp [sumEqTen, xs3, Formula.Defined, tri_sum_eval]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro s
     exact quant_all_disj_symm_fold_satisfies pruningTrace triPO .dom3 .disj3 .lt3 sumGtTwo
       s rootEnv 0 xs3 xs3_inj rfl (fun _ => rfl) triPO_lt3
@@ -646,7 +643,8 @@ theorem symm_fold_all_some_no_agrees :
       PartialObservation.complete, tri_sum_gt_eval] at h0
   · intro s
     exact quant_some_disj_symm_fold_satisfies pruningTrace triPO .dom3 .disj3 .lt3 sumEqFive
-      s rootEnv 0 xs3 xs3_inj rfl (fun _ => rfl) triPO_lt3 hEq5Truth hEq5Def
+      s rootEnv 0 xs3 xs3_inj rfl (fun _ => rfl) triPO_lt3
+      (fun s a ha b hb _ => hEq5Truth s a ha b hb) (fun a ha b hb _ => hEq5Def a ha b hb)
   · refine ⟨⟨Set.range xs3, rfl, ?_⟩, ?_⟩
     · rintro _ ⟨i, rfl⟩
       refine ⟨_, triPO_lt3 i, ?_⟩
@@ -660,7 +658,8 @@ theorem symm_fold_all_some_no_agrees :
           PartialObservation.complete, tri_sum_eval]
   · intro s
     exact quant_no_disj_symm_fold_satisfies pruningTrace triPO .dom3 .disj3 .lt3 sumEqTen
-      s rootEnv 0 xs3 xs3_inj rfl (fun _ => rfl) triPO_lt3 hEq10Truth hEq10Def
+      s rootEnv 0 xs3 xs3_inj rfl (fun _ => rfl) triPO_lt3
+      (fun s a ha b hb _ => hEq10Truth s a ha b hb) (fun a ha b hb _ => hEq10Def a ha b hb)
   · refine ⟨⟨Set.range xs3, rfl, ?_⟩, ?_⟩
     · rintro _ ⟨i, rfl⟩
       refine ⟨_, triPO_lt3 i, ?_⟩
@@ -670,6 +669,35 @@ theorem symm_fold_all_some_no_agrees :
       rintro _ ⟨i, rfl⟩
       have hlt := triPO_lt3 i
       simp only [hlt, Option.getD_some]
+      rintro _ ⟨j, hij, rfl⟩
+      fin_cases i <;> fin_cases j <;> simp at hij <;>
+        simp [sumEqTen, xs3, Formula.denote, polarity, tri_sum_eval]
+  · intro s
+    exact quant_some_nonDisj_symm_fold_satisfies pruningTrace triPO .dom3 .all3 .le3 sumEqFive
+      s rootEnv 0 xs3 rfl (fun _ => rfl) triPO_le3 hEq5Truth hEq5Def
+  · refine ⟨⟨Set.range xs3, rfl, ?_⟩, ?_⟩
+    · rintro _ ⟨i, rfl⟩
+      refine ⟨_, triPO_le3 i, ?_⟩
+      rintro _ ⟨j, _, rfl⟩
+      fin_cases i <;> fin_cases j <;> exact ⟨_, tri_sum_eval _ _ _⟩
+    · refine ⟨xs3 1, ⟨1, rfl⟩, xs3 2, ?_, ?_⟩
+      · have hle := triPO_le3 1
+        simp only [PartialObservation.canonical, PartialObservation.complete, hle, Option.getD_some]
+        exact ⟨2, by decide, rfl⟩
+      · simp [sumEqFive, xs3, Formula.denote, polarity, PartialObservation.canonical,
+          PartialObservation.complete, tri_sum_eval]
+  · intro s
+    exact quant_no_nonDisj_symm_fold_satisfies pruningTrace triPO .dom3 .all3 .le3 sumEqTen
+      s rootEnv 0 xs3 rfl (fun _ => rfl) triPO_le3 hEq10Truth hEq10Def
+  · refine ⟨⟨Set.range xs3, rfl, ?_⟩, ?_⟩
+    · rintro _ ⟨i, rfl⟩
+      refine ⟨_, triPO_le3 i, ?_⟩
+      rintro _ ⟨j, _, rfl⟩
+      fin_cases i <;> fin_cases j <;> exact ⟨_, tri_sum_eval _ _ _⟩
+    · simp only [Formula.denote, ↓reduceIte, PartialObservation.canonical, PartialObservation.complete]
+      rintro _ ⟨i, rfl⟩
+      have hle := triPO_le3 i
+      simp only [hle, Option.getD_some]
       rintro _ ⟨j, hij, rfl⟩
       fin_cases i <;> fin_cases j <;> simp at hij <;>
         simp [sumEqTen, xs3, Formula.denote, polarity, tri_sum_eval]
