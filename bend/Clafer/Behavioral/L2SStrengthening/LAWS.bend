@@ -1,5 +1,6 @@
 import Base
 import ../../../Common/Logic.bend as Logic
+import ../../../Common/Int.bend as IntLib
 import ./L2SStrengthening.bend as LS
 import ./Candidate.bend as Candidate
 import ./Comparison.bend as Comparison
@@ -48,8 +49,32 @@ law saved_ok_strengthened_l2s_step1_sound:
   for +snap: Bool
   for hprev: {LS.l2sbit_bad(st) == False{} : Bool}
   for htr: {LS.saved_ok_restrict_trans(LS.l2sbit_cur(st), next_cur) == True{} : Bool}
-  for hsok: {LS.l2sbit_saved_ok(st) == True{} : Bool}
   {LS.l2sbit_bad(LS.l2sbit_step_state(st, next_cur, snap)) == False{} : Bool}
+
+# [proof->req~behavioral-k-induction~1]
+law inf_branch_obs_congruence:
+  for +p1: LS.InfBranchState
+  for +p2: LS.InfBranchState
+  for +q: LS.InfBranchState
+  for heq: {LS.st4_eq(LS.inf_branch_obs(p1), LS.inf_branch_obs(p2)) == True{} : Bool}
+  Logic.And(
+    {LS.inf_branch_trans(p1, q) == LS.inf_branch_trans(p2, q) : Bool},
+    Logic.And(
+      {LS.inf_branch_fair(p1) == LS.inf_branch_fair(p2) : Bool},
+      Logic.And(
+        {LS.inf_branch_viol(p1) == LS.inf_branch_viol(p2) : Bool},
+        {LS.inf_branch_lemma(p1) == LS.inf_branch_lemma(p2) : Bool})))
+
+# [proof->req~behavioral-k-induction~1]
+law inf_branch_lemma_not_invariant:
+  {Bool.and(
+    LS.inf_branch_trans(LS.InfBranchState{LS.B0{}, IntLib.zero()},
+      LS.InfBranchState{LS.B3{}, IntLib.zero()}),
+    Bool.not(LS.inf_branch_lemma(LS.InfBranchState{LS.B3{}, IntLib.zero()}))) == True{} : Bool}
+
+# [proof->req~behavioral-k-induction~1]
+law inf_branch_strengthened_certifies_bad:
+  {LS.maybe_inf_branch_is_bad(LS.inf_branch_run_restrict(LS.inf_branch_witness_steps())) == True{} : Bool}
 
 # [proof->req~behavioral-k-induction~1]
 law hidden_base_obs_congruence:
@@ -138,15 +163,33 @@ law feasible_inf_obs_congruence:
 law feasible_inf_emptiness_certifies_bad:
   {LS.maybe_feas_is_bad(LS.feas_run(LS.feas_witness_steps())) == True{} : Bool}
 
+# [proof->req~behavioral-k-induction~1]
+law counter_has_succ:
+  for +x: IntLib.Integer
+  {LS.counter_trans(x, IntLib.int_add(x, IntLib.one())) == True{} : Bool}
+
+# [proof->req~behavioral-k-induction~1]
+law counter_no_loop_012:
+  {Bool.and(
+    Bool.not(IntLib.int_eq(IntLib.zero(), IntLib.one())),
+    Bool.and(
+      Bool.not(IntLib.int_eq(IntLib.zero(), IntLib.of_nat(2n))),
+      Bool.not(IntLib.int_eq(IntLib.one(), IntLib.of_nat(2n))))) == True{} : Bool}
+
 # Mutation-sensitive universal law: every lemma admitted by `Candidate.admit_lemma`
-# is both a fair-run invariant AND preserves `FairObsCongruence`.
+# is both an invariant AND preserves `FairObsCongruence` on `HidState` transitions
+# (`hidden_restrict_by`).
 # [proof->req~behavioral-k-induction~1]
 law candidate_admits_only_congruent_lemmas:
   for +lem: LS.LemmaKind
+  for +s1: LS.HidState
+  for +s2: LS.HidState
+  for +s_next: LS.HidState
   for hadm: {Candidate.admit_lemma(lem) == True{} : Bool}
+  for heq: {Logic.bool_eq(LS.hid_obs(s1), LS.hid_obs(s2)) == True{} : Bool}
   Logic.And(
     {LS.lemma_is_invariant(lem) == True{} : Bool},
-    {LS.lemma_preserves_fair_obs_congruence(lem) == True{} : Bool})
+    {LS.hidden_restrict_by(lem, s1, s_next) == LS.hidden_restrict_by(lem, s2, s_next) : Bool})
 
 # [utest->req~behavioral-k-induction~1]
 law observations:

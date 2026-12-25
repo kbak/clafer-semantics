@@ -585,7 +585,7 @@ kernel (verified instead via unit, differential, and corpus tests):
   feasibility (`feasibleInfTS_emptiness_certifies_hasFairRun`), the infinite-state
   emptiness boundary (`counter_l2s_emptiness_unsound_infinite`), and end-to-end
   compiled `scopedBehavioralModel` witnesses (`compiled_vacModel_emptiness_and_vacuity`,
-  `compiled_feasibleModel_possible`, `compiled_feasibleModel_strengthened_l2s_proves_not_atom`,
+  `compiled_feasibleModel_possible`, `compiled_feasibleModel_strengthened_l2s_proves_always_not_atom`,
   `compiled_ads_vacuity_iff_one_eq_zero`).
 - [`CapacityBoundsExamples.lean`](../Clafer/Behavioral/CapacityBoundsExamples.lean)
   and [`tests/behavioral_capacity_bounds.lean`](../tests/behavioral_capacity_bounds.lean)

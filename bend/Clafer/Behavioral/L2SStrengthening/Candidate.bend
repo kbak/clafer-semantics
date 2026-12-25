@@ -14,7 +14,7 @@ def require_obs_respecting_lemma() -> Bool:
 
 def obs_gate(+req: Bool, +lem: LS.LemmaKind) -> Bool:
   match req:
-    case True{}: LS.lemma_respects_obs(lem)
+    case True{}: LS.lemma_respects_hid_obs(lem)
     case False{}: True{}
 
 # [impl->req~behavioral-k-induction~1]

@@ -345,6 +345,14 @@ inductive SafetySpec (A D : Nat → Type) (C : Type) (U : Type u) where
   | oneStep (contexts : TraceState C U → Set U) (body : Core A D 0) (hb : CoreFragments.IsOneStep body)
   | conj (s₁ s₂ : SafetySpec A D C U)
 
+private theorem toTrace_ofTrace_eq {C : Type} {U : Type u} (ids : Identities C U) (τ : Trace C U)
+    (hids : τ.identities = ids) : toTrace ids (ofTrace τ) = τ := by
+  cases τ with
+  | mk tids tlive tderef =>
+    have h : tids = ids := hids
+    subst h
+    rfl
+
 namespace SafetySpec
 variable {A D : Nat → Type} {C : Type} {U : Type u}
 
@@ -552,14 +560,6 @@ theorem compile_exact (ids : Identities C U) (O : StateLocalObs A D C U)
         (SafetyDuality.evalCoreOneStep_iff ids O σ body hb (.closed x) t))
   | conj s₁ s₂ ih₁ ih₂ =>
     simp only [compile, Holds, eval_and_iff, forall_and, ih₁, ih₂]
-
-private theorem toTrace_ofTrace_eq (ids : Identities C U) (τ : Trace C U)
-    (hids : τ.identities = ids) : toTrace ids (ofTrace τ) = τ := by
-  cases τ with
-  | mk tids tlive tderef =>
-    have h : tids = ids := hids
-    subst h
-    rfl
 
 /-- Exact bridge from any `IsPastOnly` surface `Formula` constraint (strict
 `Defined` + signed truth via `checkedCore`) to `SafetySpec.past`. -/
@@ -1279,14 +1279,6 @@ theorem compiled_l2s_certifies_counterexample {I : Type u} (ids : Identities C U
 
 /-! ## 6b. Strengthened `l2s`, unbounded feasibility, and vacuity contracts -/
 
-private theorem toTrace_ofTrace_eq' (ids : Identities C U) (τ : Trace C U)
-    (hids : τ.identities = ids) : toTrace ids (ofTrace τ) = τ := by
-  cases τ with
-  | mk tids tlive tderef =>
-    have h : tids = ids := hids
-    subst h
-    rfl
-
 -- [impl->req~behavioral-k-induction~1]
 /-- Single-state strict satisfaction predicate (`Defined ∧ denote`) for an `IsStateLocal`
 Clafer constraint, converting a previously proved state-local assertion into a state-level
@@ -1304,7 +1296,7 @@ theorem stateLocalPred_iff (ids : Identities C U) (obs : StateLocalPartialObs A 
     (τ : Trace C U) (hids : τ.identities = ids) :
     (∀ t, stateLocalPred ids obs c hc (ofTrace τ t)) ↔
       c.toConstraint.Holds τ (obs.toPartial τ) := by
-  have htr : toTrace ids (ofTrace τ) = τ := toTrace_ofTrace_eq' ids τ hids
+  have htr : toTrace ids (ofTrace τ) = τ := toTrace_ofTrace_eq ids τ hids
   refine forall_congr' fun t => forall_congr' fun x =>
     imp_congr Iff.rfl (imp_congr Iff.rfl ?_)
   have hd := SafetyDuality.evalStateLocalDefined_iff ids obs (ofTrace τ) c.body hc (.closed x) t

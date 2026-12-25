@@ -1,6 +1,5 @@
 import Base
 import ../../../Common/Logic.bend as Logic
-import ../../../Common/Nat.bend as NatLib
 import ../../../Common/Int.bend as IntLib
 
 # Clafer/Behavioral/L2SStrengthening: clean Data-first Bend 2 companion for
@@ -175,12 +174,20 @@ def l2s3_cur(+st: L2S3) -> St3:
   match st:
     case L2S3{cur, _, _, _, _}: cur
 
+def l2s3_eq(+a: L2S3, +b: L2S3) -> Bool:
+  match a b:
+    case L2S3{c1, s1, o1, v1, f1} L2S3{c2, s2, o2, v2, f2}:
+      Bool.and(st3_eq(c1, c2),
+        Bool.and(Logic.bool_eq(s1, s2),
+          Bool.and(maybe_st3_eq(o1, o2),
+            Bool.and(Logic.bool_eq(v1, v2), Logic.bool_eq(f1, f2)))))
+
 def l2s3_step_state(+st: L2S3, +next_cur: St3, +snap: Bool) -> L2S3:
   match st:
-    case L2S3{cur, False{}, _, seen_viol, seen_fair}:
+    case L2S3{cur, False{}, _, seen_viol, _}:
       match snap:
         case False{}:
-          L2S3{next_cur, False{}, None{}, Bool.or(strengthen_viol(cur), seen_viol), seen_fair}
+          L2S3{next_cur, False{}, None{}, Bool.or(strengthen_viol(cur), seen_viol), False{}}
         case True{}:
           L2S3{next_cur, True{}, Some{cur}, Bool.or(strengthen_viol(cur), seen_viol),
             strengthen_fair(cur)}
@@ -364,14 +371,14 @@ type L2SBit is Data:
 def l2sbit_bad(+st: L2SBit) -> Bool:
   match st:
     case L2SBit{cur, saved, so, sv, sf}:
-      Bool.and(saved, Bool.and(sv, Bool.and(sf, maybe_bitst_eq(so, Some{cur}))))
+      Bool.and(saved, Bool.and(maybe_bitst_eq(so, Some{cur}), Bool.and(sf, sv)))
 
 def l2sbit_step_state(+st: L2SBit, +next_cur: BitSt, +snap: Bool) -> L2SBit:
   match st:
-    case L2SBit{cur, False{}, _, sv, sf}:
+    case L2SBit{cur, False{}, _, sv, _}:
       match snap:
         case False{}:
-          L2SBit{next_cur, False{}, None{}, Bool.or(saved_ok_viol(cur), sv), sf}
+          L2SBit{next_cur, False{}, None{}, Bool.or(saved_ok_viol(cur), sv), False{}}
         case True{}:
           L2SBit{next_cur, True{}, Some{cur}, Bool.or(saved_ok_viol(cur), sv), saved_ok_fair(cur)}
     case L2SBit{cur, True{}, so, sv, sf}:
@@ -381,11 +388,6 @@ def l2sbit_cur(+st: L2SBit) -> BitSt:
   match st:
     case L2SBit{cur, _, _, _, _}: cur
 
-def l2sbit_saved_ok(+st: L2SBit) -> Bool:
-  match st:
-    case L2SBit{_, _, None{}, _, _}: True{}
-    case L2SBit{_, _, Some{o}, _, _}: saved_ok_lemma(o)
-
 def saved_ok_restrict_trans(+s: BitSt, +s_next: BitSt) -> Bool:
   Bool.and(saved_ok_trans(s, s_next), Bool.and(saved_ok_lemma(s), saved_ok_lemma(s_next)))
 
@@ -394,31 +396,19 @@ def saved_ok_restrict_trans(+s: BitSt, +s_next: BitSt) -> Bool:
 # [proof->req~behavioral-k-induction~1]
 def saved_ok_strengthened_l2s_step1_sound(+st: L2SBit, +next_cur: BitSt, +snap: Bool,
     hprev: {l2sbit_bad(st) == False{} : Bool},
-    htr: {saved_ok_restrict_trans(l2sbit_cur(st), next_cur) == True{} : Bool},
-    hsok: {l2sbit_saved_ok(st) == True{} : Bool}) ->
+    htr: {saved_ok_restrict_trans(l2sbit_cur(st), next_cur) == True{} : Bool}) ->
     {l2sbit_bad(l2sbit_step_state(st, next_cur, snap)) == False{} : Bool}:
   match st next_cur:
-    case L2SBit{K0{}, False{}, _, False{}, _} K0{}:
+    case L2SBit{K0{}, False{}, _, _, _} K0{}:
       match snap:
         case False{}: {==}
         case True{}: {==}
-    case L2SBit{K0{}, False{}, _, True{}, _} K0{}:
-      match snap:
-        case False{}: {==}
-        case True{}: {==}
-    case L2SBit{K0{}, True{}, None{}, False{}, _} K0{}: {==}
-    case L2SBit{K0{}, True{}, None{}, True{}, False{}} K0{}: {==}
-    case L2SBit{K0{}, True{}, None{}, True{}, True{}} K0{}: {==}
-    case L2SBit{K0{}, True{}, Some{K0{}}, False{}, _} K0{}: {==}
-    case L2SBit{K0{}, True{}, Some{K0{}}, True{}, False{}} K0{}: {==}
+    case L2SBit{K0{}, True{}, None{}, _, _} K0{}: {==}
+    case L2SBit{K0{}, True{}, Some{K1{}}, _, _} K0{}: {==}
+    case L2SBit{K0{}, True{}, Some{K0{}}, _, False{}} K0{}: {==}
+    case L2SBit{K0{}, True{}, Some{K0{}}, False{}, True{}} K0{}: {==}
     case L2SBit{K0{}, True{}, Some{K0{}}, True{}, True{}} K0{}:
       Logic.bool_absurd(hprev, {True{} == False{} : Bool})
-    case L2SBit{K0{}, True{}, Some{K1{}}, False{}, _} K0{}:
-      Logic.false_eq_true_absurd(hsok, {False{} == False{} : Bool})
-    case L2SBit{K0{}, True{}, Some{K1{}}, True{}, False{}} K0{}:
-      Logic.false_eq_true_absurd(hsok, {False{} == False{} : Bool})
-    case L2SBit{K0{}, True{}, Some{K1{}}, True{}, True{}} K0{}:
-      Logic.false_eq_true_absurd(hsok, {False{} == False{} : Bool})
     case L2SBit{K0{}, _, _, _, _} K1{}:
       Logic.false_eq_true_absurd(htr,
         {l2sbit_bad(l2sbit_step_state(st, K1{}, snap)) == False{} : Bool})
@@ -428,6 +418,212 @@ def saved_ok_strengthened_l2s_step1_sound(+st: L2SBit, +next_cur: BitSt, +snap: 
     case L2SBit{K1{}, _, _, _, _} K1{}:
       Logic.false_eq_true_absurd(htr,
         {l2sbit_bad(l2sbit_step_state(st, K1{}, snap)) == False{} : Bool})
+
+# ---------------------------------------------------------------------------
+# 3b. Infinite-state strengthened counterexample certification (`infBranchTS`)
+# ---------------------------------------------------------------------------
+
+# [impl->req~behavioral-k-induction~1]
+type St4 is Data:
+  B0{}
+  B1{}
+  B2{}
+  B3{}
+
+def st4_eq(+a: St4, +b: St4) -> Bool:
+  match a b:
+    case B0{} B0{}: True{}
+    case B1{} B1{}: True{}
+    case B2{} B2{}: True{}
+    case B3{} B3{}: True{}
+    case _ _: False{}
+
+def st4_eq_sound(+a: St4, +b: St4, h: {st4_eq(a, b) == True{} : Bool}) -> {a == b : St4}:
+  match a b:
+    case B0{} B0{}: {==}
+    case B1{} B1{}: {==}
+    case B2{} B2{}: {==}
+    case B3{} B3{}: {==}
+    case B0{} B1{}: Logic.false_eq_true_absurd(h, {B0{} == B1{} : St4})
+    case B0{} B2{}: Logic.false_eq_true_absurd(h, {B0{} == B2{} : St4})
+    case B0{} B3{}: Logic.false_eq_true_absurd(h, {B0{} == B3{} : St4})
+    case B1{} B0{}: Logic.false_eq_true_absurd(h, {B1{} == B0{} : St4})
+    case B1{} B2{}: Logic.false_eq_true_absurd(h, {B1{} == B2{} : St4})
+    case B1{} B3{}: Logic.false_eq_true_absurd(h, {B1{} == B3{} : St4})
+    case B2{} B0{}: Logic.false_eq_true_absurd(h, {B2{} == B0{} : St4})
+    case B2{} B1{}: Logic.false_eq_true_absurd(h, {B2{} == B1{} : St4})
+    case B2{} B3{}: Logic.false_eq_true_absurd(h, {B2{} == B3{} : St4})
+    case B3{} B0{}: Logic.false_eq_true_absurd(h, {B3{} == B0{} : St4})
+    case B3{} B1{}: Logic.false_eq_true_absurd(h, {B3{} == B1{} : St4})
+    case B3{} B2{}: Logic.false_eq_true_absurd(h, {B3{} == B2{} : St4})
+
+def maybe_st4_eq(+a: Maybe<&2, St4>, +b: Maybe<&2, St4>) -> Bool:
+  match a b:
+    case None{} None{}: True{}
+    case Some{x} Some{y}: st4_eq(x, y)
+    case _ _: False{}
+
+# Infinite-state `Fin 4 x Int` product (`infBranchTS`):
+# `0 -> 1 | 2 | 3`, `1 -> 0`, `2 -> 1`, `3 -> 3`; `fair(1)`, `viol(2)`, non-invariant `L(s) := s != 3`.
+# [impl->req~behavioral-k-induction~1]
+type InfBranchState is Data:
+  InfBranchState{+obs: St4, +payload: IntLib.Integer}
+
+def inf_branch_obs(+p: InfBranchState) -> St4:
+  match p:
+    case InfBranchState{o, _}: o
+
+def st4_trans(+a: St4, +b: St4) -> Bool:
+  match a b:
+    case B0{} B1{}: True{}
+    case B0{} B2{}: True{}
+    case B0{} B3{}: True{}
+    case B1{} B0{}: True{}
+    case B2{} B1{}: True{}
+    case B3{} B3{}: True{}
+    case _ _: False{}
+
+def st4_fair(+a: St4) -> Bool:
+  match a:
+    case B1{}: True{}
+    case _: False{}
+
+def st4_viol(+a: St4) -> Bool:
+  match a:
+    case B2{}: True{}
+    case _: False{}
+
+def st4_lemma(+a: St4) -> Bool:
+  match a:
+    case B3{}: False{}
+    case _: True{}
+
+def inf_branch_trans(+p: InfBranchState, +q: InfBranchState) -> Bool:
+  st4_trans(inf_branch_obs(p), inf_branch_obs(q))
+
+def inf_branch_fair(+p: InfBranchState) -> Bool:
+  st4_fair(inf_branch_obs(p))
+
+def inf_branch_viol(+p: InfBranchState) -> Bool:
+  st4_viol(inf_branch_obs(p))
+
+def inf_branch_lemma(+p: InfBranchState) -> Bool:
+  st4_lemma(inf_branch_obs(p))
+
+def inf_branch_restrict_trans(+p: InfBranchState, +q: InfBranchState) -> Bool:
+  Bool.and(inf_branch_trans(p, q),
+    Bool.and(inf_branch_lemma(p), inf_branch_lemma(q)))
+
+# `FairObsCongruence` and `obs`-respecting lemma on infinite-state `infBranchTS`.
+# [proof->req~behavioral-k-induction~1]
+def inf_branch_obs_congruence(+p1: InfBranchState, +p2: InfBranchState, +q: InfBranchState,
+    heq: {st4_eq(inf_branch_obs(p1), inf_branch_obs(p2)) == True{} : Bool}) ->
+    Logic.And(
+      {inf_branch_trans(p1, q) == inf_branch_trans(p2, q) : Bool},
+      Logic.And(
+        {inf_branch_fair(p1) == inf_branch_fair(p2) : Bool},
+        Logic.And(
+          {inf_branch_viol(p1) == inf_branch_viol(p2) : Bool},
+          {inf_branch_lemma(p1) == inf_branch_lemma(p2) : Bool}))):
+  +hobs: {inf_branch_obs(p1) == inf_branch_obs(p2) : St4} =
+    st4_eq_sound(inf_branch_obs(p1), inf_branch_obs(p2), heq)
+  (Equal.cong(St4, Bool, o => st4_trans(o, inf_branch_obs(q)), inf_branch_obs(p1), inf_branch_obs(p2), hobs),
+   (Equal.cong(St4, Bool, o => st4_fair(o), inf_branch_obs(p1), inf_branch_obs(p2), hobs),
+    (Equal.cong(St4, Bool, o => st4_viol(o), inf_branch_obs(p1), inf_branch_obs(p2), hobs),
+     Equal.cong(St4, Bool, o => st4_lemma(o), inf_branch_obs(p1), inf_branch_obs(p2), hobs))))
+
+# `inf_branch_lemma` (`obs != B3`) is NOT an invariant: `(B0, 0) -> (B3, 0)` violates it.
+# [proof->req~behavioral-k-induction~1]
+def inf_branch_lemma_not_invariant() ->
+    {Bool.and(
+      inf_branch_trans(InfBranchState{B0{}, IntLib.zero()}, InfBranchState{B3{}, IntLib.zero()}),
+      Bool.not(inf_branch_lemma(InfBranchState{B3{}, IntLib.zero()}))) == True{} : Bool}:
+  {==}
+
+type L2SInfBranch is Data:
+  L2SInfBranch{
+    cur: InfBranchState,
+    saved: Bool,
+    saved_obs: Maybe<&2, St4>,
+    seen_viol: Bool,
+    seen_fair: Bool
+  }
+
+def l2s_inf_branch_init() -> L2SInfBranch:
+  L2SInfBranch{InfBranchState{B0{}, IntLib.zero()}, False{}, None{}, False{}, False{}}
+
+def l2s_inf_branch_cur(+st: L2SInfBranch) -> InfBranchState:
+  match st:
+    case L2SInfBranch{cur, _, _, _, _}: cur
+
+def l2s_inf_branch_bad(+st: L2SInfBranch) -> Bool:
+  match st:
+    case L2SInfBranch{cur, saved, so, sv, sf}:
+      Bool.and(saved, Bool.and(sv, Bool.and(sf, maybe_st4_eq(so, Some{inf_branch_obs(cur)}))))
+
+def l2s_inf_branch_saved_ok(+st: L2SInfBranch) -> Bool:
+  match st:
+    case L2SInfBranch{_, _, None{}, _, _}: True{}
+    case L2SInfBranch{_, _, Some{o}, _, _}: st4_lemma(o)
+
+def l2s_inf_branch_step_state(+st: L2SInfBranch, +nxt: InfBranchState, +snap: Bool) -> L2SInfBranch:
+  match st:
+    case L2SInfBranch{cur, False{}, _, sv, _}:
+      match snap:
+        case False{}:
+          L2SInfBranch{nxt, False{}, None{}, Bool.or(inf_branch_viol(cur), sv), False{}}
+        case True{}:
+          L2SInfBranch{nxt, True{}, Some{inf_branch_obs(cur)},
+            Bool.or(inf_branch_viol(cur), sv), inf_branch_fair(cur)}
+    case L2SInfBranch{cur, True{}, so, sv, sf}:
+      L2SInfBranch{nxt, True{}, so,
+        Bool.or(inf_branch_viol(cur), sv),
+        Bool.or(sf, inf_branch_fair(cur))}
+
+type InfBranchStep is Data:
+  InfBranchStep{+nxt: InfBranchState, +snap: Bool}
+
+def check_inf_branch_opt(+ok: Bool, +st: L2SInfBranch) -> Maybe<&2, L2SInfBranch>:
+  match ok:
+    case False{}: None{}
+    case True{}: Some{st}
+
+def inf_branch_restrict_step_checked(+st: L2SInfBranch, +nxt: InfBranchState, +snap: Bool) ->
+    Maybe<&2, L2SInfBranch>:
+  +nxt_st: L2SInfBranch = l2s_inf_branch_step_state(st, nxt, snap)
+  check_inf_branch_opt(
+    Bool.and(inf_branch_restrict_trans(l2s_inf_branch_cur(st), nxt),
+      Bool.and(l2s_inf_branch_saved_ok(st), l2s_inf_branch_saved_ok(nxt_st))),
+    nxt_st)
+
+def inf_branch_run_restrict_opt(+steps: List<&2, InfBranchStep>, +mst: Maybe<&2, L2SInfBranch>) ->
+    Maybe<&2, L2SInfBranch>:
+  match steps mst:
+    case Nil{} _: mst
+    case _ None{}: None{}
+    case InfBranchStep{nxt, snap} <> rest Some{st}:
+      inf_branch_run_restrict_opt(rest, inf_branch_restrict_step_checked(st, nxt, snap))
+
+def inf_branch_run_restrict(+steps: List<&2, InfBranchStep>) -> Maybe<&2, L2SInfBranch>:
+  inf_branch_run_restrict_opt(steps, Some{l2s_inf_branch_init()})
+
+def maybe_inf_branch_is_bad(+mst: Maybe<&2, L2SInfBranch>) -> Bool:
+  match mst:
+    case None{}: False{}
+    case Some{st}: l2s_inf_branch_bad(st)
+
+# 3-step strengthened `l2s` fair counterexample path with distinct integer payloads 0, 1, 2, 3.
+def inf_branch_witness_steps() -> List<&2, InfBranchStep>:
+  [InfBranchStep{InfBranchState{B2{}, IntLib.one()}, True{}},
+   InfBranchStep{InfBranchState{B1{}, IntLib.of_nat(2n)}, False{}},
+   InfBranchStep{InfBranchState{B0{}, IntLib.of_nat(3n)}, False{}}]
+
+# Non-invariant restriction `s != B3` on infinite-state `infBranchTS` still soundly reaches
+# `l2s_inf_branch_bad == True{}` with distinct integer payloads `0 -> 1 -> 2 -> 3`.
+# [proof->req~behavioral-k-induction~1]
+def inf_branch_strengthened_certifies_bad() ->
+    {maybe_inf_branch_is_bad(inf_branch_run_restrict(inf_branch_witness_steps())) == True{} : Bool}:
+  {==}
 
 # ---------------------------------------------------------------------------
 # 4. Soundness boundaries: `obs`-non-respecting lemma & non-invariant lemma
@@ -459,13 +655,57 @@ def hidden_non_obs_lemma(+s: HidState) -> Bool:
   match s:
     case HidState{_, h}: Bool.not(h)
 
-def hidden_restrict_obs_trans(+s: HidState, +s_next: HidState) -> Bool:
+# Candidate lemmas evaluated directly as `HidState` predicates on `hiddenInvTS`:
+#   - `ValidObsInvLemma{}`: `!obs` (1-inductive invariant AND respects `hid_obs`)
+#   - `HiddenInvLemma{}`:   `!hid` (1-inductive invariant, does NOT respect `hid_obs`)
+#   - `NonInvLemma{}`:      `obs`  (respects `hid_obs`, NOT an invariant from `(False, False)`)
+# [impl->req~behavioral-k-induction~1]
+type LemmaKind is Data:
+  ValidObsInvLemma{}
+  HiddenInvLemma{}
+  NonInvLemma{}
+
+def lemma_pred_hid(+lem: LemmaKind, +s: HidState) -> Bool:
+  match lem:
+    case ValidObsInvLemma{}: obs_respecting_lemma(s)
+    case HiddenInvLemma{}: hidden_non_obs_lemma(s)
+    case NonInvLemma{}: hid_obs(s)
+
+def hidden_restrict_by(+lem: LemmaKind, +s: HidState, +s_next: HidState) -> Bool:
   Bool.and(hidden_inv_trans(s, s_next),
-    Bool.and(obs_respecting_lemma(s), obs_respecting_lemma(s_next)))
+    Bool.and(lemma_pred_hid(lem, s), lemma_pred_hid(lem, s_next)))
+
+def hidden_restrict_obs_trans(+s: HidState, +s_next: HidState) -> Bool:
+  hidden_restrict_by(ValidObsInvLemma{}, s, s_next)
 
 def hidden_restrict_hid_trans(+s: HidState, +s_next: HidState) -> Bool:
-  Bool.and(hidden_inv_trans(s, s_next),
-    Bool.and(hidden_non_obs_lemma(s), hidden_non_obs_lemma(s_next)))
+  hidden_restrict_by(HiddenInvLemma{}, s, s_next)
+
+def hid_step_preserves(+lem: LemmaKind, +s: HidState, +s_next: HidState) -> Bool:
+  Logic.imp_bool(Bool.and(lemma_pred_hid(lem, s), hidden_inv_trans(s, s_next)),
+    lemma_pred_hid(lem, s_next))
+
+def hid_all_steps_from(+lem: LemmaKind, +s: HidState) -> Bool:
+  Bool.and(hid_step_preserves(lem, s, HidState{False{}, False{}}),
+    Bool.and(hid_step_preserves(lem, s, HidState{False{}, True{}}),
+      Bool.and(hid_step_preserves(lem, s, HidState{True{}, False{}}),
+        hid_step_preserves(lem, s, HidState{True{}, True{}}))))
+
+# Real 1-inductive invariance check on `hiddenInvTS` (`init = HidState{False, False}`).
+def lemma_is_invariant(+lem: LemmaKind) -> Bool:
+  Bool.and(lemma_pred_hid(lem, HidState{False{}, False{}}),
+    Bool.and(hid_all_steps_from(lem, HidState{False{}, False{}}),
+      Bool.and(hid_all_steps_from(lem, HidState{False{}, True{}}),
+        Bool.and(hid_all_steps_from(lem, HidState{True{}, False{}}),
+          hid_all_steps_from(lem, HidState{True{}, True{}})))))
+
+# Real `hid_obs`-respecting check across all equal-`hid_obs` `HidState` pairs.
+def lemma_respects_hid_obs(+lem: LemmaKind) -> Bool:
+  Bool.and(
+    Logic.bool_eq(lemma_pred_hid(lem, HidState{False{}, False{}}),
+      lemma_pred_hid(lem, HidState{False{}, True{}})),
+    Logic.bool_eq(lemma_pred_hid(lem, HidState{True{}, False{}}),
+      lemma_pred_hid(lem, HidState{True{}, True{}})))
 
 # Base `hidden_inv_trans` respects `hid_obs` for ALL `s1, s2, s_next`.
 # [proof->req~behavioral-k-induction~1]
@@ -531,18 +771,21 @@ def non_inv_restrict_trans(+s: St3, +s_next: St3) -> Bool:
 
 def non_inv_l2s_step_state(+st: L2S3, +next_cur: St3, +snap: Bool) -> L2S3:
   match st:
-    case L2S3{cur, False{}, _, sv, sf}:
+    case L2S3{cur, False{}, _, sv, _}:
       match snap:
         case False{}:
-          L2S3{next_cur, False{}, None{}, Bool.or(strengthen_viol(cur), sv), sf}
+          L2S3{next_cur, False{}, None{}, Bool.or(strengthen_viol(cur), sv), False{}}
         case True{}:
           L2S3{next_cur, True{}, Some{cur}, Bool.or(strengthen_viol(cur), sv), non_inv_fair(cur)}
     case L2S3{cur, True{}, so, sv, sf}:
       L2S3{next_cur, True{}, so, Bool.or(strengthen_viol(cur), sv), Bool.or(sf, non_inv_fair(cur))}
 
 def non_inv_restrict_step_checked(+st: L2S3, +next_cur: St3, +snap: Bool) -> Maybe<&2, L2S3>:
-  check_opt3(non_inv_restrict_trans(l2s3_cur(st), next_cur),
-    non_inv_l2s_step_state(st, next_cur, snap))
+  +nxt: L2S3 = non_inv_l2s_step_state(st, next_cur, snap)
+  check_opt3(
+    Bool.and(non_inv_restrict_trans(l2s3_cur(st), next_cur),
+      Bool.and(l2s3_saved_ok(st), l2s3_saved_ok(nxt))),
+    nxt)
 
 def non_inv_run_restrict_opt(+steps: List<&2, Step3>, +mst: Maybe<&2, L2S3>) -> Maybe<&2, L2S3>:
   match steps mst:
@@ -591,21 +834,32 @@ def non_inv_seen_viol_step_aux(+cur: St3, +saved: Bool, +so: Maybe<&2, St3>, +sf
           Logic.false_eq_true_absurd(htr,
             {l2s3_seen_viol(non_inv_l2s_step_state(L2S3{S2{}, saved, so, False{}, sf}, S2{}, snap)) == False{} : Bool})
 
+def non_inv_restrict_l2s_seen_viol_step(+st: L2S3, +next_cur: St3, +snap: Bool,
+    hsv: {l2s3_seen_viol(st) == False{} : Bool},
+    htr: {non_inv_restrict_trans(l2s3_cur(st), next_cur) == True{} : Bool}) ->
+    {l2s3_seen_viol(non_inv_l2s_step_state(st, next_cur, snap)) == False{} : Bool}:
+  match st:
+    case L2S3{cur, saved, so, False{}, sf}:
+      non_inv_seen_viol_step_aux(cur, saved, so, sf, next_cur, snap, htr)
+    case L2S3{cur, saved, so, True{}, sf}:
+      Logic.bool_absurd(hsv,
+        {l2s3_seen_viol(non_inv_l2s_step_state(L2S3{cur, saved, so, True{}, sf}, next_cur, snap)) == False{} : Bool})
+
 def non_inv_checked_step_no_viol_aux(+ok: Bool, +st: L2S3, +next_cur: St3, +snap: Bool,
-    hok: {non_inv_restrict_trans(l2s3_cur(st), next_cur) == ok : Bool},
+    hok: {Bool.and(non_inv_restrict_trans(l2s3_cur(st), next_cur),
+      Bool.and(l2s3_saved_ok(st), l2s3_saved_ok(non_inv_l2s_step_state(st, next_cur, snap)))) == ok : Bool},
     hsv: {l2s3_seen_viol(st) == False{} : Bool}) ->
     {maybe_l2s3_no_viol(check_opt3(ok, non_inv_l2s_step_state(st, next_cur, snap))) == True{} : Bool}:
   match ok:
     case False{}: {==}
     case True{}:
-      match st:
-        case L2S3{cur, saved, so, False{}, sf}:
-          Equal.cong(Bool, Bool, b => Bool.not(b),
-            l2s3_seen_viol(non_inv_l2s_step_state(L2S3{cur, saved, so, False{}, sf}, next_cur, snap)),
-            False{}, non_inv_seen_viol_step_aux(cur, saved, so, sf, next_cur, snap, hok))
-        case L2S3{cur, saved, so, True{}, sf}:
-          Logic.bool_absurd(hsv,
-            {maybe_l2s3_no_viol(Some{non_inv_l2s_step_state(L2S3{cur, saved, so, True{}, sf}, next_cur, snap)}) == True{} : Bool})
+      +htr: {non_inv_restrict_trans(l2s3_cur(st), next_cur) == True{} : Bool} =
+        Logic.and_left(non_inv_restrict_trans(l2s3_cur(st), next_cur),
+          Bool.and(l2s3_saved_ok(st), l2s3_saved_ok(non_inv_l2s_step_state(st, next_cur, snap))), hok)
+      +hnext_sv: {l2s3_seen_viol(non_inv_l2s_step_state(st, next_cur, snap)) == False{} : Bool} =
+        non_inv_restrict_l2s_seen_viol_step(st, next_cur, snap, hsv, htr)
+      Equal.cong(Bool, Bool, b => Bool.not(b),
+        l2s3_seen_viol(non_inv_l2s_step_state(st, next_cur, snap)), False{}, hnext_sv)
 
 def non_inv_run_restrict_no_viol(+steps: List<&2, Step3>, +mst: Maybe<&2, L2S3>,
     hinv: {maybe_l2s3_no_viol(mst) == True{} : Bool}) ->
@@ -617,7 +871,9 @@ def non_inv_run_restrict_no_viol(+steps: List<&2, Step3>, +mst: Maybe<&2, L2S3>,
     case Step3{nxt, snap} <> rest Some{st}:
       +hsv: {l2s3_seen_viol(st) == False{} : Bool} = Logic.not_true_to_false(l2s3_seen_viol(st), hinv)
       non_inv_run_restrict_no_viol(rest, non_inv_restrict_step_checked(st, nxt, snap),
-        non_inv_checked_step_no_viol_aux(non_inv_restrict_trans(l2s3_cur(st), nxt),
+        non_inv_checked_step_no_viol_aux(
+          Bool.and(non_inv_restrict_trans(l2s3_cur(st), nxt),
+            Bool.and(l2s3_saved_ok(st), l2s3_saved_ok(non_inv_l2s_step_state(st, nxt, snap)))),
           st, nxt, snap, {==}, hsv))
 
 # On `nonInvRestrictTS.restrict (s != S2)`, NO finite run ever reaches `l2s3_bad`...
@@ -719,10 +975,10 @@ def l2s_emp_bad(+st: L2SEmp) -> Bool:
 # Emptiness step (`viol := True{}`, so `seen_viol` latches `True{}` on every step!).
 def l2s_emp_step_state(+st: L2SEmp, +next_cur: Bool, +snap: Bool) -> L2SEmp:
   match st:
-    case L2SEmp{cur, False{}, _, _, sf}:
+    case L2SEmp{cur, False{}, _, _, _}:
       match snap:
         case False{}:
-          L2SEmp{next_cur, False{}, None{}, True{}, sf}
+          L2SEmp{next_cur, False{}, None{}, True{}, False{}}
         case True{}:
           L2SEmp{next_cur, True{}, Some{cur}, True{}, cur}
     case L2SEmp{cur, True{}, so, _, sf}:
@@ -957,10 +1213,10 @@ def l2s_feas_bad(+st: L2SFeasInf) -> Bool:
 
 def l2s_feas_step_state(+st: L2SFeasInf, +nxt: FeasInfState, +snap: Bool) -> L2SFeasInf:
   match st:
-    case L2SFeasInf{cur, False{}, _, _, sf}:
+    case L2SFeasInf{cur, False{}, _, _, _}:
       match snap:
         case False{}:
-          L2SFeasInf{nxt, False{}, None{}, True{}, sf}
+          L2SFeasInf{nxt, False{}, None{}, True{}, False{}}
         case True{}:
           L2SFeasInf{nxt, True{}, Some{feas_obs(cur)}, True{}, feas_fair(cur)}
     case L2SFeasInf{cur, True{}, so, _, sf}:
@@ -1006,31 +1262,28 @@ def feasible_inf_emptiness_certifies_bad() ->
   {==}
 
 # ---------------------------------------------------------------------------
-# 8. Lemma admission classification for mutation-gated `Candidate.bend`
+# 8. Infinite-state `l2s` emptiness boundary (`counterTS`)
 # ---------------------------------------------------------------------------
 
 # [impl->req~behavioral-k-induction~1]
-type LemmaKind is Data:
-  ValidObsInvLemma{}
-  HiddenInvLemma{}
-  NonInvLemma{}
+def counter_init(+x: IntLib.Integer) -> Bool:
+  IntLib.int_eq(x, IntLib.zero())
 
-def lemma_is_invariant(+lem: LemmaKind) -> Bool:
-  match lem:
-    case ValidObsInvLemma{}: True{}
-    case HiddenInvLemma{}: True{}
-    case NonInvLemma{}: False{}
+def counter_trans(+x: IntLib.Integer, +y: IntLib.Integer) -> Bool:
+  IntLib.int_eq(y, IntLib.int_add(x, IntLib.one()))
 
-def lemma_respects_obs(+lem: LemmaKind) -> Bool:
-  match lem:
-    case ValidObsInvLemma{}: True{}
-    case HiddenInvLemma{}: False{}
-    case NonInvLemma{}: True{}
+# Every integer state has a valid successor `x + 1` in `counterTS`.
+# [proof->req~behavioral-k-induction~1]
+def counter_has_succ(+x: IntLib.Integer) ->
+    {counter_trans(x, IntLib.int_add(x, IntLib.one())) == True{} : Bool}:
+  IntLib.int_eq_refl(IntLib.int_add(x, IntLib.one()))
 
-# Ground-truth preservation of `FairObsCongruence` under `ts.restrict L`:
-# holds iff `L` respects `obs` (`restrict_preserves_obs_congruence` vs `hidden_non_obs_lemma_breaks_congruence`).
-def lemma_preserves_fair_obs_congruence(+lem: LemmaKind) -> Bool:
-  match lem:
-    case ValidObsInvLemma{}: True{}
-    case HiddenInvLemma{}: False{}
-    case NonInvLemma{}: True{}
+# First three counter states `0, 1, 2` are pairwise distinct (`0 != 1`, `0 != 2`, `1 != 2`).
+# [proof->req~behavioral-k-induction~1]
+def counter_no_loop_012() ->
+    {Bool.and(
+      Bool.not(IntLib.int_eq(IntLib.zero(), IntLib.one())),
+      Bool.and(
+        Bool.not(IntLib.int_eq(IntLib.zero(), IntLib.of_nat(2n))),
+        Bool.not(IntLib.int_eq(IntLib.one(), IntLib.of_nat(2n))))) == True{} : Bool}:
+  {==}

@@ -20,8 +20,17 @@ def Laws.strengthen_restrict_l2s_seen_viol_step(st, next_cur, snap, hsv, htr):
 def Laws.strengthen_restrict_l2s_never_bad(steps, end_st, hrun):
   LS.strengthen_restrict_l2s_never_bad(steps, end_st, hrun)
 
-def Laws.saved_ok_strengthened_l2s_step1_sound(st, next_cur, snap, hprev, htr, hsok):
-  LS.saved_ok_strengthened_l2s_step1_sound(st, next_cur, snap, hprev, htr, hsok)
+def Laws.saved_ok_strengthened_l2s_step1_sound(st, next_cur, snap, hprev, htr):
+  LS.saved_ok_strengthened_l2s_step1_sound(st, next_cur, snap, hprev, htr)
+
+def Laws.inf_branch_obs_congruence(p1, p2, q, heq):
+  LS.inf_branch_obs_congruence(p1, p2, q, heq)
+
+def Laws.inf_branch_lemma_not_invariant():
+  LS.inf_branch_lemma_not_invariant()
+
+def Laws.inf_branch_strengthened_certifies_bad():
+  LS.inf_branch_strengthened_certifies_bad()
 
 def Laws.hidden_base_obs_congruence(s1, s2, s_next, heq):
   LS.hidden_base_obs_congruence(s1, s2, s_next, heq)
@@ -62,15 +71,28 @@ def Laws.feasible_inf_obs_congruence(p1, p2, q, heq):
 def Laws.feasible_inf_emptiness_certifies_bad():
   LS.feasible_inf_emptiness_certifies_bad()
 
-def Laws.candidate_admits_only_congruent_lemmas(lem, hadm):
+def Laws.counter_has_succ(x):
+  LS.counter_has_succ(x)
+
+def Laws.counter_no_loop_012():
+  LS.counter_no_loop_012()
+
+def Laws.candidate_admits_only_congruent_lemmas(lem, s1, s2, s_next, hadm, heq):
   match lem:
-    case LS.ValidObsInvLemma{}: ({==}, {==})
+    case LS.ValidObsInvLemma{}:
+      ({==}, LS.restrict_preserves_obs_congruence(s1, s2, s_next, heq))
     case LS.HiddenInvLemma{}:
       Logic.false_eq_true_absurd(hadm,
-        Logic.And({True{} == True{} : Bool}, {False{} == True{} : Bool}))
+        Logic.And(
+          {LS.lemma_is_invariant(LS.HiddenInvLemma{}) == True{} : Bool},
+          {LS.hidden_restrict_by(LS.HiddenInvLemma{}, s1, s_next) ==
+           LS.hidden_restrict_by(LS.HiddenInvLemma{}, s2, s_next) : Bool}))
     case LS.NonInvLemma{}:
       Logic.false_eq_true_absurd(hadm,
-        Logic.And({False{} == True{} : Bool}, {True{} == True{} : Bool}))
+        Logic.And(
+          {LS.lemma_is_invariant(LS.NonInvLemma{}) == True{} : Bool},
+          {LS.hidden_restrict_by(LS.NonInvLemma{}, s1, s_next) ==
+           LS.hidden_restrict_by(LS.NonInvLemma{}, s2, s_next) : Bool}))
 
 def Laws.observations():
   {==}

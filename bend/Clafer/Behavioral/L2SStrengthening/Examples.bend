@@ -32,7 +32,8 @@ def obs_plain_l2s_step1_holds() -> Bool:
   +q1: LS.L2S3 = LS.l2s3_step_state(q0, LS.S2{}, True{})
   +cex_exists: Bool =
     Bool.and(LS.strengthen_trans(LS.S2{}, LS.S2{}),
-      Bool.and(Bool.not(LS.l2s3_bad(q0)), LS.l2s3_bad(q1)))
+      Bool.and(Bool.not(LS.l2s3_eq(q0, q1)),
+        Bool.and(Bool.not(LS.l2s3_bad(q0)), LS.l2s3_bad(q1))))
   Bool.not(cex_exists)
 
 # 2. `savedOkTS`: direct `k = 1` strengthened `l2s` blocks bad step on `K0 -> K0` and `K1 -> K1`.
@@ -43,18 +44,25 @@ def obs_saved_ok_k1_proves() -> Bool:
     Bool.and(LS.saved_ok_restrict_trans(LS.K0{}, LS.K0{}), Bool.not(LS.l2sbit_bad(q1))),
     Bool.not(LS.saved_ok_restrict_trans(LS.K1{}, LS.K1{})))
 
-# 3. `infBranchTS`: non-invariant restriction still certifies a genuine fair counterexample
-# (`0 -> 2 -> 1 -> 0`) on an infinite state space (distinct integer payloads).
+# 3. `infBranchTS`: non-invariant restriction `s != B3` still certifies a genuine fair
+# counterexample `(B0, 0) -> (B2, 1) -> (B1, 2) -> (B0, 3)` on an infinite state space.
 def obs_inf_branch_certifies_cex() -> Bool:
-  LS.maybe_l2s3_is_bad(LS.non_inv_run_unrestricted(LS.non_inv_bad_witness_steps()))
+  +not_inv: Bool =
+    Bool.and(
+      LS.inf_branch_trans(LS.InfBranchState{LS.B0{}, IntLib.zero()},
+        LS.InfBranchState{LS.B3{}, IntLib.zero()}),
+      Bool.not(LS.inf_branch_lemma(LS.InfBranchState{LS.B3{}, IntLib.zero()})))
+  Bool.and(not_inv,
+    LS.maybe_inf_branch_is_bad(LS.inf_branch_run_restrict(LS.inf_branch_witness_steps())))
 
 # 6. `vacuousFairTS`: finite prefixes of lengths 0, 1, 2, 3 are all valid, yet `l2s`
 # emptiness (`viol = True`) never reaches `l2s_emp_bad` (`NO_RUN`).
 def obs_vacuous_fair_no_run() -> Bool:
   +prefs_ok: Bool =
     Bool.and(LS.vac_is_init_path(LS.vac_prefix(0n)),
-      Bool.and(LS.vac_is_init_path(LS.vac_prefix(2n)),
-        LS.vac_is_init_path(LS.vac_prefix(3n))))
+      Bool.and(LS.vac_is_init_path(LS.vac_prefix(1n)),
+        Bool.and(LS.vac_is_init_path(LS.vac_prefix(2n)),
+          LS.vac_is_init_path(LS.vac_prefix(3n)))))
   +no_bad: Bool =
     is_vac_no_bad_run(LS.vac_emp_run([LS.EmpStep{False{}, True{}}, LS.EmpStep{False{}, False{}}]))
   Bool.and(prefs_ok, no_bad)
@@ -78,11 +86,13 @@ def obs_feasible_inf_has_run() -> Bool:
   LS.maybe_feas_is_bad(LS.feas_run(LS.feas_witness_steps()))
 
 # 9. Infinite-state `l2s` emptiness boundary (`counterTS`):
-# `x_0 = 0`, `x_{t+1} = x_t + 1` never closes a lasso (`0 != 1`, `0 != 2`, `1 != 2`),
-# yet has an infinite run, so `NO_RUN` is FALSE on `counterTS`.
+# `x_0 = 0`, `x_{t+1} = x_t + 1` has valid transitions `0 -> 1 -> 2` (and `∀ x, x -> x + 1`),
+# so a genuine run exists (`has_run = True`) and `NO_RUN` is FALSE (`Bool.not(has_run)`).
 def obs_counter_no_run_holds() -> Bool:
-  +no_loop: Bool =
-    Bool.and(Bool.not(IntLib.int_eq(IntLib.zero(), IntLib.one())),
-      Bool.not(IntLib.int_eq(IntLib.zero(), IntLib.of_nat(2n))))
-  # Infinite run exists (`has_run = True`), hence `no_run = False` (even though `no_loop = True`)!
-  Bool.not(no_loop)
+  +x0: IntLib.Integer = IntLib.zero()
+  +x1: IntLib.Integer = IntLib.int_add(x0, IntLib.one())
+  +x2: IntLib.Integer = IntLib.int_add(x1, IntLib.one())
+  +has_run: Bool =
+    Bool.and(LS.counter_init(x0),
+      Bool.and(LS.counter_trans(x0, x1), LS.counter_trans(x1, x2)))
+  Bool.not(has_run)

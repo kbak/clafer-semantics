@@ -12,8 +12,11 @@ boundaries for:
 1. **Lemma-strengthened generalized Büchi `l2s` (`#218` item 4):**
    - `strengthenTS`: unreachable violating self-loop causes plain `l2s` 1-induction
      (`SimpleStepObs` at `k = 1`) to fail, while strengthening with the 1-inductive
-     invariant `L s := s ≠ 2` proves fair safety at `k = 1` via
-     `finite_l2sSystem_strengthened_kInduction_proves_fair_safety`.
+     invariant `L s := s ≠ 2` makes `seenViol = false` 1-inductive on
+     `l2sSystemStrengthened` and proves fair safety via
+     `finite_l2sSystem_strengthened_proves_fair_safety`.
+   - `savedOkTS`: direct `k = 1` `SimpleStepObs` strengthened `l2s` proof of fair
+     safety via `finite_l2sSystem_strengthened_kInduction_proves_fair_safety`.
    - `infBranchTS`: on an infinite state space (`Fin 4 × Int`), a non-invariant
      `obs`-respecting restriction `L` still soundly certifies a genuine fair
      counterexample via `l2sSystem_strengthened_bad_certifies_fair_counterexample`
@@ -41,8 +44,12 @@ boundaries for:
      `¬ Possible ∅` and vacuous assertion of ALL assertions (including `assert [ !true ]`
      and arbitrary unconfirmed assertions).
    - `compiled_feasibleModel_possible`: certified fair lasso proves `Possible ∅`.
-   - `compiled_feasibleModel_strengthened_by_assertion`: previously proved state-local
-     assertion strengthens `l2s` to prove a temporal assertion via
+   - `compiled_feasibleModel_strengthened_by_assertion`: proves the prerequisite
+     state-local assertion `lemmaA := [ !atom () ]` on `scopedBehavioralModel`.
+   - `compiled_feasibleModel_strengthened_l2s_proves_always_not_atom`: uses the
+     previously proved state-local assertion `lemmaA := [ !atom () ]` to strengthen
+     generalized Büchi `l2s` and prove the distinct temporal assertion
+     `targetA := [ G (!atom ()) ]` via
      `compiled_behavioral_l2s_strengthened_by_assertion_asserts`.
    - `compiled_ads_vacuity_iff_one_eq_zero`: `¬ Possible ∅ ↔ Asserts (assert [ 1 = 0 ])`
      on the repository's `adsModel` with `StateLocalPartialObs.primitives`.
@@ -881,9 +888,9 @@ theorem compiled_feasibleModel_possible :
     vacModelCore vacPool (fun _ => ∅) vacScopes vacObs cs id fair hfair_cov hcong
     (q 2) ⟨2, q, hpath, rfl⟩ ⟨rfl, rfl, rfl, fun r => Fin.elim0 r⟩
 
-/-- End-to-end strengthened `l2s` proof on `scopedBehavioralModel` taking a previously
-proved state-local assertion `lemmaA := [ !atom () ]` via
-`compiled_behavioral_l2s_strengthened_by_assertion_asserts`. -/
+/-- Prerequisite state-local assertion `lemmaA := [ !atom () ]` proved directly on
+`scopedBehavioralModel` (used to strengthen `l2s` in
+`compiled_feasibleModel_strengthened_l2s_proves_always_not_atom`). -/
 -- [utest->req~behavioral-k-induction~1]
 theorem compiled_feasibleModel_strengthened_by_assertion :
     let cs : Empty → StateLocalConstraint (Fin 2) toyAtom toyDomain (Fin 2) := Empty.elim
@@ -914,50 +921,144 @@ theorem compiled_feasibleModel_strengthened_by_assertion :
     StateLocalPartialObs.toPartial, PartialObservation.canonical,
     PartialObservation.complete, Formula.denote, polarity] using hno1
 
-theorem compiled_feasibleModel_strengthened_l2s_proves_not_atom :
+/-- End-to-end strengthened generalized Büchi `l2s` proof on `scopedBehavioralModel`:
+uses the previously proved state-local assertion `lemmaA := [ !atom () ]`
+(`compiled_feasibleModel_strengthened_by_assertion`) to strengthen `l2s` and prove
+the distinct temporal assertion `targetA := [ G (!atom ()) ]` (with the two
+`weakUntil` Büchi fairness obligations for strict `Defined` and truth) via
+`compiled_behavioral_l2s_strengthened_by_assertion_asserts`. -/
+-- [utest->req~behavioral-k-induction~1]
+theorem compiled_feasibleModel_strengthened_l2s_proves_always_not_atom :
     let cs : Empty → StateLocalConstraint (Fin 2) toyAtom toyDomain (Fin 2) := Empty.elim
-    let lemmaA : StateLocalConstraint (Fin 2) toyAtom toyDomain (Fin 2) :=
-      ⟨fun _ => {0}, .not (.atom ())⟩
+    let targetA : StateLocalConstraint (Fin 2) toyAtom toyDomain (Fin 2) :=
+      ⟨fun _ => {0}, .always (.not (.atom ()))⟩
     (scopedBehavioralModel vacModelCore vacPool (fun _ => ∅) vacScopes vacObs cs).Asserts
-      lemmaA.toConstraint := by
+      targetA.toConstraint := by
   let cs : Empty → StateLocalConstraint (Fin 2) toyAtom toyDomain (Fin 2) := Empty.elim
   let lemmaA : StateLocalConstraint (Fin 2) toyAtom toyDomain (Fin 2) :=
     ⟨fun _ => {0}, .not (.atom ())⟩
+  let targetA : StateLocalConstraint (Fin 2) toyAtom toyDomain (Fin 2) :=
+    ⟨fun _ => {0}, .always (.not (.atom ()))⟩
   have hloc : SafetyDuality.IsStateLocal lemmaA.body := trivial
   let base := behavioralSystem vacModelCore vacPool (fun _ => ∅) vacScopes
-  let ts := compileFairProduct vacPool vacObs base BehavioralState.state cs lemmaA
-  let viol := compileFairProduct_viol vacPool vacObs BehavioralState.state cs lemmaA
+  let ts := compileFairProduct vacPool vacObs base BehavioralState.state cs targetA
+  let viol := compileFairProduct_viol vacPool vacObs BehavioralState.state cs targetA
   let L := fun r : (BehavioralState (Fin 2) (Fin 2) × (compileConstraints vacPool vacObs cs).Aux) ×
-      (compileAssertionTester vacPool vacObs lemmaA).Aux =>
+      (compileAssertionTester vacPool vacObs targetA).Aux =>
     stateLocalPred vacPool vacObs lemmaA hloc r.1.1.state
-  have hinv : (ts.l2sSystemStrengthened (fun _ => ()) Fin.elim0 viol L).ReachInvariant
+  let gDef : TraceState (Fin 2) (Fin 2) →
+      (compileCore vacPool vacObs.checked (targetA.body.checkedCore true) (.closed 0)).Aux → Prop :=
+    fun s q => q.1.2.val ∨ ¬ (stateParentPresent vacPool 0 s ∧ (∃ p, vacObs.atom () (.closed 0) s = some p))
+  let gVal : TraceState (Fin 2) (Fin 2) →
+      (compileCore vacPool vacObs.checked (targetA.body.checkedCore true) (.closed 0)).Aux → Prop :=
+    fun s q => q.2.2.val ∨ ¬ (stateParentPresent vacPool 0 s ∧ ¬ vacObs.checked.atom (.value ()) (.closed 0) s)
+  have hgDef_mem : gDef ∈ (compileCore vacPool vacObs.checked (targetA.body.checkedCore true) (.closed 0)).fair :=
+    Or.inl ⟨fun s q1 => q1.2.val ∨ ¬ (stateParentPresent vacPool 0 s ∧ (∃ p, vacObs.atom () (.closed 0) s = some p)),
+      Or.inr rfl, rfl⟩
+  have hgVal_mem : gVal ∈ (compileCore vacPool vacObs.checked (targetA.body.checkedCore true) (.closed 0)).fair :=
+    Or.inr ⟨fun s q2 => q2.2.val ∨ ¬ (stateParentPresent vacPool 0 s ∧ ¬ vacObs.checked.atom (.value ()) (.closed 0) s),
+      Or.inr rfl, rfl⟩
+  let fair : Fin 2 → ((BehavioralState (Fin 2) (Fin 2) × (compileConstraints vacPool vacObs cs).Aux) ×
+      (compileAssertionTester vacPool vacObs targetA).Aux) → Prop
+    | 0 => fun r => gDef r.1.1.state (r.2 0)
+    | 1 => fun r => gVal r.1.1.state (r.2 0)
+  have hfair_sub : ∀ idx : Fin 2,
+      (∃ f ∈ (compileConstraints vacPool vacObs cs).fair, ∀ r, f r.1.1.state r.1.2 → fair idx r) ∨
+      (∃ f ∈ (compileAssertionTester vacPool vacObs targetA).fair, ∀ r, f r.1.1.state r.2 → fair idx r) := by
+    intro idx
+    fin_cases idx
+    · exact Or.inr ⟨fun s f => gDef s (f 0), ⟨0, gDef, hgDef_mem, rfl⟩, fun _ h => h⟩
+    · exact Or.inr ⟨fun s f => gVal s (f 0), ⟨0, gVal, hgVal_mem, rfl⟩, fun _ h => h⟩
+  have hinv : (ts.l2sSystemStrengthened (fun _ => ()) fair viol L).ReachInvariant
       (fun st => ¬ System.l2sBad (fun _ => ()) st) := by
-    have hno_viol : (ts.l2sSystemStrengthened (fun _ => ()) Fin.elim0 viol L).ReachInvariant
-        (fun st => st.seenViol = false) := by
+    have hstrong : (ts.l2sSystemStrengthened (fun _ => ()) fair viol L).ReachInvariant
+        (fun st =>
+          (¬ (st.cur.2 0).1.2.val → st.seenFair 0 = false) ∧
+          (¬ (st.cur.2 0).2.2.val → st.seenFair 1 = false) ∧
+          (st.seenViol = true → ¬ (st.cur.2 0).1.2.val ∨ ¬ (st.cur.2 0).2.2.val)) := by
       refine System.kInduction_sound _ (k := 1) ?_ ?_
       · intro p m hm hp
         have hm0 : m = 0 := by omega
         subst hm0
-        exact hp.1.1.2.2.2.1
+        refine ⟨fun _ => hp.1.1.2.2.2.2 0, fun _ => hp.1.1.2.2.2.2 1, fun hsv => ?_⟩
+        rw [hp.1.1.2.2.2.1] at hsv
+        cases hsv
       · intro p hp hprev
-        have h0 : (p 0).seenViol = false := hprev 0 (by omega)
+        obtain ⟨hdef0, hval0, hviol0⟩ := hprev 0 (by omega)
         have hstep := hp 0 (by omega)
-        have hnv : ¬ viol (p 0).cur := by
-          intro hviol
-          apply hviol
-          intro x ⟨hctx, hlive⟩
-          have hloc_x := hstep.1.1.2.1 x hctx hlive
-          exact ⟨⟨(1 : Fin 2) ∈ (p 0).cur.1.1.state.live, rfl⟩, hloc_x.2⟩
-        cases hv : (p 1).seenViol
-        · rfl
-        · rcases hstep.1.2.2.1.mp hv with htrue | hviol0
-          · rw [h0] at htrue; cases htrue
-          · exact (hnv hviol0).elim
+        have hroot0 : (0 : Fin 2) ∈ (p 0).cur.1.1.state.live := hstep.1.1.1.1.1.1.1
+        have hpar0 : stateParentPresent vacPool 0 (p 0).cur.1.1.state := Or.inl rfl
+        have hloc0 := hstep.1.1.2.1 0 rfl hroot0
+        have hatomDef0 : ∃ b, vacObs.atom () (.closed 0) (p 0).cur.1.1.state = some b :=
+          ⟨(1 : Fin 2) ∈ (p 0).cur.1.1.state.live, rfl⟩
+        have hnotAtom0 : ¬ vacObs.checked.atom (.value ()) (.closed 0) (p 0).cur.1.1.state :=
+          hloc0.2
+        have htrA := hstep.1.1.1.2 0
+        have hv1_iff : (p 0).cur.2 0 |>.1.2.val ↔ ((p 1).cur.2 0).1.2.val := by
+          have h := htrA.1.2.2
+          constructor
+          · intro h0
+            rcases h.mp h0 with hnp | ⟨_, h1⟩
+            · exact (hnp hpar0).elim
+            · exact h1
+          · intro h1
+            exact h.mpr (Or.inr ⟨⟨hpar0, hatomDef0⟩, h1⟩)
+        have hv2_iff : (p 0).cur.2 0 |>.2.2.val ↔ ((p 1).cur.2 0).2.2.val := by
+          have h := htrA.2.2.2
+          constructor
+          · intro h0
+            rcases h.mp h0 with hnp | ⟨_, h1⟩
+            · exact (hnp hpar0).elim
+            · exact h1
+          · intro h1
+            exact h.mpr (Or.inr ⟨⟨hpar0, hnotAtom0⟩, h1⟩)
+        have hsf_step : ∀ (r : Fin 2) (hprev_sf : (p 0).seenFair r = false)
+            (hnf : ¬ fair r (p 0).cur), (p 1).seenFair r = false := by
+          intro r hprev_sf hnf
+          cases hs0 : (p 0).saved
+          · cases hs1 : (p 1).saved
+            · exact (hstep.1.2.2.2.1 hs1).2 r
+            · cases hf1 : (p 1).seenFair r
+              · rfl
+              · exact (hnf (((hstep.1.2.2.2.2.1 hs0 hs1).2 r).mp hf1)).elim
+          · cases hf1 : (p 1).seenFair r
+            · rfl
+            · rcases ((hstep.1.2.2.2.2.2 hs0).2 r).mp hf1 with hprev_t | hfr0
+              · rw [hprev_sf] at hprev_t; cases hprev_t
+              · exact (hnf hfr0).elim
+        refine ⟨fun hnv1 => ?_, fun hnv2 => ?_, fun hsv1 => ?_⟩
+        · have hnv1_0 : ¬ ((p 0).cur.2 0).1.2.val := fun h0 => hnv1 (hv1_iff.mp h0)
+          exact hsf_step 0 (hdef0 hnv1_0) (fun hf0 => by
+            rcases hf0 with hv | hna
+            · exact hnv1_0 hv
+            · exact hna ⟨hpar0, hatomDef0⟩)
+        · have hnv2_0 : ¬ ((p 0).cur.2 0).2.2.val := fun h0 => hnv2 (hv2_iff.mp h0)
+          exact hsf_step 1 (hval0 hnv2_0) (fun hf1 => by
+            rcases hf1 with hv | hna
+            · exact hnv2_0 hv
+            · exact hna ⟨hpar0, hnotAtom0⟩)
+        · rcases hstep.1.2.2.1.mp hsv1 with hsv0 | hviol_cur
+          · rcases hviol0 hsv0 with hnv1_0 | hnv2_0
+            · exact Or.inl (fun h1 => hnv1_0 (hv1_iff.mpr h1))
+            · exact Or.inr (fun h2 => hnv2_0 (hv2_iff.mpr h2))
+          · by_cases hv1 : ((p 0).cur.2 0).1.2.val
+            · by_cases hv2 : ((p 0).cur.2 0).2.2.val
+              · exfalso
+                apply hviol_cur
+                intro x ⟨hctx, _⟩
+                have hx0 : x = 0 := hctx
+                subst hx0
+                exact ⟨hv1, hv2⟩
+              · exact Or.inr (fun h2 => hv2 (hv2_iff.mpr h2))
+            · exact Or.inl (fun h1 => hv1 (hv1_iff.mpr h1))
     intro st hreach hbad
-    exact Bool.false_ne_true ((hno_viol st hreach).symm.trans hbad.2.2.1)
+    obtain ⟨hdef, hval, hviol_st⟩ := hstrong st hreach
+    rcases hviol_st hbad.2.2.1 with hnv1 | hnv2
+    · exact Bool.false_ne_true ((hdef hnv1).symm.trans (hbad.2.2.2 0))
+    · exact Bool.false_ne_true ((hval hnv2).symm.trans (hbad.2.2.2 1))
   exact compiled_behavioral_l2s_strengthened_by_assertion_asserts
-    vacModelCore vacPool (fun _ => ∅) vacScopes vacObs cs lemmaA lemmaA hloc
-    (fun _ => ()) Fin.elim0 (fun idx => Fin.elim0 idx)
+    vacModelCore vacPool (fun _ => ∅) vacScopes vacObs cs targetA lemmaA hloc
+    (fun _ => ()) fair hfair_sub
     compiled_feasibleModel_strengthened_by_assertion hinv
 
 /-- Equivalence between model vacuity (`¬ Possible ∅`) and asserting `assert [ 1 = 0 ]`
