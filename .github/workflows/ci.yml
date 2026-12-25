@@ -91,7 +91,7 @@ jobs:
         run: |
           python scripts/project_modules.py --output-dir "$RUNNER_TEMP/module-inventory"
           echo "digest=$(sha256sum "$RUNNER_TEMP/module-inventory/mathlib-imports.txt" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+      - uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1
         if: steps.selection.outputs.mode != 'docs'
         with:
           auto-config: 'false'
