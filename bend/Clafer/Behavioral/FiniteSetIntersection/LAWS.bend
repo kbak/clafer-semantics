@@ -9,7 +9,6 @@ import ./Comparison.bend as Comparison
 # Clafer/Behavioral/FiniteSetIntersection semantic laws (#447).
 
 # [proof->req~behavioral-reference-atoms~1]
-# [proof->req~behavioral-integer-aggregates~1]
 law pb_count_eq_true_card:
   for +n: Nat
   for +dom: FinLib.Vec(Bool, n)
@@ -93,7 +92,6 @@ law pb_card_le_neg_false:
   {FSI.card_op_eval(FSI.OpLe{}, IntLib.of_nat(c), IntLib.neg_succ(k)) == False{} : Bool}
 
 # [proof->req~behavioral-reference-atoms~1]
-# [proof->req~behavioral-integer-aggregates~1]
 law disjoint_clique_sum_le_dom_card:
   for +n: Nat
   for +dom: FinLib.Vec(Bool, n)
@@ -103,7 +101,6 @@ law disjoint_clique_sum_le_dom_card:
   NatLib.Le(FSI.sum_cards(n, sets), FinLib.count_true(n, dom))
 
 # [proof->req~behavioral-reference-atoms~1]
-# [proof->req~behavioral-integer-aggregates~1]
 law disjoint_clique_exact_cover:
   for +n: Nat
   for +dom: FinLib.Vec(Bool, n)

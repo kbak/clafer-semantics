@@ -66,7 +66,6 @@ def f4_3() -> FinLib.At(4n): FinLib.NextIndex{FinLib.NextIndex{FinLib.NextIndex{
 
 def f3_0() -> FinLib.At(3n): FinLib.ZeroIndex{}
 def f3_1() -> FinLib.At(3n): FinLib.NextIndex{FinLib.ZeroIndex{}}
-def f3_2() -> FinLib.At(3n): FinLib.NextIndex{FinLib.NextIndex{FinLib.ZeroIndex{}}}
 
 def all_ops() -> List<&2, FSI.CardOp>:
   [FSI.OpLe{}, FSI.OpLt{}, FSI.OpGe{}, FSI.OpGt{}, FSI.OpEq{}, FSI.OpNe{}]
@@ -151,7 +150,7 @@ def check_all_f4_anti(+tbl: FinLib.Vec(IntLib.Integer, 4n),
 def all_f4() -> List<&2, FinLib.At(4n)>:
   [f4_0(), f4_1(), f4_2(), f4_3()]
 
-# [impl->req~behavioral-reference-atoms~1]
+# [utest->req~behavioral-reference-atoms~1]
 def obs_pb_all_thresholds() -> Bool:
   +tc: Nat = FSI.true_inter_card(4n, set_a(), set_b())
   +pc: Nat = FSI.pb_count(4n, dom4(), set_a(), set_b())

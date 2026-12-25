@@ -168,7 +168,6 @@ noncomputable def IndicatorModel.canonical {U : Type u} (D : Finset U) (A B : Se
       both_spec := fun _ _ => rfl }
 
 -- [proof->req~behavioral-reference-atoms~1]
--- [proof->req~behavioral-integer-aggregates~1]
 theorem pbCount_eq_card_filter {U : Type u} (D : Finset U) (P : U → Prop)
     [DecidablePred P] :
     pbCount D P = (D.filter P).card := by
@@ -193,7 +192,6 @@ theorem indicatorModel_both_true_iff {U : Type u} {D : Finset U} {A B : Set U}
   rfl
 
 -- [proof->req~behavioral-reference-atoms~1]
--- [proof->req~behavioral-integer-aggregates~1]
 theorem indicatorModel_sum_eq_pbCount {U : Type u} {D : Finset U} {A B : Set U}
     (M : IndicatorModel D A B) :
     M.sum = pbCount D (inInter A B) := by
@@ -226,7 +224,6 @@ theorem inter_finite_of_covered {U : Type u} {D : Finset U} {A B : Set U}
   D.finite_toSet.subset hcov
 
 -- [proof->req~behavioral-reference-atoms~1]
--- [proof->req~behavioral-integer-aggregates~1]
 /-- `Finset.card` of an intersection covered by `D` equals `pbCount D (inInter A B)`. -/
 theorem finsetCard_inter_eq_pbCount {U : Type u} [DecidableEq U]
     (D A B : Finset U) (hcov : A ∩ B ⊆ D) :
@@ -242,7 +239,6 @@ theorem finsetCard_inter_eq_pbCount {U : Type u} [DecidableEq U]
   · exact And.right
 
 -- [proof->req~behavioral-reference-atoms~1]
--- [proof->req~behavioral-integer-aggregates~1]
 /-- Set `ncard` of an intersection covered by `D` equals `pbCount D (inInter A B)`. -/
 theorem ncard_inter_eq_pbCount {U : Type u} (D : Finset U) (A B : Set U)
     (hcov : CoveredBy D (A ∩ B)) :
@@ -263,7 +259,6 @@ theorem ncard_inter_eq_pbCount_of_both {U : Type u} (D : Finset U) (A B : Set U)
   ncard_inter_eq_pbCount D A B hcov.inter_covered
 
 -- [proof->req~behavioral-reference-atoms~1]
--- [proof->req~behavioral-integer-aggregates~1]
 /-- `Set.encard` of an intersection covered by `D` equals `(pbCount D (inInter A B) : ENat)`. -/
 theorem encard_inter_eq_pbCount {U : Type u} (D : Finset U) (A B : Set U)
     (hcov : CoveredBy D (A ∩ B)) :
@@ -272,7 +267,6 @@ theorem encard_inter_eq_pbCount {U : Type u} (D : Finset U) (A B : Set U)
   exact ((inter_finite_of_covered hcov).cast_ncard_eq).symm
 
 -- [proof->req~behavioral-reference-atoms~1]
--- [proof->req~behavioral-integer-aggregates~1]
 /-- Exact bridge to `Clafer.Constraints.finiteCard` used by `PrimitiveExpression`. -/
 theorem finiteCard_inter_eq_pbCount {U : Type u} (D : Finset U) (A B : Set U)
     (hcov : CoveredBy D (A ∩ B)) :
@@ -282,7 +276,6 @@ theorem finiteCard_inter_eq_pbCount {U : Type u} (D : Finset U) (A B : Set U)
   rw [ite_eq_left (inter_finite_of_covered hcov), ncard_inter_eq_pbCount D A B hcov]
 
 -- [proof->req~behavioral-reference-atoms~1]
--- [proof->req~behavioral-integer-aggregates~1]
 /-- Cardinality comparison `#(A ∩ B) op k` agrees with `pbCount D (inInter A B) op k`
 for every `op ∈ {≤, <, ≥, >, =, ≠}` and every `k : Int` (including `k < 0`, `k = 0`,
 and `k > D.card`). -/
@@ -390,6 +383,7 @@ theorem no_inter_iff_pb {U : Type u} (D : Finset U) (A B : Set U)
     intro hmem
     exact hall x (hcov hmem) hmem
 
+-- [proof->req~behavioral-reference-atoms~1]
 /-- 2-SAT clause form of `no (A ∩ B)` over Boolean channel variables `inA`, `inB`. -/
 theorem no_inter_iff_twoSat {U : Type u} {D : Finset U} {A B : Set U}
     (M : IndicatorModel D A B) (hcov : CoveredBy D (A ∩ B)) :
@@ -399,6 +393,7 @@ theorem no_inter_iff_twoSat {U : Type u} {D : Finset U} {A B : Set U}
   rw [← M.inA_spec x hx, ← M.inB_spec x hx]
   cases M.inA x <;> cases M.inB x <;> simp
 
+-- [proof->req~behavioral-reference-atoms~1]
 /-- `no (A ∩ B)` equals `pbCount D (inInter A B) = 0`. -/
 theorem no_inter_iff_pbCount_zero {U : Type u} (D : Finset U) (A B : Set U)
     (hcov : CoveredBy D (A ∩ B)) :
@@ -417,6 +412,7 @@ theorem some_inter_iff_pb {U : Type u} (D : Finset U) (A B : Set U)
   · rintro ⟨x, _, hx⟩
     exact ⟨x, hx⟩
 
+-- [proof->req~behavioral-reference-atoms~1]
 /-- `some (A ∩ B)` equals `1 ≤ pbCount D (inInter A B)`. -/
 theorem some_inter_iff_pbCount_ge_one {U : Type u} (D : Finset U) (A B : Set U)
     (hcov : CoveredBy D (A ∩ B)) :
@@ -425,12 +421,16 @@ theorem some_inter_iff_pbCount_ge_one {U : Type u} (D : Finset U) (A B : Set U)
   rfl
 
 -- [proof->req~behavioral-reference-atoms~1]
-/-- `lone (A ∩ B)` lowers to pairwise at-most-one exclusion on `D` (`pbCount ≤ 1`). -/
+/-- Domain-restricted PB-count characterization on `D`: `pbCount D (inInter A B) ≤ 1`
+iff membership in `A ∩ B` within `D` is pairwise at-most-one. Unlike
+`subsingleton_inter_iff_pbCount_le_one`, this does not take `CoveredBy D (A ∩ B)` and
+characterizes only the domain-restricted count rather than `(A ∩ B).Subsingleton`. -/
 theorem lone_inter_iff_pb {U : Type u} (D : Finset U) (A B : Set U) :
     pbCount D (inInter A B) ≤ 1 ↔
       ∀ x ∈ D, ∀ y ∈ D, (x ∈ A ∧ x ∈ B) → (y ∈ A ∧ y ∈ B) → x = y :=
   pbCount_le_one_iff D (inInter A B)
 
+-- [proof->req~behavioral-reference-atoms~1]
 /-- Under domain coverage, `(A ∩ B).Subsingleton` is equivalent to `pbCount ≤ 1`. -/
 theorem subsingleton_inter_iff_pbCount_le_one {U : Type u} (D : Finset U) (A B : Set U)
     (hcov : CoveredBy D (A ∩ B)) :
@@ -443,12 +443,16 @@ theorem subsingleton_inter_iff_pbCount_le_one {U : Type u} (D : Finset U) (A B :
     exact h x (hcov hx) y (hcov hy) hx hy
 
 -- [proof->req~behavioral-reference-atoms~1]
-/-- `one (A ∩ B)` lowers to unique membership in `D` (`pbCount = 1`). -/
+/-- Domain-restricted PB-count characterization on `D`: `pbCount D (inInter A B) = 1`
+iff `A ∩ B` has a unique member inside `D`. Unlike `unique_inter_iff_pbCount_eq_one`,
+this does not take `CoveredBy D (A ∩ B)` and characterizes only the domain-restricted
+count rather than `∃! x, x ∈ A ∩ B`. -/
 theorem one_inter_iff_pb {U : Type u} (D : Finset U) (A B : Set U) :
     pbCount D (inInter A B) = 1 ↔
       ∃ x ∈ D, (x ∈ A ∧ x ∈ B) ∧ ∀ y ∈ D, (y ∈ A ∧ y ∈ B) → y = x :=
   pbCount_eq_one_iff D (inInter A B)
 
+-- [proof->req~behavioral-reference-atoms~1]
 /-- Under domain coverage, unique membership in `A ∩ B` is equivalent to `pbCount = 1`. -/
 theorem unique_inter_iff_pbCount_eq_one {U : Type u} (D : Finset U) (A B : Set U)
     (hcov : CoveredBy D (A ∩ B)) :
@@ -463,7 +467,6 @@ theorem unique_inter_iff_pbCount_eq_one {U : Type u} (D : Finset U) (A B : Set U
 /-! ### Missing-coverage undercounting obstruction -/
 
 -- [proof->req~behavioral-reference-atoms~1]
--- [proof->req~behavioral-integer-aggregates~1]
 /-- Missing domain coverage strictly undercounts `#(A ∩ B)`: whenever `A ∩ B` is
 finite and contains an element `x₀ ∉ D`, `pbCount D (inInter A B) < (A ∩ B).ncard`. -/
 theorem pbCount_undercounts_of_uncovered {U : Type u} (D : Finset U) (A B : Set U)
@@ -691,7 +694,6 @@ end PrimitiveBridge
 /-! ## 2. Exact disjoint clique-cover bounds (`FiniteSetEncoding.finishSearch()`) -/
 
 -- [proof->req~behavioral-reference-atoms~1]
--- [proof->req~behavioral-integer-aggregates~1]
 /-- Pairwise-disjoint subsets inside `D` have total cardinality at most `D.card`. -/
 theorem disjoint_clique_sum_le_card {U : Type u} [DecidableEq U] {m : Nat}
     (D : Finset U) (S : Fin m → Finset U) (c : Fin m → Nat)
@@ -720,7 +722,6 @@ theorem disjoint_clique_unsat_of_sum_gt {U : Type u} [DecidableEq U] {m : Nat}
   Nat.not_lt_of_ge (disjoint_clique_sum_le_card D S c hsub hdisj hcard) hgt
 
 -- [proof->req~behavioral-reference-atoms~1]
--- [proof->req~behavioral-integer-aggregates~1]
 /-- Exact-cover union identity: when pairwise-disjoint subsets inside `D` have
 sizes summing to `D.card`, their disjoint union is literally `D`. -/
 theorem disjoint_clique_biUnion_eq_domain {U : Type u} [DecidableEq U] {m : Nat}
@@ -741,7 +742,6 @@ theorem disjoint_clique_biUnion_eq_domain {U : Type u} [DecidableEq U] {m : Nat}
   exact Finset.eq_of_subset_of_card_le hunion_sub (le_of_eq hunion_card.symm)
 
 -- [proof->req~behavioral-reference-atoms~1]
--- [proof->req~behavioral-integer-aggregates~1]
 /-- Exact clique-cover theorem: if pairwise-disjoint subsets inside `D` have sizes
 summing to `D.card`, every element of `D` belongs to some `S i`. -/
 theorem disjoint_clique_exact_cover {U : Type u} [DecidableEq U] {m : Nat}
@@ -757,7 +757,6 @@ theorem disjoint_clique_exact_cover {U : Type u} [DecidableEq U] {m : Nat}
   exact ⟨i, hxi⟩
 
 -- [proof->req~behavioral-reference-atoms~1]
--- [proof->req~behavioral-integer-aggregates~1]
 /-- Stronger exact-partition theorem: under exact saturation `∑ i, c i = D.card`,
 every element of `D` belongs to a *unique* clique member `S i` (so `∑ i, inS[i][x] = 1`). -/
 theorem disjoint_clique_exact_unique_cover {U : Type u} [DecidableEq U] {m : Nat}

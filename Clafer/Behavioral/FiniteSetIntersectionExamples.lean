@@ -349,7 +349,8 @@ theorem strict_decreasing_table_witness :
 -- [utest->req~behavioral-reference-atoms~1]
 /-- Counterexample 3 (non-strict monotonicity plateau): `plateauTable = ![5, 5, 10]`
 is `Monotone` (`MonotoneOn` on `Set.univ`), NOT `StrictMono`, and breaks all six
-comparison bi-implications (`<`, `≤`, `=`, `≠`, `>`, `≥`) at `(0, 1)`. -/
+comparison bi-implications (`<`, `≤`, `=`, `≠`, `>`, `≥`) on the plateau indices
+`{0, 1}` (at `(0, 1)` and `(1, 0)`). -/
 theorem non_strict_monotone_plateau_counterexample :
     Monotone plateauTable ∧
     ¬ StrictMono plateauTable ∧

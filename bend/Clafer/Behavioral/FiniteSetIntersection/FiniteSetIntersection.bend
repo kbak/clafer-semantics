@@ -330,7 +330,6 @@ def vec_and_subset_eq(+n: Nat, +u: FinLib.Vec(Bool, n), +d: FinLib.Vec(Bool, n),
              FinLib.Vec(Bool, 1n+p)})
 
 # [proof->req~behavioral-reference-atoms~1]
-# [proof->req~behavioral-integer-aggregates~1]
 def pb_count_eq_true_card(+n: Nat, +dom: FinLib.Vec(Bool, n),
     +a: FinLib.Vec(Bool, n), +b: FinLib.Vec(Bool, n),
     +hcov: {covered_inter(n, dom, a, b) == True{} : Bool}) ->
@@ -663,7 +662,6 @@ def disjoint_union_count(+n: Nat, +a: FinLib.Vec(Bool, n), +b: FinLib.Vec(Bool, 
              1n+Nat.add(FinLib.count_true(p, ta), 1n+FinLib.count_true(p, tb)) : Nat})
 
 # [proof->req~behavioral-reference-atoms~1]
-# [proof->req~behavioral-integer-aggregates~1]
 def disjoint_clique_sum_eq_union_card(+n: Nat,
     +sets: List<&2, FinLib.Vec(Bool, n)>,
     +hdisj: {pairwise_disjoint(n, sets) == True{} : Bool}) ->
@@ -694,7 +692,6 @@ def disjoint_clique_sum_eq_union_card(+n: Nat,
           hu))
 
 # [proof->req~behavioral-reference-atoms~1]
-# [proof->req~behavioral-integer-aggregates~1]
 def disjoint_clique_sum_le_dom_card(+n: Nat, +dom: FinLib.Vec(Bool, n),
     +sets: List<&2, FinLib.Vec(Bool, n)>,
     +hsub: {all_subsets_in_dom(n, dom, sets) == True{} : Bool},
@@ -744,7 +741,6 @@ def subset_eq_of_count_eq(+n: Nat, +u: FinLib.Vec(Bool, n), +d: FinLib.Vec(Bool,
             not_le_succ_self(FinLib.count_true(p, td), hbad))
 
 # [proof->req~behavioral-reference-atoms~1]
-# [proof->req~behavioral-integer-aggregates~1]
 def disjoint_clique_exact_cover(+n: Nat, +dom: FinLib.Vec(Bool, n),
     +sets: List<&2, FinLib.Vec(Bool, n)>,
     +hsub: {all_subsets_in_dom(n, dom, sets) == True{} : Bool},

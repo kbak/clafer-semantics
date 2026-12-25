@@ -40,8 +40,11 @@ run_cmd do
 #check Clafer.Behavioral.FiniteSetIntersection.cardOp_inter_iff_pbCount
 #check Clafer.Behavioral.FiniteSetIntersection.no_inter_iff_pb
 #check Clafer.Behavioral.FiniteSetIntersection.some_inter_iff_pb
+#check Clafer.Behavioral.FiniteSetIntersection.some_inter_iff_pbCount_ge_one
 #check Clafer.Behavioral.FiniteSetIntersection.lone_inter_iff_pb
+#check Clafer.Behavioral.FiniteSetIntersection.subsingleton_inter_iff_pbCount_le_one
 #check Clafer.Behavioral.FiniteSetIntersection.one_inter_iff_pb
+#check Clafer.Behavioral.FiniteSetIntersection.unique_inter_iff_pbCount_eq_one
 #check Clafer.Behavioral.FiniteSetIntersection.partialInterCard_eq_guardedPb_of_covered
 #check Clafer.Behavioral.FiniteSetIntersection.disjoint_clique_sum_le_card
 #check Clafer.Behavioral.FiniteSetIntersection.disjoint_clique_exact_cover
