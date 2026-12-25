@@ -35,6 +35,10 @@ run_cmd do
 #check Clafer.Behavioral.Arithmetic.defined_iff
 #check Clafer.Behavioral.Aggregate.fold_defined_iff
 #check Clafer.Behavioral.Aggregate.select_singleton
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_defined_iff
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_eq_guarded_sum
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_eq_strictIte_of_total
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_eq_inverse_setRef
 #check Clafer.Behavioral.Structural.valid_iff_common
 #check Clafer.Behavioral.Structural.Valid.refined_reference_agrees
 #check Clafer.Behavioral.StructuralBinding.Resolution.ofRoles
