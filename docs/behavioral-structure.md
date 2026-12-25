@@ -25,6 +25,7 @@ T8/T10/T11 denote temporal errata.
 | Captured variables, this and quantification; B07–B08 | `Structural.observed` supplies inherited current relations to the accepted D1 set evaluator. `CapturedStatic.agrees` covers every static constructor on singleton-compatible environments with live this. Quantifiers evaluate their domain before pushing singleton identities. | C6 supplies resolved lexical metadata and runtime typing. Stored sets/absent identities are not automatically static-admissible. |
 | Primitive observations; B31 | `PrimitiveExpression` composes strict extraction, finite-set coercion, cardinality, scalar operations, extrema and indexed folds. `finite_reference_operand` derives definedness from finite captured heads and target-domain typing. | C8 proves bounded-backend correspondence with nonzero divisors and sufficient ranges for every intermediate value. |
 | Fixed-width bitvectors (`bv<w>`, `w ≥ 1`) | [`BitVector`](../Clafer/Behavioral/BitVector.lean) supplies `Realization w U`, strict exact-singleton extraction (matching [D3](behavioral-profile.md#decisions-requiring-contract-review) strict partiality and historical `IntegerRealization.extract`, without behavioral integer-set empty-to-0 coercion adopted under [D3](behavioral-profile.md#decisions-requiring-contract-review)/[S11](#source-dispositions-and-downstream-obligations)), modular wrapping arithmetic, bitwise/shift/rotate operators, [D3](behavioral-profile.md#decisions-requiring-contract-review) strict partial div/rem at zero, unsigned/signed comparisons, width-guarded `sliceChecked`/`zextChecked`/`sextChecked` and strict `Option` evaluation helpers alongside `slice`/`concat`/`zext`/`sext`, integer conversions (`literalFits`), wrapping folds (`Fold.evalBV`) and unsigned extrema (`Extreme.selectBV`). | Backends (`chocosolver/z3` `BitVec`, `NumericEncoding`, `ExpressionEncoder`) must guard zero divisors explicitly rather than exposing SMT-LIB2 total `bvudiv`/`bvurem`/`bvsdiv`/`bvsrem`, enforce `ValidSlice`/`ValidExtend` width bounds, and preserve exact-singleton extraction and modulo-`w` unsigned rotate semantics. |
+| Finite-domain set-intersection lowering, clique covers and monotonic lookups; B31 | `FiniteSetIntersection` proves exact PB indicator lowering for `#(A ∩ B) op k` and `no`/`some`/`lone`/`one` under domain coverage, [D3](behavioral-profile.md#decisions-requiring-contract-review) strict `Option` definedness, exact disjoint clique-cover bounds (`∑ c_i ≤ |D|`, exact partition at `=`), and strictly monotonic/antitone lookup comparison rewrites vs. non-strict plateau obstructions. | Backend encoders must establish finite domain coverage (`allTermsInDomain`), operand definedness, pairwise disjointness and strict (not weak) table monotonicity before applying these rules. |
 | Partial temporal atoms; B08/B31 | `PartialObservation`, `Formula.Defined` and `Satisfies` keep strict definedness separate from signed truth. `StaticObservation` embeds typed static expressions; the primitive adapter embeds the new arithmetic grammar. | Lasso/encoding tasks must preserve the original formula's definedness as well as signed truth. |
 | Declaration initializers; B32 | The [initializer contract](behavioral-initializers.md) supplies every-live aggregate `=` and classified hard `:=`, preserving original RHS environments and independent declaration guards. | C6/C7 retain resolved provenance, admission certificates and static-first temporal classification; unsupported forms have explicit diagnostics. |
 
@@ -392,6 +393,66 @@ bitvector registers lives separately in
 [`BitVectorVerification.lean`](../Clafer/Behavioral/BitVectorVerification.lean)
 (see the [k-induction contract](behavioral-k-induction.md#finite-state-l2s-for-fixed-width-bitvectors))
 so `Clafer.Behavioral` stays free of verification imports.
+
+## Finite-domain set-intersection lowering, clique covers and monotonic lookups
+
+[`FiniteSetIntersection`](../Clafer/Behavioral/FiniteSetIntersection.lean) formalizes
+three finite-domain lowering and search-pruning rules for set-intersection
+cardinalities, disjoint set cliques and monotonic lookup tables, tracked in the
+[finite-domain set-intersection formalization issue](https://github.com/kbak/clafer-semantics/issues/447)
+for the [Choco solver finite-set encoding](https://github.com/gsdlab/chocosolver/issues/194):
+
+- **Finite-domain set-intersection PB indicator lowering:** Given a finite domain
+  `D : Finset U` covering `A ∩ B` (in particular `BothCoveredBy D A B`, i.e.,
+  `A ⊆ D ∧ B ⊆ D`), Boolean membership indicators `inA`, `inB`, `both := inA && inB`
+  (`IndicatorModel`) and their pseudo-Boolean sum `pbCount D (inInter A B)` equal
+  `(A ∩ B).ncard`, `(A ∩ B).encard`, `Finset.card` and `Clafer.Constraints.finiteCard (A ∩ B)`.
+  `cardOp_inter_iff_pbCount` and `cardOp_inter_iff_indicatorSum` prove exact agreement for
+  all six operators `{≤, <, ≥, >, =, ≠}` across arbitrary `Int` thresholds `k` (including
+  `k < 0`, `k = 0` and `k > D.card`). `no_inter_iff_pb` / `no_inter_iff_twoSat` lower
+  `no (A ∩ B)` to 2-SAT exclusion clauses `!inA[i] ∨ !inB[i]`; under domain coverage,
+  `some_inter_iff_pb` / `some_inter_iff_pbCount_ge_one`,
+  `subsingleton_inter_iff_pbCount_le_one` (via domain-restricted `lone_inter_iff_pb`) and
+  `unique_inter_iff_pbCount_eq_one` (via domain-restricted `one_inter_iff_pb`) lower
+  `some`, `lone` and `one` to `pbCount ≥ 1`, pairwise at-most-one (`pbCount ≤ 1`) and
+  unique membership (`pbCount = 1`).
+  Lifting to `Option (Set U)` via `partialInterCard` and `guardedPbInterCard` preserves
+  adopted [D3](behavioral-profile.md#decisions-requiring-contract-review) strict
+  definedness (`partialInterCard_eq_guardedPb_of_covered`, bridged directly
+  to `PartialObservation.primitives` by `prim_inter_le_satisfies_iff_pbCount` and
+  `prim_inter_le_undefined_neither`): an undefined operand stays `none` (failing
+  `Formula.Satisfies` in both polarities rather than yielding `True`), and for finite
+  `A ∩ B` (whereas infinite `A ∩ B` leaves `finiteCard` undefined), any uncovered
+  element `x₀ ∈ A ∩ B` with `x₀ ∉ D` strictly undercounts `#(A ∩ B)`
+  (`pbCount_undercounts_of_uncovered`).
+- **Exact disjoint clique-cover bounds:** For pairwise-disjoint finite subsets
+  `S : Fin m → Finset U` inside `D` with exact cardinalities `c i` (or lower bounds
+  `lo i ≤ (S i).card`), `disjoint_clique_sum_le_card` and
+  `disjoint_clique_lower_sum_le_card` derive `∑ i, c i ≤ D.card` (making `∑ i, c i > D.card`
+  unsatisfiable by `disjoint_clique_unsat_of_sum_gt`). At exact saturation
+  `∑ i, c i = D.card`, `disjoint_clique_biUnion_eq_domain`, `disjoint_clique_exact_cover`
+  and `disjoint_clique_exact_unique_cover` prove that every element of `D` belongs to a
+  unique `S i`; under lower bounds `∑ i, lo i = D.card`, `disjoint_clique_lower_exact_tight`
+  additionally pins every `(S i).card = lo i`. `pairwise_disjoint_of_pbCount_zero` bridges
+  pairwise `no (S i ∩ S j)` PB clauses directly to the `Pairwise Disjoint` hypothesis.
+- **Strictly monotonic lookup comparison rewrites:** On any linearly ordered key domain,
+  `strictMonoOn_cardOp_iff` preserves all six comparisons `{<, ≤, =, ≠, >, ≥}` under
+  `StrictMonoOn f D`, and `strictAntiOn_cardOp_iff` flips `< ↔ >` and `≤ ↔ ≥` while
+  preserving `=` and `≠` under `StrictAntiOn f D`, with [D3](behavioral-profile.md#decisions-requiring-contract-review) partial lifting
+  (`partial_strictMonoOn_cardOp_eq`, `partial_strictAntiOn_cardOp_eq`) and an exact
+  adjacent-entry criterion on finite tables `Fin n → β` (`strictMono_fin_iff_adjacent`,
+  `strictAnti_fin_iff_adjacent`). By contrast, `plateau_breaks_all_cardOps` proves that any
+  plateau `a < b` with `f a = f b` inside a merely `MonotoneOn` table breaks all six
+  comparison bi-implications.
+
+The [finite-set-intersection witnesses](../Clafer/Behavioral/FiniteSetIntersectionExamples.lean)
+and parallel [Bend 2 companion slice](../bend/README.md) check covered PB thresholds,
+2-SAT `no`/`some`/`lone`/`one`, missing-coverage undercounting, [D3](behavioral-profile.md#decisions-requiring-contract-review) undefined `1 / 0`
+operands, disjoint clique slack/exact-cover/over-capacity-UNSAT/overlapping-boundary
+cases, strictly increasing/decreasing tables, and the non-strict monotonic plateau
+counterexample `![5, 5, 10]`. Backend encoding soundness still requires discharging
+domain coverage, operand definedness, clique disjointness and strict table monotonicity
+on the concrete translated IR.
 
 ## Candidate initializer equations
 
