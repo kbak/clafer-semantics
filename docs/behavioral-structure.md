@@ -307,6 +307,63 @@ definedness and lowering boundaries:
   division-by-zero and cancellation-complementation witnesses in
   [`FilteredAggregateExamples`](../Clafer/Behavioral/FilteredAggregateExamples.lean).
 
+### Set-reference indicator sums, functional-partition duality and optional-parent guarding
+
+[`SetSumPartition`](../Clafer/Behavioral/SetSumPartition.lean) bridges D3
+occurrence-indexed folds and structural reference keys to weighted target-indicator
+sums, bin-packing functional-partition duals and optional-parent constraint guards:
+
+- **Set-reference weighted indicator sum (`sum s.r.attr`):**
+  `structural_keys_injOn_heads` derives target injectivity on each parent's head
+  fiber from `Structural.Keys` for `.referenceSet` (`->`). Under injectivity and
+  finite target superset `T`, `set_ref_fold_sum_eq_weightedIndicatorSum` and
+  `structural_set_ref_primitive_fold_eq_weightedIndicatorSum` establish exact
+  `Option Int` equality between occurrence-indexed `Fold.sum.eval` / `PrimitiveExpression`
+  sums and `weightedIndicatorSum T (target '' H) attr`. Strict D3 definedness
+  requires `attr t` to be defined only on selected targets `target '' H`;
+  `weightedIndicatorSum_congr_on_selected` shows unselected `none` entries never
+  invalidate the sum. For bag references (`->>`), `fold_sum_eq_multiplicity_weighted`
+  decomposes the fold into fiber multiplicities `fiberCard H target t`, and
+  `bag_duplicate_head_strictly_greater` proves that dropping multiplicity weights
+  strictly undercounts whenever two distinct heads share a positive-weight target.
+- **Functional-partition duality (`one`/`lone` and bin packing):**
+  `inheritedTargets_relationScoped` scopes a `Structural.Valid` inherited-target
+  relation to live parent and target heads, while `totalPartitionEquiv` /
+  `scopedTotalPartitionEquiv` biject `FunctionalPartitionTotal`
+  (`all v : T | one s : P | v in s.r.dref`) with total assignments `owner : T → P`
+  (and `partialPartitionEquiv` / `scopedPartialPartitionEquiv` biject
+  `FunctionalPartitionPartial` (`lone`) with partial `owner : T → Option P`, where
+  `none` models an unassigned/`Unused` bin). `formula_all_one_iff_functionalPartitionTotal`
+  and `formula_all_lone_iff_functionalPartitionPartial` tie these predicates directly
+  to positive `Formula.denote`. Under live-scoped `owner`, `binLoad_eq_weightedIndicatorSum`
+  matches each bin's indicator sum to `binLoad`, `binLoad_and_card_absent_parent`
+  forces zero load and cardinality for absent parents, `binPacking_partial_load_conservation`
+  and `binPacking_total_load_conservation` prove global load conservation (with and
+  without `unusedLoad`), `binPacking_cardinality_conservation` and
+  `binCard_inRange_of_setRef_multiplicity` preserve cardinality conservation and
+  per-bin multiplicity bounds, and `nonPartition_shared_item_breaks_conservation`
+  proves that violating `lone` with a shared positive-weight item breaks load conservation.
+- **Optional-parent guarding boundary:**
+  `nested_constraint_vacuous_when_absent` proves that `Properties.Constraint.nested`
+  holds vacuously whenever the owning declaration has no live instances, while
+  `absent_parent_ref_sum_zero` proves an absent parent's child reference fiber is
+  empty with sum `some 0`. `optional_parent_guarded_sat_vs_unguarded_unsat` proves
+  that dropping the parent-liveness guard and asserting an unsatisfiable-when-live
+  negation unconditionally at root turns a satisfiable model (with the optional
+  parent absent) into false UNSAT.
+
+The admitted [set-sum and partition witnesses](../Clafer/Behavioral/SetSumPartitionExamples.lean)
+instantiate all three boundaries on `Structural.Admissible` traces: set-reference
+`sum this.r.w = some 8` with unselected `none` tolerance, selected-target `none`
+propagation and signed negative weights (`-3 + 5 = 2`, `2 + (-7) = -5`),
+bag-reference duplicate heads (`some 10` vs unweighted indicator `some 5`,
+multiplicity-weighted `2 * 5 = 10` via `targetOf`, and `Structural.Keys` rejection
+under `.referenceSet`), `one` (`totalSetTrace`, `8 + 7 = 15`) and `lone`
+(`partialSetTrace`, `3 + 5 = 8`, `8 + 7 = 15`) `Formula.denote` bin-packing
+witnesses vs a `Structural.Admissible` shared-item counterexample (`sharedSetTrace`,
+`20 > 15`), and an optional parent (`Opt 0..1`) with mandatory `Item 1..1` showing
+guarded SAT with `Opt` absent versus false UNSAT when the parent guard is dropped.
+
 ## Fixed-width bitvectors
 
 The [fixed-width bitvector extension](https://github.com/kbak/clafer-semantics/issues/442)
@@ -654,3 +711,4 @@ Covers:
 - `req~behavioral-structural-boundary~1`
 - `req~behavioral-structural-compatibility~1`
 - `req~behavioral-reference-atoms~1`
+- `req~behavioral-integer-aggregates~1`
