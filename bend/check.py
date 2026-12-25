@@ -965,6 +965,65 @@ def check_behavioral_k_induction(command, environment, out):
     run_slice(BEHAVIORAL_K_INDUCTION_SPEC, command, environment, out)
 
 
+BEHAVIORAL_L2S_STRENGTHENING_SPEC = SliceSpec(
+    name='behavioral_l2s_strengthening',
+    label='Clafer/Behavioral/L2SStrengthening generalized Buchi l2s invariant strengthening, obs-respecting boundary, emptiness and vacuity',
+    directory='Clafer/Behavioral/L2SStrengthening',
+    modules=(
+        'L2SStrengthening.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'strengthen_lemma_init_ok',
+        'strengthen_lemma_step_preserved',
+        'strengthen_lemma_path_invariant',
+        'strengthen_restrict_l2s_seen_viol_step',
+        'strengthen_restrict_l2s_never_bad',
+        'saved_ok_strengthened_l2s_step1_sound',
+        'hidden_base_obs_congruence',
+        'restrict_preserves_obs_congruence',
+        'hidden_non_obs_lemma_breaks_congruence',
+        'non_inv_restrict_l2s_never_bad',
+        'non_inv_unrestricted_has_bad_lasso',
+        'vacuous_all_prefixes_valid',
+        'vacuous_emptiness_inv_init',
+        'vacuous_emptiness_inv_step',
+        'vacuous_emptiness_never_bad',
+        'vacuous_asserts_all',
+        'vacuous_iff_asserts_false',
+        'feasible_inf_obs_congruence',
+        'feasible_inf_emptiness_certifies_bad',
+        'candidate_admits_only_congruent_lemmas',
+        'observations',
+    ),
+    expected=[1, 0, 1, 1, 0, 0, 1, 1, 1, 0],
+    mutated=[1, 0, 1, 1, 1, 0, 1, 1, 1, 0],
+    mutation_file='Clafer/Behavioral/L2SStrengthening/Candidate.bend',
+    mutation_before='def require_obs_respecting_lemma() -> Bool:\n  True{}',
+    mutation_after='def require_obs_respecting_lemma() -> Bool:\n  False{}',
+    mutation_location='candidate_admits_only_congruent_lemmas',
+    lean_oracle='tests/bend_behavioral_l2s_strengthening_comparison.lean',
+    mutant_files=(
+        'L2SStrengthening.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{TransitionSystem,ModelVerification,L2SStrengtheningExamples}',
+)
+
+
+# [utest->req~behavioral-k-induction~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_l2s_strengthening(command, environment, out):
+    run_slice(BEHAVIORAL_L2S_STRENGTHENING_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
@@ -982,6 +1041,7 @@ SLICES = (
     check_behavioral_guarded_safety,
     check_behavioral_capacity_bounds,
     check_behavioral_k_induction,
+    check_behavioral_l2s_strengthening,
 )
 
 

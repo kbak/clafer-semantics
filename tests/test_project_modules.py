@@ -128,7 +128,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "Clafer.Behavioral.CapacityBounds", "Clafer.Behavioral.CapacityPoolRestriction",
             "Clafer.Behavioral.LeafQuotient", "Clafer.Behavioral.CapacityBoundsExamples",
             "Clafer.Behavioral.TemporalTester", "Clafer.Behavioral.ModelVerification",
-            "Clafer.Behavioral.KInductionExamples",
+            "Clafer.Behavioral.KInductionExamples", "Clafer.Behavioral.L2SStrengtheningExamples",
             "Clafer.Behavioral.GroupObservation", "Clafer.Semantics.Groups",
             "Clafer.Behavioral.ReferenceObservation", "Clafer.Behavioral.ReferenceObservationExamples",
             "Clafer.Behavioral.InheritedReference", "Clafer.Behavioral.InheritedReferenceExamples",
@@ -258,6 +258,7 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/bend_behavioral_guarded_safety_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_behavioral_capacity_bounds_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_behavioral_k_induction_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_behavioral_l2s_strengthening_comparison.lean"), tests)
         self.assertIn(Path("tests/resolved_import.lean"), tests)
 
     def test_project_artifact_cache_preserves_environment_control(self):

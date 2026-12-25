@@ -1277,6 +1277,459 @@ theorem compiled_l2s_certifies_counterexample {I : Type u} (ids : Identities C U
   exact (compileCore_exact_fair ids obs.checked (fun j => proj (ρ j).1.1)
     (a.body.checkedCore true) (.closed x) hfair_x tv).mpr heval'
 
+/-! ## 6b. Strengthened `l2s`, unbounded feasibility, and vacuity contracts -/
+
+private theorem toTrace_ofTrace_eq' (ids : Identities C U) (τ : Trace C U)
+    (hids : τ.identities = ids) : toTrace ids (ofTrace τ) = τ := by
+  cases τ with
+  | mk tids tlive tderef =>
+    have h : tids = ids := hids
+    subst h
+    rfl
+
+-- [impl->req~behavioral-k-induction~1]
+/-- Single-state strict satisfaction predicate (`Defined ∧ denote`) for an `IsStateLocal`
+Clafer constraint, converting a previously proved state-local assertion into a state-level
+lemma `L` for strengthening `l2sSystemStrengthened`. -/
+noncomputable def stateLocalPred (ids : Identities C U) (obs : StateLocalPartialObs A D C U)
+    (c : StateLocalConstraint C A D U) (hc : SafetyDuality.IsStateLocal c.body)
+    (s : TraceState C U) : Prop :=
+  ∀ x, x ∈ c.contexts s → x ∈ s.live →
+    SafetyDuality.evalStateLocalDefined ids obs c.body hc (.closed x) s ∧
+    SafetyDuality.evalStateLocalDenote ids obs c.body hc true (.closed x) s
+
+-- [proof->req~behavioral-k-induction~1]
+theorem stateLocalPred_iff (ids : Identities C U) (obs : StateLocalPartialObs A D C U)
+    (c : StateLocalConstraint C A D U) (hc : SafetyDuality.IsStateLocal c.body)
+    (τ : Trace C U) (hids : τ.identities = ids) :
+    (∀ t, stateLocalPred ids obs c hc (ofTrace τ t)) ↔
+      c.toConstraint.Holds τ (obs.toPartial τ) := by
+  have htr : toTrace ids (ofTrace τ) = τ := toTrace_ofTrace_eq' ids τ hids
+  refine forall_congr' fun t => forall_congr' fun x =>
+    imp_congr Iff.rfl (imp_congr Iff.rfl ?_)
+  have hd := SafetyDuality.evalStateLocalDefined_iff ids obs (ofTrace τ) c.body hc (.closed x) t
+  have ht := SafetyDuality.evalStateLocalDenote_iff ids obs (ofTrace τ) c.body hc true (.closed x) t
+  rw [htr] at hd ht
+  exact and_congr hd ht
+
+/-- Canonical fair lifting helper for `compileFairProduct`: every satisfying trace `τ`
+lifts to a fair run `ρ` of `compileFairProduct` whose projection agrees pointwise with
+`ofTrace τ` and whose violation-freedom entails `a.toConstraint.Holds τ`. -/
+private theorem compileFairProduct_canonical_lift {I : Type u} (ids : Identities C U)
+    (obs : StateLocalPartialObs A D C U)
+    (admissible : Set (Trace C U)) (Domain : Set (Trace C U))
+    (hids_dom : ∀ τ, τ ∈ Domain → τ.identities = ids)
+    (base : System B) (proj : B → TraceState C U)
+    (hbase : SoundBase admissible Domain base proj)
+    (cs : I → StateLocalConstraint C A D U)
+    (a : StateLocalConstraint C A D U)
+    {nFair : Nat}
+    (fair : Fin nFair → ((B × (compileConstraints ids obs cs).Aux) × (compileAssertionTester ids obs a).Aux) → Prop)
+    (hfair_sub : ∀ idx : Fin nFair,
+      (∃ f ∈ (compileConstraints ids obs cs).fair, ∀ r, f (proj r.1.1) r.1.2 → fair idx r) ∨
+      (∃ f ∈ (compileAssertionTester ids obs a).fair, ∀ r, f (proj r.1.1) r.2 → fair idx r))
+    {τ : Trace C U} (hdom : τ ∈ Domain)
+    (hsat : (⟨admissible, obs.toPartial, Set.range (fun i => (cs i).toConstraint)⟩ :
+      Properties.Model C A D U).Satisfies τ) :
+    ∃ ρ, (compileFairProduct ids obs base proj cs a).IsFairRun fair ρ ∧
+      (∀ t, proj (ρ t).1.1 = ofTrace τ t) ∧
+      ((∀ t, ¬ compileFairProduct_viol ids obs proj cs a (ρ t)) →
+        a.toConstraint.Holds τ (obs.toPartial τ)) := by
+  classical
+  obtain ⟨hadm, hcs⟩ := hsat
+  have hids : τ.identities = ids := hids_dom τ hdom
+  obtain ⟨β, hβ, hproj⟩ := hbase.lift τ hdom hadm
+  have htrace_eq : toTrace ids (fun t => proj (β t)) = τ := by
+    cases τ with
+    | mk tids tlive tderef =>
+      have hids' : tids = ids := hids
+      subst hids'
+      have hσ : (fun t => proj (β t)) = ofTrace ⟨tids, tlive, tderef⟩ := funext hproj
+      rw [hσ]
+      rfl
+  let chosenM (ix : I × U) :=
+    Classical.choose (compileCore_canonical ids obs.checked (fun t => proj (β t))
+      ((cs ix.1).body.checkedCore true) (.closed ix.2))
+  have hspecM (ix : I × U) :=
+    Classical.choose_spec (compileCore_canonical ids obs.checked (fun t => proj (β t))
+      ((cs ix.1).body.checkedCore true) (.closed ix.2))
+  let chosenA (x : U) :=
+    Classical.choose (compileCore_canonical ids obs.checked (fun t => proj (β t))
+      (a.body.checkedCore true) (.closed x))
+  have hspecA (x : U) :=
+    Classical.choose_spec (compileCore_canonical ids obs.checked (fun t => proj (β t))
+      (a.body.checkedCore true) (.closed x))
+  have houtM : ∀ t, (compileConstraints ids obs cs).out (proj (β t)) (fun ix => chosenM ix t) := by
+    intro t ix ⟨hctx, hlive⟩
+    have hc := hcs (cs ix.1).toConstraint ⟨ix.1, rfl⟩
+    rw [← Properties.Constraint.core_iff] at hc
+    have hctx' : ix.2 ∈ (cs ix.1).toConstraint.contexts τ t := by
+      simpa [StateLocalConstraint.toConstraint, hproj t] using hctx
+    have hlive' : ix.2 ∈ τ.live t := by
+      simpa [hproj t, ofTrace] using hlive
+    have heval := hc t ix.2 hctx' hlive'
+    rw [← htrace_eq, ← obs.checked_toObservation] at heval
+    exact ((hspecM ix).2 t).mpr heval
+  let ρ : Nat → (B × (compileConstraints ids obs cs).Aux) × (compileAssertionTester ids obs a).Aux :=
+    fun t => ((β t, fun ix => chosenM ix t), fun x => chosenA x t)
+  have hrun : (compileFairProduct ids obs base proj cs a).IsRun ρ :=
+    ⟨⟨⟨hβ.1, fun ix => (hspecM ix).1.1.1, houtM 0⟩, fun x => (hspecA x).1.1.1⟩,
+     fun t => ⟨⟨hβ.2 t, fun ix => (hspecM ix).1.1.2 t, houtM (t + 1)⟩, fun x => (hspecA x).1.1.2 t⟩⟩
+  have hfair : (compileFairProduct ids obs base proj cs a).IsFairRun fair ρ := by
+    refine ⟨hrun, fun idx t => ?_⟩
+    rcases hfair_sub idx with ⟨f, ⟨ix, g, hg, rfl⟩, himp⟩ | ⟨f, ⟨x, g, hg, rfl⟩, himp⟩
+    · obtain ⟨j, hj, hgj⟩ := (hspecM ix).1.2 g hg t
+      exact ⟨j, hj, himp (ρ j) hgj⟩
+    · obtain ⟨j, hj, hgj⟩ := (hspecA x).1.2 g hg t
+      exact ⟨j, hj, himp (ρ j) hgj⟩
+  refine ⟨ρ, hfair, hproj, fun hno_viol => ?_⟩
+  rw [← Properties.Constraint.core_iff]
+  intro t x hctx hlive
+  have houtA : (compileAssertionTester ids obs a).out (proj (ρ t).1.1) (ρ t).2 := by
+    by_contra hnot
+    exact hno_viol t hnot
+  have hctx' : x ∈ a.contexts (proj (β t)) := by
+    simpa [StateLocalConstraint.toConstraint, hproj t] using hctx
+  have hlive' : x ∈ (proj (β t)).live := by
+    simpa [hproj t, ofTrace] using hlive
+  have heval := ((hspecA x).2 t).mp (houtA x ⟨hctx', hlive'⟩)
+  rw [← htrace_eq, ← obs.checked_toObservation]
+  exact heval
+
+/-- End-to-end strengthened finite-quotient generalized Büchi `l2s` proof soundness:
+strengthens `compileFairProduct` with any fair-run invariant `L` (e.g., Houdini / Spacer /
+k-induction invariant or previously proved fair-safety property) via `l2sSystemStrengthened`. -/
+theorem compiled_l2s_strengthened_proves_assertion {I : Type u} [Fintype O] (ids : Identities C U)
+    (obs : StateLocalPartialObs A D C U)
+    (admissible : Set (Trace C U)) (Domain : Set (Trace C U))
+    (hids_dom : ∀ τ, τ ∈ Domain → τ.identities = ids)
+    (base : System B) (proj : B → TraceState C U)
+    (hbase : SoundBase admissible Domain base proj)
+    (cs : I → StateLocalConstraint C A D U)
+    (a : StateLocalConstraint C A D U)
+    {nFair : Nat}
+    (obsProj : ((B × (compileConstraints ids obs cs).Aux) × (compileAssertionTester ids obs a).Aux) → O)
+    (fair : Fin nFair → ((B × (compileConstraints ids obs cs).Aux) × (compileAssertionTester ids obs a).Aux) → Prop)
+    (hfair_sub : ∀ idx : Fin nFair,
+      (∃ f ∈ (compileConstraints ids obs cs).fair, ∀ r, f (proj r.1.1) r.1.2 → fair idx r) ∨
+      (∃ f ∈ (compileAssertionTester ids obs a).fair, ∀ r, f (proj r.1.1) r.2 → fair idx r))
+    (L : ((B × (compileConstraints ids obs cs).Aux) × (compileAssertionTester ids obs a).Aux) → Prop) :
+    let ts := compileFairProduct ids obs base proj cs a
+    let viol := compileFairProduct_viol ids obs proj cs a
+    ts.FairInvariant fair L →
+    (ts.l2sSystemStrengthened obsProj fair viol L).ReachInvariant
+      (fun st => ¬ TransitionSystem.System.l2sBad obsProj st) →
+    let m : Properties.Model C A D U := ⟨admissible, obs.toPartial, Set.range (fun i => (cs i).toConstraint)⟩
+    ∀ τ, τ ∈ Domain → m.Satisfies τ → a.toConstraint.Holds τ (m.observations τ) := by
+  intro ts viol hL hinv m τ hdom hsat
+  obtain ⟨ρ, hfair, _, hholds⟩ :=
+    compileFairProduct_canonical_lift ids obs admissible Domain hids_dom base proj hbase cs a
+      fair hfair_sub hdom hsat
+  exact hholds (ts.finite_l2sSystem_strengthened_proves_fair_safety hL hinv ρ hfair)
+
+/-- End-to-end strengthened finite-quotient `l2s` proof using a previously proved
+state-local assertion `lemmaA`: valid even when `fair` retains only a subset of model
+fairness obligations (over-approximation), because every genuine satisfying trace `τ`
+already satisfies `lemmaA` at every step. -/
+theorem compiled_l2s_strengthened_by_stateLocal_proves_assertion {I : Type u} [Fintype O]
+    (ids : Identities C U) (obs : StateLocalPartialObs A D C U)
+    (admissible : Set (Trace C U)) (Domain : Set (Trace C U))
+    (hids_dom : ∀ τ, τ ∈ Domain → τ.identities = ids)
+    (base : System B) (proj : B → TraceState C U)
+    (hbase : SoundBase admissible Domain base proj)
+    (cs : I → StateLocalConstraint C A D U)
+    (a : StateLocalConstraint C A D U)
+    (lemmaA : StateLocalConstraint C A D U)
+    (hloc : SafetyDuality.IsStateLocal lemmaA.body)
+    {nFair : Nat}
+    (obsProj : ((B × (compileConstraints ids obs cs).Aux) × (compileAssertionTester ids obs a).Aux) → O)
+    (fair : Fin nFair → ((B × (compileConstraints ids obs cs).Aux) × (compileAssertionTester ids obs a).Aux) → Prop)
+    (hfair_sub : ∀ idx : Fin nFair,
+      (∃ f ∈ (compileConstraints ids obs cs).fair, ∀ r, f (proj r.1.1) r.1.2 → fair idx r) ∨
+      (∃ f ∈ (compileAssertionTester ids obs a).fair, ∀ r, f (proj r.1.1) r.2 → fair idx r)) :
+    let m : Properties.Model C A D U := ⟨admissible, obs.toPartial, Set.range (fun i => (cs i).toConstraint)⟩
+    let ts := compileFairProduct ids obs base proj cs a
+    let viol := compileFairProduct_viol ids obs proj cs a
+    let L := fun r : (B × (compileConstraints ids obs cs).Aux) × (compileAssertionTester ids obs a).Aux =>
+      stateLocalPred ids obs lemmaA hloc (proj r.1.1)
+    (∀ τ, τ ∈ Domain → m.Satisfies τ → lemmaA.toConstraint.Holds τ (m.observations τ)) →
+    (ts.l2sSystemStrengthened obsProj fair viol L).ReachInvariant
+      (fun st => ¬ TransitionSystem.System.l2sBad obsProj st) →
+    ∀ τ, τ ∈ Domain → m.Satisfies τ → a.toConstraint.Holds τ (m.observations τ) := by
+  intro m ts viol L hlemma hinv τ hdom hsat
+  obtain ⟨ρ, hfair, hproj, hholds⟩ :=
+    compileFairProduct_canonical_lift ids obs admissible Domain hids_dom base proj hbase cs a
+      fair hfair_sub hdom hsat
+  have hL_along : ∀ t, L (ρ t) := by
+    have hall := (stateLocalPred_iff ids obs lemmaA hloc τ (hids_dom τ hdom)).mpr (hlemma τ hdom hsat)
+    intro t
+    change stateLocalPred ids obs lemmaA hloc (proj (ρ t).1.1)
+    rw [hproj t]
+    exact hall t
+  have hfair_res : (ts.restrict L).IsFairRun fair ρ :=
+    ⟨⟨⟨hfair.1.1, hL_along 0⟩, fun t => ⟨hfair.1.2 t, hL_along t, hL_along (t + 1)⟩⟩, hfair.2⟩
+  have hinv_res : ((ts.restrict L).l2sSystem obsProj fair viol).ReachInvariant
+      (fun st => ¬ TransitionSystem.System.l2sBad obsProj st) :=
+    fun st hreach => hinv st ((ts.l2sSystemStrengthened_reachable_iff).mpr hreach)
+  exact hholds ((ts.restrict L).finite_l2sSystem_proves_fair_safety hinv_res ρ hfair_res)
+
+/-- End-to-end strengthened `l2s` counterexample certification (arbitrary state spaces,
+without assuming `L` is an invariant): any reachable `l2sBad` in `l2sSystemStrengthened`
+certifies a genuine infinite-trace `Counterexample` of the unrestricted model. -/
+theorem compiled_l2s_strengthened_certifies_counterexample {I : Type u} (ids : Identities C U)
+    (obs : StateLocalPartialObs A D C U)
+    (admissible : Set (Trace C U)) (Domain : Set (Trace C U))
+    (base : System B) (proj : B → TraceState C U)
+    (hbase : ExactBase ids admissible Domain base proj)
+    (cs : I → StateLocalConstraint C A D U)
+    (a : StateLocalConstraint C A D U)
+    {nFair : Nat}
+    (obsProj : ((B × (compileConstraints ids obs cs).Aux) × (compileAssertionTester ids obs a).Aux) → O)
+    (fair : Fin nFair → ((B × (compileConstraints ids obs cs).Aux) × (compileAssertionTester ids obs a).Aux) → Prop)
+    (hfair_covM : ∀ f ∈ (compileConstraints ids obs cs).fair,
+      ∃ idx : Fin nFair, ∀ r, fair idx r → f (proj r.1.1) r.1.2)
+    (hfair_covA : ∀ f ∈ (compileAssertionTester ids obs a).fair,
+      ∃ idx : Fin nFair, ∀ r, fair idx r → f (proj r.1.1) r.2)
+    (L : ((B × (compileConstraints ids obs cs).Aux) × (compileAssertionTester ids obs a).Aux) → Prop) :
+    let ts := compileFairProduct ids obs base proj cs a
+    let viol := compileFairProduct_viol ids obs proj cs a
+    ts.FairObsCongruence obsProj fair viol →
+    ∀ st, (ts.l2sSystemStrengthened obsProj fair viol L).Reachable st →
+      TransitionSystem.System.l2sBad obsProj st →
+    let m : Properties.Model C A D U := ⟨admissible, obs.toPartial, Set.range (fun i => (cs i).toConstraint)⟩
+    ∃ τ, τ ∈ Domain ∧ m.Counterexample a.toConstraint τ := by
+  intro ts viol hcong st hreach hbad m
+  have hreach_res := (ts.l2sSystemStrengthened_reachable_iff).mp hreach
+  have hlasso_res := ((ts.restrict L).l2sSystem_reachable_bad_iff_fairLasso).mp ⟨st, hreach_res, hbad⟩
+  obtain ⟨st', hreach', hbad'⟩ :=
+    (ts.l2sSystem_reachable_bad_iff_fairLasso).mpr (ts.restrict_hasFairViolatingLasso_mono hlasso_res)
+  exact compiled_l2s_certifies_counterexample ids obs admissible Domain base proj hbase cs a
+    obsProj fair hfair_covM hfair_covA hcong st' hreach' hbad'
+
+/-- Vacuity transfer: an unsatisfiable Clafer model (`¬ m.Possible ∅`) vacuously asserts
+every assertion `a` (including any previously unconfirmed or inconclusive assertions). -/
+theorem vacuous_asserts_all (m : Properties.Model C A D U) (hvac : ¬ m.Possible ∅) :
+    ∀ a, m.Asserts a :=
+  fun _ τ hsat => (hvac ⟨τ, hsat, fun _ hc => hc.elim⟩).elim
+
+theorem possible_empty_iff (m : Properties.Model C A D U) :
+    m.Possible ∅ ↔ ∃ τ, m.Satisfies τ := by
+  simp [Properties.Model.Possible]
+
+/-- Equivalence between model vacuity (`¬ m.Possible ∅`) and asserting any universally
+false assertion `a` (such as `assert [ !true ]` or `assert [ 1 = 0 ]`). -/
+theorem not_possible_empty_iff_asserts_false (m : Properties.Model C A D U)
+    (a : Properties.Constraint C A D U)
+    (hfalse : ∀ τ, m.Satisfies τ → ¬ a.Holds τ (m.observations τ)) :
+    ¬ m.Possible ∅ ↔ m.Asserts a :=
+  ⟨fun hvac => vacuous_asserts_all m hvac a,
+   fun hasserts ⟨τ, hsat, _⟩ => hfalse τ hsat (hasserts τ hsat)⟩
+
+-- [impl->req~behavioral-k-induction~1]
+/-- Root-attached syntactic contradiction `assert [ !true ]`. -/
+def falseAssertion (ids : Identities C U) : StateLocalConstraint C A D U where
+  contexts _ := {ids.root}
+  body := .not .truth
+
+-- [proof->req~behavioral-k-induction~1]
+theorem falseAssertion_not_holds (ids : Identities C U) (obs : StateLocalPartialObs A D C U)
+    (τ : Trace C U) (hroot : ids.root ∈ τ.live 0) :
+    ¬ (falseAssertion ids).toConstraint.Holds τ (obs.toPartial τ) :=
+  fun h => (h 0 ids.root rfl hroot).2 trivial
+
+/-- Canonical fair lifting helper for `compileModelSystem` (no assertion tester attached). -/
+private theorem compileModelSystem_canonical_lift {I : Type u} (ids : Identities C U)
+    (obs : StateLocalPartialObs A D C U)
+    (admissible : Set (Trace C U)) (Domain : Set (Trace C U))
+    (hids_dom : ∀ τ, τ ∈ Domain → τ.identities = ids)
+    (base : System B) (proj : B → TraceState C U)
+    (hbase : SoundBase admissible Domain base proj)
+    (cs : I → StateLocalConstraint C A D U)
+    {nFair : Nat}
+    (fair : Fin nFair → (B × (compileConstraints ids obs cs).Aux) → Prop)
+    (hfair_sub : ∀ idx : Fin nFair,
+      ∃ f ∈ (compileConstraints ids obs cs).fair, ∀ r, f (proj r.1) r.2 → fair idx r)
+    {τ : Trace C U} (hdom : τ ∈ Domain)
+    (hsat : (⟨admissible, obs.toPartial, Set.range (fun i => (cs i).toConstraint)⟩ :
+      Properties.Model C A D U).Satisfies τ) :
+    ∃ ρ, (compileModelSystem ids obs base proj cs).IsFairRun fair ρ ∧
+      ∀ t, proj (ρ t).1 = ofTrace τ t := by
+  classical
+  obtain ⟨hadm, hcs⟩ := hsat
+  have hids : τ.identities = ids := hids_dom τ hdom
+  obtain ⟨β, hβ, hproj⟩ := hbase.lift τ hdom hadm
+  have htrace_eq : toTrace ids (fun t => proj (β t)) = τ := by
+    cases τ with
+    | mk tids tlive tderef =>
+      have hids' : tids = ids := hids
+      subst hids'
+      have hσ : (fun t => proj (β t)) = ofTrace ⟨tids, tlive, tderef⟩ := funext hproj
+      rw [hσ]
+      rfl
+  let chosenM (ix : I × U) :=
+    Classical.choose (compileCore_canonical ids obs.checked (fun t => proj (β t))
+      ((cs ix.1).body.checkedCore true) (.closed ix.2))
+  have hspecM (ix : I × U) :=
+    Classical.choose_spec (compileCore_canonical ids obs.checked (fun t => proj (β t))
+      ((cs ix.1).body.checkedCore true) (.closed ix.2))
+  have houtM : ∀ t, (compileConstraints ids obs cs).out (proj (β t)) (fun ix => chosenM ix t) := by
+    intro t ix ⟨hctx, hlive⟩
+    have hc := hcs (cs ix.1).toConstraint ⟨ix.1, rfl⟩
+    rw [← Properties.Constraint.core_iff] at hc
+    have hctx' : ix.2 ∈ (cs ix.1).toConstraint.contexts τ t := by
+      simpa [StateLocalConstraint.toConstraint, hproj t] using hctx
+    have hlive' : ix.2 ∈ τ.live t := by
+      simpa [hproj t, ofTrace] using hlive
+    have heval := hc t ix.2 hctx' hlive'
+    rw [← htrace_eq, ← obs.checked_toObservation] at heval
+    exact ((hspecM ix).2 t).mpr heval
+  let ρ : Nat → B × (compileConstraints ids obs cs).Aux :=
+    fun t => (β t, fun ix => chosenM ix t)
+  have hrun : (compileModelSystem ids obs base proj cs).IsRun ρ :=
+    ⟨⟨hβ.1, fun ix => (hspecM ix).1.1.1, houtM 0⟩,
+     fun t => ⟨hβ.2 t, fun ix => (hspecM ix).1.1.2 t, houtM (t + 1)⟩⟩
+  refine ⟨ρ, ⟨hrun, fun idx t => ?_⟩, hproj⟩
+  obtain ⟨f, ⟨ix, g, hg, rfl⟩, himp⟩ := hfair_sub idx
+  obtain ⟨j, hj, hgj⟩ := (hspecM ix).1.2 g hg t
+  exact ⟨j, hj, himp (ρ j) hgj⟩
+
+/-- End-to-end finite-quotient `l2s` emptiness proof (`NO_RUN`): proving
+`ReachInvariant (¬ l2sBad obsProj)` on `compileModelSystem`'s `l2sSystem obsProj fair (fun _ => True)`
+proves no satisfying trace exists in `Domain`. -/
+theorem compiled_l2s_emptiness_proves_not_possible {I : Type u} [Fintype O]
+    (ids : Identities C U) (obs : StateLocalPartialObs A D C U)
+    (admissible : Set (Trace C U)) (Domain : Set (Trace C U))
+    (hids_dom : ∀ τ, τ ∈ Domain → τ.identities = ids)
+    (base : System B) (proj : B → TraceState C U)
+    (hbase : SoundBase admissible Domain base proj)
+    (cs : I → StateLocalConstraint C A D U)
+    {nFair : Nat}
+    (obsProj : (B × (compileConstraints ids obs cs).Aux) → O)
+    (fair : Fin nFair → (B × (compileConstraints ids obs cs).Aux) → Prop)
+    (hfair_sub : ∀ idx : Fin nFair,
+      ∃ f ∈ (compileConstraints ids obs cs).fair, ∀ r, f (proj r.1) r.2 → fair idx r) :
+    let ts := compileModelSystem ids obs base proj cs
+    (ts.l2sSystem obsProj fair (fun _ => True)).ReachInvariant
+      (fun st => ¬ TransitionSystem.System.l2sBad obsProj st) →
+    let m : Properties.Model C A D U :=
+      ⟨admissible, obs.toPartial, Set.range (fun i => (cs i).toConstraint)⟩
+    ¬ ∃ τ, τ ∈ Domain ∧ m.Satisfies τ := by
+  intro ts hinv m
+  rintro ⟨τ, hdom, hsat⟩
+  obtain ⟨ρ, hfair, _⟩ :=
+    compileModelSystem_canonical_lift ids obs admissible Domain hids_dom base proj hbase cs
+      fair hfair_sub hdom hsat
+  exact ts.finite_l2sSystem_emptiness_proves_noFairRun hinv ⟨ρ, hfair⟩
+
+/-- Strengthened finite-quotient `l2s` emptiness proof (`NO_RUN`) using a fair-run invariant `L`. -/
+theorem compiled_l2s_strengthened_emptiness_proves_not_possible {I : Type u} [Fintype O]
+    (ids : Identities C U) (obs : StateLocalPartialObs A D C U)
+    (admissible : Set (Trace C U)) (Domain : Set (Trace C U))
+    (hids_dom : ∀ τ, τ ∈ Domain → τ.identities = ids)
+    (base : System B) (proj : B → TraceState C U)
+    (hbase : SoundBase admissible Domain base proj)
+    (cs : I → StateLocalConstraint C A D U)
+    {nFair : Nat}
+    (obsProj : (B × (compileConstraints ids obs cs).Aux) → O)
+    (fair : Fin nFair → (B × (compileConstraints ids obs cs).Aux) → Prop)
+    (hfair_sub : ∀ idx : Fin nFair,
+      ∃ f ∈ (compileConstraints ids obs cs).fair, ∀ r, f (proj r.1) r.2 → fair idx r)
+    (L : (B × (compileConstraints ids obs cs).Aux) → Prop) :
+    let ts := compileModelSystem ids obs base proj cs
+    ts.FairInvariant fair L →
+    (ts.l2sSystemStrengthened obsProj fair (fun _ => True) L).ReachInvariant
+      (fun st => ¬ TransitionSystem.System.l2sBad obsProj st) →
+    let m : Properties.Model C A D U :=
+      ⟨admissible, obs.toPartial, Set.range (fun i => (cs i).toConstraint)⟩
+    ¬ ∃ τ, τ ∈ Domain ∧ m.Satisfies τ := by
+  intro ts hL hinv m
+  rintro ⟨τ, hdom, hsat⟩
+  obtain ⟨ρ, hfair, _⟩ :=
+    compileModelSystem_canonical_lift ids obs admissible Domain hids_dom base proj hbase cs
+      fair hfair_sub hdom hsat
+  exact ts.finite_l2sSystem_strengthened_emptiness_proves_noFairRun hL hinv ⟨ρ, hfair⟩
+
+/-- End-to-end `l2s` feasibility certification (`HAS_RUN`, valid on arbitrary, possibly
+infinite state spaces): any reachable `l2sBad` on `compileModelSystem`'s emptiness product
+(`viol := fun _ => True`) certifies a genuine satisfying infinite trace `τ ∈ Domain`. -/
+theorem compiled_l2s_feasibility_certifies_possible {I : Type u}
+    (ids : Identities C U) (obs : StateLocalPartialObs A D C U)
+    (admissible : Set (Trace C U)) (Domain : Set (Trace C U))
+    (base : System B) (proj : B → TraceState C U)
+    (hbase : ExactBase ids admissible Domain base proj)
+    (cs : I → StateLocalConstraint C A D U)
+    {nFair : Nat}
+    (obsProj : (B × (compileConstraints ids obs cs).Aux) → O)
+    (fair : Fin nFair → (B × (compileConstraints ids obs cs).Aux) → Prop)
+    (hfair_covM : ∀ f ∈ (compileConstraints ids obs cs).fair,
+      ∃ idx : Fin nFair, ∀ r, fair idx r → f (proj r.1) r.2) :
+    let ts := compileModelSystem ids obs base proj cs
+    ts.FairObsCongruence obsProj fair (fun _ => True) →
+    ∀ st, (ts.l2sSystem obsProj fair (fun _ => True)).Reachable st →
+      TransitionSystem.System.l2sBad obsProj st →
+    let m : Properties.Model C A D U :=
+      ⟨admissible, obs.toPartial, Set.range (fun i => (cs i).toConstraint)⟩
+    ∃ τ, τ ∈ Domain ∧ m.Satisfies τ := by
+  intro ts hcong st hreach hbad m
+  obtain ⟨ρ, hfair⟩ := ts.l2sSystem_emptiness_certifies_hasFairRun hcong hreach hbad
+  have hβ : base.IsRun (fun t => (ρ t).1) := ⟨hfair.1.1.1, fun t => (hfair.1.2 t).1⟩
+  obtain ⟨hdom, hadm⟩ := hbase.sound (fun t => (ρ t).1) hβ
+  let τ := toTrace ids (fun t => proj (ρ t).1)
+  refine ⟨τ, hdom, hadm, ?_⟩
+  rintro _ ⟨i, rfl⟩
+  rw [← Properties.Constraint.core_iff]
+  intro t x hctx hlive
+  have hfair_ix : (compileCore ids obs.checked ((cs i).body.checkedCore true) (.closed x)).IsFairRun
+      (fun j => proj (ρ j).1) (fun j => (ρ j).2 (i, x)) := by
+    refine ⟨⟨hfair.1.1.2.1 (i, x), fun j => (hfair.1.2 j).2.1 (i, x)⟩, fun g hg t0 => ?_⟩
+    obtain ⟨idx, hidx⟩ := hfair_covM (fun s f => g s (f (i, x))) ⟨(i, x), g, hg, rfl⟩
+    obtain ⟨j, hj, hfj⟩ := hfair.2 idx t0
+    exact ⟨j, hj, hidx (ρ j) hfj⟩
+  have hout_t : (compileConstraints ids obs cs).out (proj (ρ t).1) (ρ t).2 := by
+    cases t with
+    | zero => exact hfair.1.1.2.2
+    | succ t => exact (hfair.1.2 t).2.2
+  have hctx' : x ∈ (cs i).contexts (proj (ρ t).1) := hctx
+  have hlive' : x ∈ (proj (ρ t).1).live := hlive
+  have heval := (compileCore_exact_fair ids obs.checked (fun j => proj (ρ j).1)
+    ((cs i).body.checkedCore true) (.closed x) hfair_ix t).mp (hout_t (i, x) ⟨hctx', hlive'⟩)
+  simpa [m, τ, StateLocalConstraint.toConstraint, obs.checked_toObservation] using heval
+
+/-- Exact `l2s` reachability equivalence between compiling `assert [ !true ]`
+(`falseAssertion ids`) via `compileFairProduct` and checking `l2s` emptiness
+(`viol := fun _ => True`) directly on `compileModelSystem`, whenever root is live at
+initial states. -/
+theorem compileFairProduct_falseAssertion_reachable_bad_iff_emptiness {I : Type u}
+    (ids : Identities C U) (obs : StateLocalPartialObs A D C U)
+    (base : System B) (proj : B → TraceState C U)
+    (hroot0 : ∀ b, base.init b → ids.root ∈ (proj b).live)
+    (cs : I → StateLocalConstraint C A D U)
+    {nFair : Nat}
+    (obsProj : (B × (compileConstraints ids obs cs).Aux) → O)
+    (fair : Fin nFair → (B × (compileConstraints ids obs cs).Aux) → Prop) :
+    let tsM := compileModelSystem ids obs base proj cs
+    let tsF := compileFairProduct ids obs base proj cs (falseAssertion ids)
+    let violF := compileFairProduct_viol ids obs proj cs (falseAssertion ids)
+    (∃ st, (tsF.l2sSystem (fun r => obsProj r.1) (fun idx r => fair idx r.1) violF).Reachable st ∧
+      TransitionSystem.System.l2sBad (fun r => obsProj r.1) st) ↔
+    (∃ st, (tsM.l2sSystem obsProj fair (fun _ => True)).Reachable st ∧
+      TransitionSystem.System.l2sBad obsProj st) := by
+  intro tsM tsF violF
+  rw [tsF.l2sSystem_reachable_bad_iff_fairLasso, tsM.l2sSystem_emptiness_reachable_bad_iff]
+  constructor
+  · rintro ⟨pref, cyc, p, hpath, hclose, _, hfair⟩
+    exact ⟨pref, cyc, fun t => (p t).1,
+      ⟨hpath.1.1, fun i hi => (hpath.2 i hi).1⟩, hclose, ⟨0, Nat.zero_le _, trivial⟩, hfair⟩
+  · rintro ⟨pref, cyc, p, hpath, hclose, _, hfair⟩
+    let qA : (compileAssertionTester ids obs (falseAssertion ids)).Aux :=
+      fun _ => (PUnit.unit, PUnit.unit)
+    refine ⟨pref, cyc, fun t => (p t, qA),
+      ⟨⟨hpath.1, fun _ => ⟨trivial, trivial⟩⟩,
+       fun i hi => ⟨hpath.2 i hi, fun _ => ⟨trivial, trivial⟩⟩⟩,
+      hclose, ⟨0, Nat.zero_le _, ?_⟩, hfair⟩
+    intro hout
+    exact (hout ids.root ⟨rfl, hroot0 (p 0).1 hpath.1.1⟩).2 trivial
+
 end ModelVerification
 
 /-! ## 7. Concrete structural, scoped, and behavioral base bridges -/
@@ -1532,6 +1985,296 @@ theorem compiled_behavioral_l2s_counterexample {I : Type u} (m : Structural.Core
     base BehavioralState.state (behavioralSystem_exactBase_fixedPool m ids declared scopes)
     cs a obsProj fair hfair_covM hfair_covA hcong st hreach hbad
   exact ⟨τ, hcex⟩
+
+/-- End-to-end strengthened finite-quotient generalized Büchi `l2s` proof yielding
+`Properties.Model.Asserts` directly on `scopedBehavioralModel`, taking any fair-run
+invariant `L` (e.g., Houdini 1-inductive invariant, Spacer invariant, or previously proved
+fair-safety property). -/
+theorem compiled_behavioral_l2s_strengthened_asserts {I : Type u} [Fintype O] (m : Structural.Core k)
+    (ids : Identities (Fin k) U) (declared : Fin k → Set Modifiers.Modifier)
+    (scopes : Fin k → Option Nat)
+    (obs : StateLocalPartialObs A D (Fin k) U)
+    (cs : I → StateLocalConstraint (Fin k) A D U)
+    (a : StateLocalConstraint (Fin k) A D U)
+    {nFair : Nat}
+    (obsProj : ((BehavioralState (Fin k) U × (compileConstraints ids obs cs).Aux) ×
+      (compileAssertionTester ids obs a).Aux) → O)
+    (fair : Fin nFair → ((BehavioralState (Fin k) U × (compileConstraints ids obs cs).Aux) ×
+      (compileAssertionTester ids obs a).Aux) → Prop)
+    (hfair_sub : ∀ idx : Fin nFair,
+      (∃ f ∈ (compileConstraints ids obs cs).fair, ∀ r, f r.1.1.state r.1.2 → fair idx r) ∨
+      (∃ f ∈ (compileAssertionTester ids obs a).fair, ∀ r, f r.1.1.state r.2 → fair idx r))
+    (L : ((BehavioralState (Fin k) U × (compileConstraints ids obs cs).Aux) ×
+      (compileAssertionTester ids obs a).Aux) → Prop) :
+    let base := behavioralSystem m ids declared scopes
+    let ts := compileFairProduct ids obs base BehavioralState.state cs a
+    let viol := compileFairProduct_viol ids obs BehavioralState.state cs a
+    ts.FairInvariant fair L →
+    (ts.l2sSystemStrengthened obsProj fair viol L).ReachInvariant
+      (fun st => ¬ TransitionSystem.System.l2sBad obsProj st) →
+    (scopedBehavioralModel m ids declared scopes obs cs).Asserts a.toConstraint := by
+  intro base ts viol hL hinv τ hsat
+  exact compiled_l2s_strengthened_proves_assertion ids obs
+    (scopedBehavioralModel m ids declared scopes obs cs).admissible
+    {τ | τ.identities = ids} (fun _ h => h)
+    base BehavioralState.state (behavioralSystem_exactBase_fixedPool m ids declared scopes).toSoundBase
+    cs a obsProj fair hfair_sub L hL hinv τ hsat.1.1 hsat
+
+/-- End-to-end strengthened finite-quotient `l2s` proof directly on `scopedBehavioralModel`
+taking a previously proved state-local assertion `lemmaA` (`IsStateLocal lemmaA.body`). -/
+theorem compiled_behavioral_l2s_strengthened_by_assertion_asserts {I : Type u} [Fintype O]
+    (m : Structural.Core k)
+    (ids : Identities (Fin k) U) (declared : Fin k → Set Modifiers.Modifier)
+    (scopes : Fin k → Option Nat)
+    (obs : StateLocalPartialObs A D (Fin k) U)
+    (cs : I → StateLocalConstraint (Fin k) A D U)
+    (a : StateLocalConstraint (Fin k) A D U)
+    (lemmaA : StateLocalConstraint (Fin k) A D U)
+    (hloc : SafetyDuality.IsStateLocal lemmaA.body)
+    {nFair : Nat}
+    (obsProj : ((BehavioralState (Fin k) U × (compileConstraints ids obs cs).Aux) ×
+      (compileAssertionTester ids obs a).Aux) → O)
+    (fair : Fin nFair → ((BehavioralState (Fin k) U × (compileConstraints ids obs cs).Aux) ×
+      (compileAssertionTester ids obs a).Aux) → Prop)
+    (hfair_sub : ∀ idx : Fin nFair,
+      (∃ f ∈ (compileConstraints ids obs cs).fair, ∀ r, f r.1.1.state r.1.2 → fair idx r) ∨
+      (∃ f ∈ (compileAssertionTester ids obs a).fair, ∀ r, f r.1.1.state r.2 → fair idx r)) :
+    let base := behavioralSystem m ids declared scopes
+    let ts := compileFairProduct ids obs base BehavioralState.state cs a
+    let viol := compileFairProduct_viol ids obs BehavioralState.state cs a
+    let L := fun r : (BehavioralState (Fin k) U × (compileConstraints ids obs cs).Aux) ×
+        (compileAssertionTester ids obs a).Aux =>
+      stateLocalPred ids obs lemmaA hloc r.1.1.state
+    (scopedBehavioralModel m ids declared scopes obs cs).Asserts lemmaA.toConstraint →
+    (ts.l2sSystemStrengthened obsProj fair viol L).ReachInvariant
+      (fun st => ¬ TransitionSystem.System.l2sBad obsProj st) →
+    (scopedBehavioralModel m ids declared scopes obs cs).Asserts a.toConstraint := by
+  intro base ts viol L hlemma hinv τ hsat
+  exact compiled_l2s_strengthened_by_stateLocal_proves_assertion ids obs
+    (scopedBehavioralModel m ids declared scopes obs cs).admissible
+    {τ | τ.identities = ids} (fun _ h => h)
+    base BehavioralState.state (behavioralSystem_exactBase_fixedPool m ids declared scopes).toSoundBase
+    cs a lemmaA hloc obsProj fair hfair_sub (fun τ' _ hsat' => hlemma τ' hsat') hinv τ hsat.1.1 hsat
+
+/-- End-to-end strengthened `l2s` counterexample certification directly on `scopedBehavioralModel`
+(valid on arbitrary state spaces, without assuming `L` is an invariant). -/
+theorem compiled_behavioral_l2s_strengthened_counterexample {I : Type u} (m : Structural.Core k)
+    (ids : Identities (Fin k) U) (declared : Fin k → Set Modifiers.Modifier)
+    (scopes : Fin k → Option Nat)
+    (obs : StateLocalPartialObs A D (Fin k) U)
+    (cs : I → StateLocalConstraint (Fin k) A D U)
+    (a : StateLocalConstraint (Fin k) A D U)
+    {nFair : Nat}
+    (obsProj : ((BehavioralState (Fin k) U × (compileConstraints ids obs cs).Aux) ×
+      (compileAssertionTester ids obs a).Aux) → O)
+    (fair : Fin nFair → ((BehavioralState (Fin k) U × (compileConstraints ids obs cs).Aux) ×
+      (compileAssertionTester ids obs a).Aux) → Prop)
+    (hfair_covM : ∀ f ∈ (compileConstraints ids obs cs).fair,
+      ∃ idx : Fin nFair, ∀ r, fair idx r → f r.1.1.state r.1.2)
+    (hfair_covA : ∀ f ∈ (compileAssertionTester ids obs a).fair,
+      ∃ idx : Fin nFair, ∀ r, fair idx r → f r.1.1.state r.2)
+    (L : ((BehavioralState (Fin k) U × (compileConstraints ids obs cs).Aux) ×
+      (compileAssertionTester ids obs a).Aux) → Prop) :
+    let base := behavioralSystem m ids declared scopes
+    let ts := compileFairProduct ids obs base BehavioralState.state cs a
+    let viol := compileFairProduct_viol ids obs BehavioralState.state cs a
+    ts.FairObsCongruence obsProj fair viol →
+    ∀ st, (ts.l2sSystemStrengthened obsProj fair viol L).Reachable st →
+      TransitionSystem.System.l2sBad obsProj st →
+    ∃ τ, (scopedBehavioralModel m ids declared scopes obs cs).Counterexample a.toConstraint τ := by
+  intro base ts viol hcong st hreach hbad
+  obtain ⟨τ, _, hcex⟩ := compiled_l2s_strengthened_certifies_counterexample ids obs
+    (scopedBehavioralModel m ids declared scopes obs cs).admissible
+    {τ | τ.identities = ids}
+    base BehavioralState.state (behavioralSystem_exactBase_fixedPool m ids declared scopes)
+    cs a obsProj fair hfair_covM hfair_covA L hcong st hreach hbad
+  exact ⟨τ, hcex⟩
+
+/-- End-to-end finite-quotient `l2s` emptiness proof (`NO_RUN`) directly on
+`scopedBehavioralModel`: proves `¬ Possible ∅` and hence vacuous assertion of EVERY
+assertion `a` (backing `#218` item 1 and `#215`). -/
+theorem compiled_behavioral_l2s_emptiness_proves_not_possible {I : Type u} [Fintype O]
+    (m : Structural.Core k) (ids : Identities (Fin k) U)
+    (declared : Fin k → Set Modifiers.Modifier) (scopes : Fin k → Option Nat)
+    (obs : StateLocalPartialObs A D (Fin k) U)
+    (cs : I → StateLocalConstraint (Fin k) A D U)
+    {nFair : Nat}
+    (obsProj : (BehavioralState (Fin k) U × (compileConstraints ids obs cs).Aux) → O)
+    (fair : Fin nFair → (BehavioralState (Fin k) U × (compileConstraints ids obs cs).Aux) → Prop)
+    (hfair_sub : ∀ idx : Fin nFair,
+      ∃ f ∈ (compileConstraints ids obs cs).fair, ∀ r, f r.1.state r.2 → fair idx r) :
+    let base := behavioralSystem m ids declared scopes
+    let ts := compileModelSystem ids obs base BehavioralState.state cs
+    (ts.l2sSystem obsProj fair (fun _ => True)).ReachInvariant
+      (fun st => ¬ TransitionSystem.System.l2sBad obsProj st) →
+    ¬ (scopedBehavioralModel m ids declared scopes obs cs).Possible ∅ ∧
+    ∀ a, (scopedBehavioralModel m ids declared scopes obs cs).Asserts a := by
+  intro base ts hinv
+  have hnot : ¬ (scopedBehavioralModel m ids declared scopes obs cs).Possible ∅ := by
+    rintro ⟨τ, hsat, _⟩
+    exact compiled_l2s_emptiness_proves_not_possible ids obs
+      (scopedBehavioralModel m ids declared scopes obs cs).admissible
+      {τ | τ.identities = ids} (fun _ h => h)
+      base BehavioralState.state (behavioralSystem_exactBase_fixedPool m ids declared scopes).toSoundBase
+      cs obsProj fair hfair_sub hinv ⟨τ, hsat.1.1, hsat⟩
+  exact ⟨hnot, vacuous_asserts_all _ hnot⟩
+
+/-- Strengthened finite-quotient `l2s` emptiness proof (`NO_RUN`) directly on
+`scopedBehavioralModel`, combining invariant strengthening (`#218` item 4) and vacuity
+transfer (`#218` item 1 / `#215`). -/
+theorem compiled_behavioral_l2s_strengthened_emptiness_proves_not_possible {I : Type u} [Fintype O]
+    (m : Structural.Core k) (ids : Identities (Fin k) U)
+    (declared : Fin k → Set Modifiers.Modifier) (scopes : Fin k → Option Nat)
+    (obs : StateLocalPartialObs A D (Fin k) U)
+    (cs : I → StateLocalConstraint (Fin k) A D U)
+    {nFair : Nat}
+    (obsProj : (BehavioralState (Fin k) U × (compileConstraints ids obs cs).Aux) → O)
+    (fair : Fin nFair → (BehavioralState (Fin k) U × (compileConstraints ids obs cs).Aux) → Prop)
+    (hfair_sub : ∀ idx : Fin nFair,
+      ∃ f ∈ (compileConstraints ids obs cs).fair, ∀ r, f r.1.state r.2 → fair idx r)
+    (L : (BehavioralState (Fin k) U × (compileConstraints ids obs cs).Aux) → Prop) :
+    let base := behavioralSystem m ids declared scopes
+    let ts := compileModelSystem ids obs base BehavioralState.state cs
+    ts.FairInvariant fair L →
+    (ts.l2sSystemStrengthened obsProj fair (fun _ => True) L).ReachInvariant
+      (fun st => ¬ TransitionSystem.System.l2sBad obsProj st) →
+    ¬ (scopedBehavioralModel m ids declared scopes obs cs).Possible ∅ ∧
+    ∀ a, (scopedBehavioralModel m ids declared scopes obs cs).Asserts a := by
+  intro base ts hL hinv
+  have hnot : ¬ (scopedBehavioralModel m ids declared scopes obs cs).Possible ∅ := by
+    rintro ⟨τ, hsat, _⟩
+    exact compiled_l2s_strengthened_emptiness_proves_not_possible ids obs
+      (scopedBehavioralModel m ids declared scopes obs cs).admissible
+      {τ | τ.identities = ids} (fun _ h => h)
+      base BehavioralState.state (behavioralSystem_exactBase_fixedPool m ids declared scopes).toSoundBase
+      cs obsProj fair hfair_sub L hL hinv ⟨τ, hsat.1.1, hsat⟩
+  exact ⟨hnot, vacuous_asserts_all _ hnot⟩
+
+/-- End-to-end `l2s` feasibility certification (`HAS_RUN`, valid on arbitrary, possibly
+infinite state spaces — backing `#185` and `#217`): a certified fair lasso of
+`l2sSystem obsProj fair (fun _ => True)` certifies `(scopedBehavioralModel ...).Possible ∅`. -/
+theorem compiled_behavioral_l2s_feasibility_certifies_possible {I : Type u} (m : Structural.Core k)
+    (ids : Identities (Fin k) U) (declared : Fin k → Set Modifiers.Modifier)
+    (scopes : Fin k → Option Nat)
+    (obs : StateLocalPartialObs A D (Fin k) U)
+    (cs : I → StateLocalConstraint (Fin k) A D U)
+    {nFair : Nat}
+    (obsProj : (BehavioralState (Fin k) U × (compileConstraints ids obs cs).Aux) → O)
+    (fair : Fin nFair → (BehavioralState (Fin k) U × (compileConstraints ids obs cs).Aux) → Prop)
+    (hfair_covM : ∀ f ∈ (compileConstraints ids obs cs).fair,
+      ∃ idx : Fin nFair, ∀ r, fair idx r → f r.1.state r.2) :
+    let base := behavioralSystem m ids declared scopes
+    let ts := compileModelSystem ids obs base BehavioralState.state cs
+    ts.FairObsCongruence obsProj fair (fun _ => True) →
+    ∀ st, (ts.l2sSystem obsProj fair (fun _ => True)).Reachable st →
+      TransitionSystem.System.l2sBad obsProj st →
+    (scopedBehavioralModel m ids declared scopes obs cs).Possible ∅ := by
+  intro base ts hcong st hreach hbad
+  obtain ⟨τ, _, hsat⟩ := compiled_l2s_feasibility_certifies_possible ids obs
+    (scopedBehavioralModel m ids declared scopes obs cs).admissible
+    {τ | τ.identities = ids}
+    base BehavioralState.state (behavioralSystem_exactBase_fixedPool m ids declared scopes)
+    cs obsProj fair hfair_covM hcong st hreach hbad
+  exact ⟨τ, hsat, fun _ hc => hc.elim⟩
+
+-- [impl->req~behavioral-k-induction~1]
+/-- Root-attached arithmetic contradiction `assert [ 1 = 0 ]` over `PrimitiveExpression.Atom`. -/
+def falseIntAssertion (ids : Identities (Fin k) U) :
+    StateLocalConstraint (Fin k) (PrimitiveExpression.Atom (Fin k)) (CollectionExpr (Fin k)) U where
+  contexts _ := {ids.root}
+  body := .atom (.integerEqual (.literal 1) (.literal 0))
+
+-- [proof->req~behavioral-k-induction~1]
+/-- Equivalence between model vacuity (`¬ Possible ∅`) and asserting `assert [ !true ]`
+directly on `scopedBehavioralModel`. -/
+theorem scopedBehavioralModel_not_possible_iff_asserts_false {I : Type u}
+    (m : Structural.Core k) (ids : Identities (Fin k) U)
+    (declared : Fin k → Set Modifiers.Modifier) (scopes : Fin k → Option Nat)
+    (obs : StateLocalPartialObs A D (Fin k) U)
+    (cs : I → StateLocalConstraint (Fin k) A D U) :
+    ¬ (scopedBehavioralModel m ids declared scopes obs cs).Possible ∅ ↔
+    (scopedBehavioralModel m ids declared scopes obs cs).Asserts (falseAssertion ids).toConstraint := by
+  refine not_possible_empty_iff_asserts_false _ _ fun τ hsat => ?_
+  have hroot : ids.root ∈ τ.live 0 := by
+    have hids := hsat.1.1
+    have hv := hsat.1.2.2.1.root_live 0
+    rw [hids] at hv
+    exact hv
+  exact falseAssertion_not_holds ids obs τ hroot
+
+/-- Equivalence between model vacuity (`¬ Possible ∅`) and asserting `assert [ 1 = 0 ]`
+directly on `scopedBehavioralModel` under `StateLocalPartialObs.primitives`. -/
+theorem scopedBehavioralModel_not_possible_iff_asserts_one_eq_zero {I : Type u}
+    (m : Structural.Core k) (ids : Identities (Fin k) U)
+    (declared : Fin k → Set Modifiers.Modifier) (scopes : Fin k → Option Nat)
+    (ints : Constraints.IntegerRealization U)
+    (cs : I → StateLocalConstraint (Fin k) (PrimitiveExpression.Atom (Fin k)) (CollectionExpr (Fin k)) U) :
+    let obs := StateLocalPartialObs.primitives m ids ints
+    ¬ (scopedBehavioralModel m ids declared scopes obs cs).Possible ∅ ↔
+    (scopedBehavioralModel m ids declared scopes obs cs).Asserts (falseIntAssertion ids).toConstraint := by
+  intro obs
+  refine not_possible_empty_iff_asserts_false _ _ fun τ hsat hholds => ?_
+  have hroot : ids.root ∈ τ.live 0 := by
+    have hids := hsat.1.1
+    have hv := hsat.1.2.2.1.root_live 0
+    rw [hids] at hv
+    exact hv
+  have h0 := hholds 0 ids.root rfl hroot
+  have htr : ((1 : Int) = 0) := by
+    simpa [scopedBehavioralModel, falseIntAssertion, StateLocalConstraint.toConstraint, obs,
+      StateLocalPartialObs.primitives, StateLocalPartialObs.toPartial,
+      PartialObservation.canonical, PartialObservation.complete,
+      Formula.Satisfies, Formula.denote, polarity,
+      PrimitiveExpression.Atom.eval, PrimitiveExpression.integer,
+      PrimitiveExpression.integerValue, Constraints.lift₂] using h0.2
+  omega
+
+/-- Exact `l2s` reachability equivalence between compiling `assert [ 1 = 0 ]`
+(`falseIntAssertion ids`) via `compileFairProduct` and checking `l2s` emptiness
+(`viol := fun _ => True`) directly on `compileModelSystem` over `behavioralSystem`. -/
+theorem compileFairProduct_falseIntAssertion_reachable_bad_iff_emptiness {I : Type u}
+    (m : Structural.Core k) (ids : Identities (Fin k) U)
+    (declared : Fin k → Set Modifiers.Modifier) (scopes : Fin k → Option Nat)
+    (ints : Constraints.IntegerRealization U)
+    (cs : I → StateLocalConstraint (Fin k) (PrimitiveExpression.Atom (Fin k)) (CollectionExpr (Fin k)) U)
+    {nFair : Nat}
+    (obsProj : (BehavioralState (Fin k) U ×
+      (compileConstraints ids (StateLocalPartialObs.primitives m ids ints) cs).Aux) → O)
+    (fair : Fin nFair → (BehavioralState (Fin k) U ×
+      (compileConstraints ids (StateLocalPartialObs.primitives m ids ints) cs).Aux) → Prop) :
+    let obs := StateLocalPartialObs.primitives m ids ints
+    let base := behavioralSystem m ids declared scopes
+    let tsM := compileModelSystem ids obs base BehavioralState.state cs
+    let tsF := compileFairProduct ids obs base BehavioralState.state cs (falseIntAssertion ids)
+    let violF := compileFairProduct_viol ids obs BehavioralState.state cs (falseIntAssertion ids)
+    (∃ st, (tsF.l2sSystem (fun r => obsProj r.1) (fun idx r => fair idx r.1) violF).Reachable st ∧
+      TransitionSystem.System.l2sBad (fun r => obsProj r.1) st) ↔
+    (∃ st, (tsM.l2sSystem obsProj fair (fun _ => True)).Reachable st ∧
+      TransitionSystem.System.l2sBad obsProj st) := by
+  intro obs base tsM tsF violF
+  rw [tsF.l2sSystem_reachable_bad_iff_fairLasso, tsM.l2sSystem_emptiness_reachable_bad_iff]
+  constructor
+  · rintro ⟨pref, cyc, p, hpath, hclose, _, hfair⟩
+    exact ⟨pref, cyc, fun t => (p t).1,
+      ⟨hpath.1.1, fun i hi => (hpath.2 i hi).1⟩, hclose, ⟨0, Nat.zero_le _, trivial⟩, hfair⟩
+  · rintro ⟨pref, cyc, p, hpath, hclose, _, hfair⟩
+    let qA : (compileAssertionTester ids obs (falseIntAssertion ids)).Aux :=
+      fun _ => (PUnit.unit, PUnit.unit)
+    refine ⟨pref, cyc, fun t => (p t, qA),
+      ⟨⟨hpath.1, fun _ => ⟨trivial, trivial⟩⟩,
+       fun i hi => ⟨hpath.2 i hi, fun _ => ⟨trivial, trivial⟩⟩⟩,
+      hclose, ⟨0, Nat.zero_le _, ?_⟩, hfair⟩
+    intro hout
+    have hroot : ids.root ∈ (p 0).1.state.live := hpath.1.1.2.2.1.1
+    have h0 := hout ids.root ⟨rfl, hroot⟩
+    have heq : ((1 : Int) = 0) := by
+      simpa [falseIntAssertion, compileAssertionTester, compileCore, CoreTester.forallFamily,
+        CoreTester.and, CoreTester.ofPred, Formula.checkedCore, Formula.domainFormula,
+        Formula.normalize, Formula.lower, Core.mapAtoms, obs,
+        StateLocalPartialObs.primitives, StateLocalPartialObs.checked,
+        PrimitiveExpression.Atom.eval, PrimitiveExpression.integer,
+        PrimitiveExpression.integerValue, Constraints.lift₂] using h0.2
+    omega
 
 end ConcreteBases
 

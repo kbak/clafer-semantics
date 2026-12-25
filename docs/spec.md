@@ -1259,11 +1259,21 @@ meanings:
   with finite-state completeness, and suffix-certified infinite-run
   counterexamples (via left-totality or closed lassos) rather than unextended
   BMC prefixes.
-- **Generalized Büchi `l2s` and capture extensions:** formalize the Biere `l2s`
-  product machine with fair-lasso certification on arbitrary state spaces and
-  finite-quotient proof soundness, together with 1-step observable predecessor
-  history for captured `previous` and registered 1-step edge latches for
-  captured `next`.
+- **Generalized Büchi `l2s`, strengthening, emptiness, and capture extensions:**
+  formalize the Biere `l2s` product machine with fair-lasso certification on
+  arbitrary state spaces and finite-quotient proof soundness; formalize
+  invariant/lemma strengthening (`System.restrict`, `FairInvariant`,
+  `l2sSavedOk`, `l2sSystemStrengthened`) preserving fair runs for fair-run
+  invariants and `FairObsCongruence` / `ObsCongruence` for `obs`-respecting
+  lemmas, certifying counterexamples without requiring `L` to be invariant, and
+  lifting proved system invariants and state-local assertions to
+  `scopedBehavioralModel`; formalize unbounded fair-run feasibility
+  (`HasFairRun`, `HasFairLasso`), `l2s` emptiness (`viol := fun _ => True`,
+  `HAS_RUN` on arbitrary state spaces and `NO_RUN` on `[Fintype O]`), vacuity
+  transfer (`vacuous_asserts_all`: `¬ Possible ∅ → ∀ a, Asserts a`), and exact
+  equivalence with `assert [ !true ]` / `assert [ 1 = 0 ]`; together with
+  1-step observable predecessor history for captured `previous` and registered
+  1-step edge latches for captured `next`.
 - **Traces, T1 scopes, and modifiers:** bridge `Trace.Valid`,
   `Structural.Valid`, and `Modifiers.Holds` to transition-system runs over a
   fixed identity pool, proving exact equivalence between optional T1 trace-wide
@@ -1286,11 +1296,15 @@ meanings:
 - **Kernel-checked witnesses:** cover unbounded counters, simple-path and
   absent-slot congruence, T1 replacement vs. reappearance, unbounded primitive
   `Int` scopes, dead-end BMC prefixes, relaxed until stuttering, syntactic
-  `F → True` unsoundness under `one`, finite vs. infinite `l2s`, captured
-  `previous`/`next` regressions, multi-step scenario impossibility, compiled
-  1-step guarded safety over `scopedBehavioralModel` with strict `extract`
-  definedness and T2 signed cancellation, and the infinite-state countdown
-  boundary.
+  `F → True` unsoundness under `one`, finite vs. infinite `l2s`, strengthened
+  `l2s` proofs and infinite-state counterexample certification, non-`obs`-respecting
+  and non-invariant `l2s` strengthening boundaries, unbounded `l2s` emptiness
+  (`NO_RUN`) with vacuity transfer and `assert [ 1 = 0 ]` equivalence,
+  infinite-state `HAS_RUN` feasibility and the infinite-state emptiness
+  boundary, captured `previous`/`next` regressions, multi-step scenario
+  impossibility, compiled 1-step guarded safety over `scopedBehavioralModel`
+  with strict `extract` definedness and T2 signed cancellation, and the
+  infinite-state countdown boundary.
 - **Temporal per-parent capacity bounds, slot-pool restriction, and single-leaf
   quotient:** formalize per-parent `EverLiveUnder` bounds under T1 `WithinScope`
   and fixed-parent `Identities`—static `final`-chain capacity
