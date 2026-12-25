@@ -965,6 +965,68 @@ def check_behavioral_k_induction(command, environment, out):
     run_slice(BEHAVIORAL_K_INDUCTION_SPEC, command, environment, out)
 
 
+BEHAVIORAL_QUANTIFIER_PRUNING_SPEC = SliceSpec(
+    name='behavioral_quantifier_pruning',
+    label='Clafer/Behavioral/QuantifierPruning D3 strict-definedness dead-pair pruning, static singleton inequality and symmetric-pair folding',
+    directory='Clafer/Behavioral/QuantifierPruning',
+    modules=(
+        'QuantifierPruning.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'undefined_satisfies_neither',
+        'res_imp_defined_iff',
+        'res_and_defined_iff',
+        'res_or_defined_iff',
+        'imp_false_short_circuit_of_defined',
+        'imp_false_undef_diverges',
+        'and_false_short_circuit_of_defined',
+        'and_false_undef_diverges',
+        'or_true_short_circuit_of_defined',
+        'or_true_undef_diverges',
+        'static_singleton_ne_of_nonempty',
+        'optional_both_empty_eq_true',
+        'all_disj_symm_fold',
+        'all_non_disj_symm_fold',
+        'some_disj_symm_fold',
+        'some_non_disj_symm_fold',
+        'no_disj_symm_fold',
+        'no_non_disj_symm_fold',
+        'count_disj_symm_even',
+        'one_lone_disj_fold_diverges',
+        'defined_asymm_fold_diverges',
+        'round_mul10_comm',
+        'round_mul10_non_assoc_and_fold_diverges',
+        'candidate_dead_branch_sound',
+        'observations',
+    ),
+    expected=[1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    mutated=[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    mutation_file='Clafer/Behavioral/QuantifierPruning/Candidate.bend',
+    mutation_before='def guard_dead_branch_defined() -> Bool:\n  True{}',
+    mutation_after='def guard_dead_branch_defined() -> Bool:\n  False{}',
+    mutation_location='candidate_dead_branch_sound',
+    lean_oracle='tests/bend_behavioral_quantifier_pruning_comparison.lean',
+    mutant_files=(
+        'QuantifierPruning.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{QuantifierPruning,QuantifierPruningExamples}',
+)
+
+
+# [utest->req~behavioral-reference-atoms~1]
+# [utest->req~behavioral-formula-denotation~1]
+def check_behavioral_quantifier_pruning(command, environment, out):
+    run_slice(BEHAVIORAL_QUANTIFIER_PRUNING_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
@@ -982,6 +1044,7 @@ SLICES = (
     check_behavioral_guarded_safety,
     check_behavioral_capacity_bounds,
     check_behavioral_k_induction,
+    check_behavioral_quantifier_pruning,
 )
 
 

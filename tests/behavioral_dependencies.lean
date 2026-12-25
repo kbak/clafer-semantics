@@ -45,6 +45,11 @@ run_cmd do
 #check Clafer.Behavioral.Formula.total_agrees
 #check Clafer.Behavioral.Formula.letSet_next_of_stable
 #check Clafer.Behavioral.Formula.letSet_undefined_neither
+#check Clafer.Behavioral.QuantifierPruning.implies_shortCircuit_satisfies_iff_defined
+#check Clafer.Behavioral.QuantifierPruning.static_singleton_eq_iff_both_empty
+#check Clafer.Behavioral.QuantifierPruning.quant_all_disj_symm_fold_satisfies
+#check Clafer.Behavioral.QuantifierPruning.one_disj_symm_always_false
+#check Clafer.Behavioral.QuantifierPruning.roundMul10_swap_asymm
 #check Clafer.Behavioral.Formula.satisfies_iff_lowered
 #check Clafer.Behavioral.StaticObservation.signed_atom_agrees
 #check Clafer.Behavioral.Initializers.Legacy.default_rejected
