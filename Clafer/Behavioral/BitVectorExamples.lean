@@ -94,6 +94,16 @@ theorem smtlib2_overshift_witnesses :
     Binary.ashr.apply 0b0111#4 4#4 = some 0#4 := by
   decide
 
+theorem in_range_shift_witnesses :
+    Binary.shl.apply 0b1010#4 1#4 = some 0b0100#4 ∧
+    Binary.lshr.apply 0b1010#4 1#4 = some 0b0101#4 ∧
+    Binary.ashr.apply 0b1010#4 1#4 = some 0b1101#4 ∧
+    Binary.ashr.apply 0b0110#4 1#4 = some 0b0011#4 ∧
+    Binary.shl.apply 0b1010#4 2#4 = some 0b1000#4 ∧
+    Binary.lshr.apply 0b1010#4 2#4 = some 0b0010#4 ∧
+    Binary.ashr.apply 0b1010#4 2#4 = some 0b1110#4 := by
+  decide
+
 /-! ## 3. D3 div/rem by zero vs. SMT-LIB2 total semantics and `INT_MIN / -1` -/
 
 -- [utest->req~behavioral-reference-atoms~1]
@@ -160,6 +170,25 @@ theorem width_changing_and_conversions :
     toUInt 0xF#4 = 15 ∧
     toSInt 0xF#4 = -1 ∧
     ofInt 4 20 = 4#4 := by
+  decide
+
+theorem width_checked_and_eval_witnesses :
+    sliceChecked 5 2 0b10110100#8 = some 0b1101#4 ∧
+    sliceChecked 2 5 0b10110100#8 = none ∧
+    sliceChecked 8 0 0b10110100#8 = none ∧
+    zextChecked 8 0xF#4 = some 0x0F#8 ∧
+    zextChecked 2 0xF#4 = none ∧
+    sextChecked 8 0xF#4 = some 0xFF#8 ∧
+    sextChecked 8 0#0 = none ∧
+    sliceEval 5 2 (none : Option (BitVec 8)) = none ∧
+    concatEval (some 0xA#4) (some 0x5#4) = some 0xA5#8 ∧
+    concatEval (none : Option (BitVec 4)) (some 0x5#4) = none ∧
+    zextEval 8 (some 0xF#4) = some 0x0F#8 ∧
+    sextEval 8 (none : Option (BitVec 4)) = none ∧
+    toUIntEval (some 0xF#4) = some 15 ∧
+    toSIntEval (some 0xF#4) = some (-1) ∧
+    ofIntEval 4 (some 20) = some 4#4 ∧
+    ofIntEval 4 none = none := by
   decide
 
 theorem literalFits_bv4_boundaries :

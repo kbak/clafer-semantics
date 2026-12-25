@@ -11,10 +11,10 @@ def bit(b: Bool) -> Nat:
 # `tests/bend_behavioral_bitvector_comparison.lean` (#442).
 # [utest->req~behavioral-reference-atoms~1]
 def main() -> List<&2, Nat>:
-  [ bit(Ex.obs_extract_empty_vs_int_coerce()),
-    bit(Ex.obs_extract_singleton_and_pair()),
+  [ bit(Candidate.obs_candidate_extract_empty_vs_int_coerce()),
+    bit(Candidate.obs_candidate_extract_singleton_and_pair()),
     bit(Ex.obs_wrapping_and_bitwise()),
-    bit(Ex.obs_smtlib2_overshifts()),
+    bit(Bool.and(Ex.obs_smtlib2_overshifts(), Ex.obs_in_range_shifts())),
     bit(Candidate.obs_candidate_udiv_zero_vs_smt()),
     bit(Ex.obs_other_div_rem_zero_none()),
     bit(Ex.obs_signed_div_rem_and_int_min()),

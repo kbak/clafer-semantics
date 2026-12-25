@@ -5,16 +5,6 @@ import ./BitVector.bend as BV
 # Concrete fixed-width bitvector witnesses (#442, chocosolver#196).
 
 # [impl->req~behavioral-reference-atoms~1]
-def obs_extract_empty_vs_int_coerce() -> Bool:
-  Bool.and(
-    BV.maybe_bv4_eq(BV.bv4_extract(Nil{}), None{}),
-    IntLib.int_eq(BV.int_coerce(Nil{}), IntLib.zero()))
-
-def obs_extract_singleton_and_pair() -> Bool:
-  Bool.and(
-    BV.maybe_bv4_eq(BV.bv4_extract([BV.of_nat(5n)]), Some{BV.of_nat(5n)}),
-    BV.maybe_bv4_eq(BV.bv4_extract([BV.of_nat(1n), BV.of_nat(2n)]), None{}))
-
 def obs_wrapping_and_bitwise() -> Bool:
   Bool.and(
     Bool.and(
@@ -36,6 +26,21 @@ def obs_smtlib2_overshifts() -> Bool:
     Bool.and(
       BV.bv4_eq(BV.bv4_ashr(BV.of_nat(11n), 4n), BV.all_ones()),
       BV.bv4_eq(BV.bv4_ashr(BV.of_nat(7n), 4n), BV.zero())))
+
+def obs_in_range_shifts() -> Bool:
+  Bool.and(
+    Bool.and(
+      BV.bv4_eq(BV.bv4_shl(BV.of_nat(10n), 1n), BV.of_nat(4n)),
+      BV.bv4_eq(BV.bv4_lshr(BV.of_nat(10n), 1n), BV.of_nat(5n))),
+    Bool.and(
+      Bool.and(
+        BV.bv4_eq(BV.bv4_ashr(BV.of_nat(10n), 1n), BV.of_nat(13n)),
+        BV.bv4_eq(BV.bv4_ashr(BV.of_nat(6n), 1n), BV.of_nat(3n))),
+      Bool.and(
+        BV.bv4_eq(BV.bv4_shl(BV.of_nat(10n), 2n), BV.of_nat(8n)),
+        Bool.and(
+          BV.bv4_eq(BV.bv4_lshr(BV.of_nat(10n), 2n), BV.of_nat(2n)),
+          BV.bv4_eq(BV.bv4_ashr(BV.of_nat(10n), 2n), BV.of_nat(14n))))))
 
 def obs_other_div_rem_zero_none() -> Bool:
   Bool.and(

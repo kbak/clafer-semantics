@@ -24,7 +24,7 @@ T8/T10/T11 denote temporal errata.
 | Resolved navigation; B06/B08 | `StructuralBinding.Resolution.ofRoles` derives endpoint typing from declaration roles and valid states. Every support vertex/map occurrence is retained. `coherent` compares full links for repeated identities. | C6 inserts implicit dref once and supplies endpoint roles; unresolved name-search order remains separate. |
 | Captured variables, this and quantification; B07–B08 | `Structural.observed` supplies inherited current relations to the accepted D1 set evaluator. `CapturedStatic.agrees` covers every static constructor on singleton-compatible environments with live this. Quantifiers evaluate their domain before pushing singleton identities. | C6 supplies resolved lexical metadata and runtime typing. Stored sets/absent identities are not automatically static-admissible. |
 | Primitive observations; B31 | `PrimitiveExpression` composes strict extraction, finite-set coercion, cardinality, scalar operations, extrema and indexed folds. `finite_reference_operand` derives definedness from finite captured heads and target-domain typing. | C8 proves bounded-backend correspondence with nonzero divisors and sufficient ranges for every intermediate value. |
-| Fixed-width bitvectors (`bv<w>`, `w ≥ 1`) | [`BitVector`](../Clafer/Behavioral/BitVector.lean) supplies `Realization w U`, D3 strict exact-singleton extraction (no empty-to-0 coercion), modular wrapping arithmetic, bitwise/shift/rotate operators, D3 strict partial div/rem at zero, unsigned/signed comparisons, `slice`/`concat`/`zext`/`sext`, integer conversions (`literalFits`), wrapping folds (`Fold.evalBV`) and unsigned extrema (`Extreme.selectBV`). | Backends (`chocosolver/z3` `BitVec`, `NumericEncoding`, `ExpressionEncoder`) must guard zero divisors explicitly rather than exposing SMT-LIB2 total `bvudiv`/`bvsdiv`, and must preserve exact-singleton extraction and modulo-`w` unsigned rotate semantics. |
+| Fixed-width bitvectors (`bv<w>`, `w ≥ 1`) | [`BitVector`](../Clafer/Behavioral/BitVector.lean) supplies `Realization w U`, strict exact-singleton extraction (matching [D3](behavioral-profile.md#decisions-requiring-contract-review) strict partiality and historical `IntegerRealization.extract`, without behavioral integer-set empty-to-0 coercion adopted under [D3](behavioral-profile.md#decisions-requiring-contract-review)/[S11](#source-dispositions-and-downstream-obligations)), modular wrapping arithmetic, bitwise/shift/rotate operators, [D3](behavioral-profile.md#decisions-requiring-contract-review) strict partial div/rem at zero, unsigned/signed comparisons, width-guarded `sliceChecked`/`zextChecked`/`sextChecked` and strict `Option` evaluation helpers alongside `slice`/`concat`/`zext`/`sext`, integer conversions (`literalFits`), wrapping folds (`Fold.evalBV`) and unsigned extrema (`Extreme.selectBV`). | Backends (`chocosolver/z3` `BitVec`, `NumericEncoding`, `ExpressionEncoder`) must guard zero divisors explicitly rather than exposing SMT-LIB2 total `bvudiv`/`bvurem`/`bvsdiv`/`bvsrem`, enforce `ValidSlice`/`ValidExtend` width bounds, and preserve exact-singleton extraction and modulo-`w` unsigned rotate semantics. |
 | Partial temporal atoms; B08/B31 | `PartialObservation`, `Formula.Defined` and `Satisfies` keep strict definedness separate from signed truth. `StaticObservation` embeds typed static expressions; the primitive adapter embeds the new arithmetic grammar. | Lasso/encoding tasks must preserve the original formula's definedness as well as signed truth. |
 | Declaration initializers; B32 | The [initializer contract](behavioral-initializers.md) supplies every-live aggregate `=` and classified hard `:=`, preserving original RHS environments and independent declaration guards. | C6/C7 retain resolved provenance, admission certificates and static-first temporal classification; unsupported forms have explicit diagnostics. |
 
@@ -251,19 +251,25 @@ carrier `BitVec w` is canonically finite via `equivFin : BitVec w ≃ Fin (2 ^ w
 (`instFintypeBitVec`, `card_bitVec : Fintype.card (BitVec w) = 2 ^ w`), and every
 realized domain `Realization.domain` is automatically finite (`domain_finite`).
 
-- **D3 strict scalar extraction (contrasting with S11 integer coercion):**
+- **Strict exact-singleton scalar extraction (contrasting with behavioral integer-set coercion):**
+  Matching [D3](behavioral-profile.md#decisions-requiring-contract-review)
+  strict partiality and historical `IntegerRealization.extract`,
   `Realization.extract` returns `some bv` iff `S = {R.encode bv}` (`extract_eq_some_iff`),
   and `none` on empty `∅`, multi-element collections, or off-domain objects
-  (`extract_empty`, `extract_multiple`, `extract_wrong_domain`). Unlike S11
-  behavioral integer coercion (`IntegerObservation.coerce`), bitvectors have
-  **no** empty-to-zero coercion and no multi-element sum coercion
-  (`extract_empty_contrasts_integer_coerce`, `extract_pair_contrasts_integer_coerce`).
+  (`extract_empty`, `extract_multiple`, `extract_wrong_domain`). Unlike
+  behavioral integer-set coercion (`IntegerObservation.coerce`) adopted for
+  mathematical integers under
+  [D3](behavioral-profile.md#decisions-requiring-contract-review)/[S11](#source-dispositions-and-downstream-obligations),
+  bitvectors have **no** empty-to-zero coercion and no multi-element sum
+  coercion (`extract_empty_contrasts_integer_coerce`,
+  `extract_pair_contrasts_integer_coerce`).
 - **Modular wrapping arithmetic, bitwise ops, shifts, and rotates:**
   `Binary.apply` and `Unary.apply` define same-width wrapping `+`, `-`, `*`,
   unary `-`, bitwise `~`, `&`, `|`, `^`, total SMT-LIB2 shifts `shl`, `lshr`,
   `ashr` (where `w ≤ y.toNat` yields `0#w` for `shl`/`lshr` and `0#w` or
   `~~~(0#w)` according to `x.msb` for `ashr`: `shl_ge_width`, `lshr_ge_width`,
-  `ashr_ge_width`), and modulo-`w` rotates `rotl`/`rotr` (`rotlNat_mod`,
+  `ashr_ge_width`, and `ashr_msb`/`ashr_apply_msb` preserve `x.msb` for every
+  shift count), and modulo-`w` rotates `rotl`/`rotr` (`rotlNat_mod`,
   `rotrNat_rotlNat`, `rotlNat_rotrNat`, `rotrNat_eq_rotlNat_sub`).
   - **Non-power-of-2 negative-count rotate boundary:** because `rotl`/`rotr`
     reduce the unsigned count `y.toNat` modulo `w`, `rotl x (-1#w) = rotr x 1#w`
@@ -272,27 +278,37 @@ realized domain `Realization.domain` is automatically finite (`domain_finite`).
     widths: on `bv6`, `(-1#6).toNat = 63` and `63 mod 6 = 3 ≠ 5`, so
     `rotl 0b100001#6 (-1#6) = some 0b001100#6 ≠ some 0b110000#6 = rotr 0b100001#6 1#6`
     (`rotl_negOne_bv6_boundary`).
-- **D3 strict division and remainder at zero divisor (contrasting with SMT-LIB2):**
+- **[D3](behavioral-profile.md#decisions-requiring-contract-review) strict division and remainder at zero divisor (contrasting with SMT-LIB2):**
   `Binary.defined_iff` characterizes definedness: `udiv`, `urem`, `sdiv`, and
   `srem` return `none` whenever `y = 0#w` (`udiv_zero`, `urem_zero`, `sdiv_zero`,
   `srem_zero`) and propagate missing operands strictly (`Binary.missing_left`,
   `Binary.missing_right`). This deliberately departs from SMT-LIB2 total
-  `bvudiv` (`allOnes w` at `0#w`) and `bvsdiv` (`1#w` or `allOnes w` at `0#w`),
-  while agreeing on all nonzero divisors (`udiv_vs_smtUDiv`, `sdiv_vs_smtSDiv`,
-  `udiv_urem_identity`, `sdiv_srem_identity`, `srem_toInt`). Signed division
-  `INT_MIN / -1` is **defined** for every `w ≥ 1` and wraps to `INT_MIN` with
-  remainder `0#w` (`sdiv_intMin_negOne`).
+  `bvudiv` (`allOnes w` at `0#w`), `bvsdiv` (`1#w` or `allOnes w` at `0#w`),
+  and `bvurem`/`bvsrem` (`x` at `0#w`), while agreeing on all nonzero divisors
+  (`udiv_vs_smtUDiv`, `sdiv_vs_smtSDiv`, `urem_vs_smtURem`, `srem_vs_smtSRem`,
+  `udiv_urem_identity`, `sdiv_srem_identity`, `sdiv_eq_ofInt_tdiv`,
+  `sdiv_toInt`, `srem_toInt`). Signed division `INT_MIN / -1` is **defined**
+  for every `w ≥ 1` and wraps to `INT_MIN` with remainder `0#w`
+  (`sdiv_intMin_negOne`).
 - **Comparisons, width-changing operations, and integer conversions:**
   `Compare` provides strict partial unsigned (`ult`/`ule`/`ugt`/`uge`) and signed
   (`slt`/`sle`/`sgt`/`sge`) comparisons agreeing with `toNat` and `toInt`
   (`Compare.defined_iff`, `Compare.ult_iff`, `Compare.slt_iff`).
   `slice`, `concat`, `zext`, `sext`, `toUInt`, `toSInt`, `ofInt`, and
-  `literalFits` (`-(2 ^ (w - 1)) ≤ v ∧ v < 2 ^ w`) satisfy bit-exact extraction
-  and split/recombine laws (`slice_getElem`, `toUInt_concat`, `slice_concat_low`,
-  `slice_concat_high`, `concat_slice_split`), extension preservation
-  (`zext_toUInt`, `sext_toSInt`), and exact round-trip / wrapping laws
-  (`ofInt_toUInt`, `ofInt_toSInt`, `toUInt_ofInt_of_lt`, `toSInt_ofInt_of_range`,
-  `literalFits_exact`, `ofInt_wrap`).
+  `literalFits` (`-(2 ^ (w - 1)) ≤ v ∧ v < 2 ^ w`) are accompanied by width
+  guards `ValidSlice` (`lo ≤ hi < w`) and `ValidExtend` (`1 ≤ w ≤ w'`),
+  checked wrappers `sliceChecked`, `zextChecked`, `sextChecked`, and strict
+  `Option`-lifted helpers `sliceEval`, `concatEval`, `zextEval`, `sextEval`,
+  `toUIntEval`, `toSIntEval`, `ofIntEval` (`sliceChecked_defined_iff`,
+  `zextChecked_defined_iff`, `sextChecked_defined_iff`, `sliceEval_defined_iff`,
+  `concatEval_defined_iff`, `zextEval_defined_iff`, `sextEval_defined_iff`,
+  `toUIntEval_defined_iff`, `toSIntEval_defined_iff`, `ofIntEval_defined_iff`).
+  They satisfy bit-exact extraction and split/recombine laws (`slice_getElem`,
+  `toUInt_concat`, `slice_concat_low`, `slice_concat_high`, `concat_slice_split`),
+  extension preservation (`zext_toUInt`, `sext_toSInt`), and exact biconditional
+  round-trip / wrapping laws (`ofInt_toUInt`, `ofInt_toSInt`,
+  `toUInt_ofInt_of_lt`, `toSInt_ofInt_of_range`, `literalFits_exact`,
+  `ofInt_wrap`).
 - **Wrapping aggregates and unsigned extrema:**
   `Fold.evalBV` evaluates wrapping occurrence-indexed `sum` (identity `0#w`) and
   `product` (identity `1#w`) over finite index sets with strict definedness on
@@ -300,8 +316,8 @@ realized domain `Realization.domain` is automatically finite (`domain_finite`).
   `finsetProd_eq_ofNat_prod`). `Extreme.selectBV` selects the unique unsigned
   minimum or maximum object on any nonempty subset of `R.domain`
   (`selectBV_defined_iff`, `selectBV_singleton`) and returns `some ∅` on empty
-  sets, whose strict bitvector extraction yields `none` (`empty_extremeBV_operand`)
-  rather than `0`.
+  sets, whose strict exact-singleton bitvector extraction yields `none`
+  (`empty_extremeBV_operand`) rather than behavioral integer-set coercion's `0`.
 
 The kernel-checked witnesses in [`BitVectorExamples.lean`](../Clafer/Behavioral/BitVectorExamples.lean)
 and [`tests/behavioral_bitvector.lean`](../tests/behavioral_bitvector.lean), together
@@ -379,7 +395,7 @@ frontend name-resolution or Haskell/Alloy preservation theorem.
 | S7 | Root is a permanent source identity. Parent navigation follows fixed actual parents, including parentless abstract views. Pinned static backend restrictions on root expressions/mixed abstract variables stay explicit in C6 comparison. |
 | S8/S9 | Frontends resolve names and insert implicit dref exactly once. Typed support maps and ambient current observations implement the resulting head/target views; name-search order remains with the separate resolution decision. |
 | S10 | Keep source-permitted concrete supers. Do not import the pinned compiler's abstract-super-only restriction into source validity. |
-| S11 | Use the adopted mathematical integer and partial arithmetic rules above. Other numeric types are outside the accepted profile; finite encoding ranges remain compiler obligations. |
+| S11 | Use the adopted mathematical integer and partial arithmetic rules above, together with the [fixed-width bitvector extension](#fixed-width-bitvectors) (`bv<w>`, `w ≥ 1`). Other numeric types (`Decimal`, `Real`, `Double`) remain outside the accepted profile; finite encoding ranges for unbounded integers remain compiler obligations. |
 | T8 | Supply inherited heads, assignments and target images; S5 owns final/finalref/finaltarget predicates. |
 | B32/D4 | Adopt classified hard `:=` and every-live `=` with declaration-level presence guards; retain the strict historical API in `Legacy`. |
 

@@ -979,6 +979,7 @@ BEHAVIORAL_BITVECTOR_SPEC = SliceSpec(
     ),
     laws=(
         'of_nat_to_nat',
+        'of_int_to_int',
         'extract_empty_none',
         'extract_singleton',
         'extract_pair_none',

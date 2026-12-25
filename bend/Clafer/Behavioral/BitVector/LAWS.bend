@@ -13,6 +13,11 @@ law of_nat_to_nat:
   {BV.of_nat(BV.to_nat(x)) == x : BV.BV4}
 
 # [proof->req~behavioral-reference-atoms~1]
+law of_int_to_int:
+  for +x: BV.BV4
+  {BV.of_int(BV.to_int(x)) == x : BV.BV4}
+
+# [proof->req~behavioral-reference-atoms~1]
 law extract_empty_none:
   {BV.bv4_extract(Nil{}) == None{} : Maybe<&2, BV.BV4>}
 

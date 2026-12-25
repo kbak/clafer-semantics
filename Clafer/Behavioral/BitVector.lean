@@ -41,6 +41,9 @@ universe u v
 /-- Source fixed-width bitvectors require positive width (`w ≥ 1`). -/
 def ValidWidth (w : Nat) : Prop := 1 ≤ w
 
+instance instDecidableValidWidth (w : Nat) : Decidable (ValidWidth w) :=
+  inferInstanceAs (Decidable (1 ≤ w))
+
 /-- Bijection between `BitVec w` and `Fin (2 ^ w)`. -/
 def equivFin (w : Nat) : BitVec w ≃ Fin (2 ^ w) where
   toFun := BitVec.toFin
@@ -330,6 +333,20 @@ theorem sdiv_vs_smtSDiv {w : Nat} (x y : BitVec w) :
     · simp
     · simpa using hneg_allOnes
 
+/-- On every nonzero divisor, D3 `urem` agrees with SMT-LIB2 `bvurem` (Lean's total
+`BitVec.umod`), whereas at divisor `0#w` SMT-LIB2 returns `x` while D3 returns `none`. -/
+theorem urem_vs_smtURem {w : Nat} (x y : BitVec w) :
+    (y ≠ 0#w → Binary.urem.apply x y = some (x.umod y)) ∧
+    (Binary.urem.apply x 0#w = none ∧ x.umod 0#w = x) :=
+  ⟨urem_nonzero x y, ⟨urem_zero x, by rw [BitVec.umod_eq]; exact BitVec.umod_zero⟩⟩
+
+/-- On every nonzero divisor, D3 `srem` agrees with SMT-LIB2 `bvsrem` (Lean's total
+`BitVec.srem`), whereas at divisor `0#w` SMT-LIB2 returns `x` while D3 returns `none`. -/
+theorem srem_vs_smtSRem {w : Nat} (x y : BitVec w) :
+    (y ≠ 0#w → Binary.srem.apply x y = some (x.srem y)) ∧
+    (Binary.srem.apply x 0#w = none ∧ x.srem 0#w = x) :=
+  ⟨srem_nonzero x y, ⟨srem_zero x, BitVec.srem_zero⟩⟩
+
 /-- Unsigned Euclidean division-remainder identity on every defined pair. -/
 theorem udiv_urem_identity {w : Nat} {x y q r : BitVec w}
     (hq : Binary.udiv.apply x y = some q)
@@ -451,6 +468,23 @@ theorem sdiv_intMin_negOne {w : Nat} (hw : ValidWidth w) :
     change -((-(BitVec.intMin w)).umod (-(-1#w))) = 0#w
     rw [hintMin_neg, BitVec.neg_neg, humod1, BitVec.neg_zero]
 
+/-- Signed division always equals wrapping `BitVec.ofInt w` applied to
+mathematical truncated division `Int.tdiv` on every nonzero divisor (including
+the wrapping `INT_MIN / -1` boundary). -/
+theorem sdiv_eq_ofInt_tdiv {w : Nat} (x y : BitVec w) (hy : y ≠ 0#w) :
+    Binary.sdiv.apply x y = some (BitVec.ofInt w (x.toInt.tdiv y.toInt)) := by
+  rw [sdiv_nonzero x y hy]
+  congr 1
+  apply BitVec.eq_of_toInt_eq
+  rw [BitVec.toInt_sdiv, BitVec.toInt_ofInt]
+
+/-- Signed division agrees with mathematical truncated division `Int.tdiv` on
+every nonzero divisor away from the wrapping `INT_MIN / -1` boundary. -/
+theorem sdiv_toInt {w : Nat} (x y : BitVec w) (hy : y ≠ 0#w)
+    (hno : ¬ (x = BitVec.intMin w ∧ y = -1#w)) :
+    ∃ q, Binary.sdiv.apply x y = some q ∧ q.toInt = x.toInt.tdiv y.toInt :=
+  ⟨x.sdiv y, sdiv_nonzero x y hy, BitVec.toInt_sdiv_of_ne_or_ne x y (not_and_or.mp hno)⟩
+
 /-- Signed remainder always agrees with mathematical truncated remainder `Int.tmod`
 for every nonzero divisor (even at `INT_MIN / -1`). -/
 theorem srem_toInt {w : Nat} (x y : BitVec w) (hy : y ≠ 0#w) :
@@ -541,6 +575,24 @@ theorem ashr_ge_width {w : Nat} (x y : BitVec w) (h : w ≤ y.toNat) :
   cases hmsb : x.msb
   · simp
   · simp [BitVec.not_zero]
+
+/-- Arithmetic right shift preserves the sign bit (`msb`) for every valid width
+`w ≥ 1` and every shift count (in-range or overshift). -/
+theorem ashr_msb {w : Nat} (hw : ValidWidth w) (x y : BitVec w) :
+    (x.sshiftRight y.toNat).msb = x.msb := by
+  rw [BitVec.msb_eq_getLsbD_last, BitVec.getLsbD_sshiftRight]
+  have hlt : ¬ (w ≤ w - 1) := by unfold ValidWidth at hw; omega
+  simp only [hlt, decide_false, Bool.not_false, Bool.true_and]
+  split
+  · rename_i h
+    have hy0 : y.toNat = 0 := by unfold ValidWidth at hw; omega
+    simp [hy0, ← BitVec.msb_eq_getLsbD_last]
+  · rfl
+
+/-- `Binary.ashr.apply` corollary of `ashr_msb`. -/
+theorem ashr_apply_msb {w : Nat} (hw : ValidWidth w) (x y : BitVec w) :
+    ∃ z, Binary.ashr.apply x y = some z ∧ z.msb = x.msb :=
+  ⟨x.sshiftRight y.toNat, rfl, ashr_msb hw x y⟩
 
 /-! ## 5. Modulo-`w` rotate laws and non-power-of-2 negative-count boundary -/
 
@@ -746,6 +798,18 @@ theorem Compare.sge_iff {w : Nat} (x y : BitVec w) :
 /-! ## 7. Width-changing operations and integer conversions -/
 
 -- [impl->req~behavioral-reference-atoms~1]
+/-- Valid inclusive slice bounds `lo ≤ hi < w`. -/
+def ValidSlice (w hi lo : Nat) : Prop := lo ≤ hi ∧ hi < w
+
+instance instDecidableValidSlice (w hi lo : Nat) : Decidable (ValidSlice w hi lo) :=
+  inferInstanceAs (Decidable (lo ≤ hi ∧ hi < w))
+
+/-- Valid width extension `1 ≤ w ≤ w'`. -/
+def ValidExtend (w w' : Nat) : Prop := ValidWidth w ∧ w ≤ w'
+
+instance instDecidableValidExtend (w w' : Nat) : Decidable (ValidExtend w w') :=
+  inferInstanceAs (Decidable (1 ≤ w ∧ w ≤ w'))
+
 /-- Inclusive bit slice `x[hi : lo]` producing width `hi - lo + 1` (intended for `lo ≤ hi < w`). -/
 def slice {w : Nat} (hi lo : Nat) (x : BitVec w) : BitVec (hi - lo + 1) :=
   BitVec.extractLsb hi lo x
@@ -762,6 +826,18 @@ def zext (w' : Nat) {w : Nat} (x : BitVec w) : BitVec w' :=
 def sext (w' : Nat) {w : Nat} (x : BitVec w) : BitVec w' :=
   BitVec.signExtend w' x
 
+/-- Width-checked inclusive bit slice returning `none` when `ValidSlice w hi lo` fails. -/
+def sliceChecked {w : Nat} (hi lo : Nat) (x : BitVec w) : Option (BitVec (hi - lo + 1)) :=
+  if ValidSlice w hi lo then some (slice hi lo x) else none
+
+/-- Width-checked zero-extension returning `none` when `ValidExtend w w'` fails. -/
+def zextChecked (w' : Nat) {w : Nat} (x : BitVec w) : Option (BitVec w') :=
+  if ValidExtend w w' then some (zext w' x) else none
+
+/-- Width-checked sign-extension returning `none` when `ValidExtend w w'` fails. -/
+def sextChecked (w' : Nat) {w : Nat} (x : BitVec w) : Option (BitVec w') :=
+  if ValidExtend w w' then some (sext w' x) else none
+
 /-- Unsigned integer conversion (`0 ≤ toUInt x < 2^w`). -/
 def toUInt {w : Nat} (x : BitVec w) : Nat := x.toNat
 
@@ -771,12 +847,156 @@ def toSInt {w : Nat} (x : BitVec w) : Int := x.toInt
 /-- Wrapping integer-to-bitvector conversion modulo `2^w`. -/
 def ofInt (w : Nat) (v : Int) : BitVec w := BitVec.ofInt w v
 
+/-- Strict `Option`-lifted bit slice enforcing `ValidSlice w hi lo`. -/
+def sliceEval {w : Nat} (hi lo : Nat) (a : Option (BitVec w)) : Option (BitVec (hi - lo + 1)) :=
+  a.bind (sliceChecked hi lo)
+
+/-- Strict `Option`-lifted bitvector concatenation. -/
+def concatEval {w₁ w₂ : Nat} (a : Option (BitVec w₁)) (b : Option (BitVec w₂)) :
+    Option (BitVec (w₁ + w₂)) :=
+  a.bind fun x => b.map fun y => concat x y
+
+/-- Strict `Option`-lifted zero-extension enforcing `ValidExtend w w'`. -/
+def zextEval (w' : Nat) {w : Nat} (a : Option (BitVec w)) : Option (BitVec w') :=
+  a.bind (zextChecked w')
+
+/-- Strict `Option`-lifted sign-extension enforcing `ValidExtend w w'`. -/
+def sextEval (w' : Nat) {w : Nat} (a : Option (BitVec w)) : Option (BitVec w') :=
+  a.bind (sextChecked w')
+
+/-- Strict `Option`-lifted unsigned integer conversion. -/
+def toUIntEval {w : Nat} (a : Option (BitVec w)) : Option Nat :=
+  a.map toUInt
+
+/-- Strict `Option`-lifted signed two's-complement integer conversion. -/
+def toSIntEval {w : Nat} (a : Option (BitVec w)) : Option Int :=
+  a.map toSInt
+
+/-- Strict `Option`-lifted wrapping integer-to-bitvector conversion. -/
+def ofIntEval (w : Nat) (a : Option Int) : Option (BitVec w) :=
+  a.map (ofInt w)
+
 /-- Exact literal-fit predicate matching chocosolver#196: accepts both signed
 values `[-2^(w-1), 2^(w-1) - 1]` and unsigned values `[0, 2^w - 1]`. -/
 def literalFits (v : Int) (w : Nat) : Prop :=
   -(2 ^ (w - 1) : Int) ≤ v ∧ v < (2 ^ w : Int)
 
 -- [proof->req~behavioral-reference-atoms~1]
+theorem sliceChecked_of_valid {w hi lo : Nat} (h : ValidSlice w hi lo) (x : BitVec w) :
+    sliceChecked hi lo x = some (slice hi lo x) := by
+  simp [sliceChecked, h]
+
+theorem sliceChecked_of_invalid {w hi lo : Nat} (h : ¬ ValidSlice w hi lo) (x : BitVec w) :
+    sliceChecked hi lo x = none := by
+  simp [sliceChecked, h]
+
+theorem sliceChecked_defined_iff {w : Nat} (hi lo : Nat) (x : BitVec w) :
+    (∃ y, sliceChecked hi lo x = some y) ↔ ValidSlice w hi lo := by
+  by_cases h : ValidSlice w hi lo <;> simp [sliceChecked, h]
+
+theorem zextChecked_of_valid {w w' : Nat} (h : ValidExtend w w') (x : BitVec w) :
+    zextChecked w' x = some (zext w' x) := by
+  simp [zextChecked, h]
+
+theorem zextChecked_of_invalid {w w' : Nat} (h : ¬ ValidExtend w w') (x : BitVec w) :
+    zextChecked w' x = none := by
+  simp [zextChecked, h]
+
+theorem zextChecked_defined_iff (w' : Nat) {w : Nat} (x : BitVec w) :
+    (∃ y, zextChecked w' x = some y) ↔ ValidExtend w w' := by
+  by_cases h : ValidExtend w w' <;> simp [zextChecked, h]
+
+theorem sextChecked_of_valid {w w' : Nat} (h : ValidExtend w w') (x : BitVec w) :
+    sextChecked w' x = some (sext w' x) := by
+  simp [sextChecked, h]
+
+theorem sextChecked_of_invalid {w w' : Nat} (h : ¬ ValidExtend w w') (x : BitVec w) :
+    sextChecked w' x = none := by
+  simp [sextChecked, h]
+
+theorem sextChecked_defined_iff (w' : Nat) {w : Nat} (x : BitVec w) :
+    (∃ y, sextChecked w' x = some y) ↔ ValidExtend w w' := by
+  by_cases h : ValidExtend w w' <;> simp [sextChecked, h]
+
+@[simp] theorem sliceEval_missing {w : Nat} (hi lo : Nat) :
+    sliceEval hi lo (none : Option (BitVec w)) = none := rfl
+
+@[simp] theorem sliceEval_some {w : Nat} (hi lo : Nat) (x : BitVec w) :
+    sliceEval hi lo (some x) = sliceChecked hi lo x := rfl
+
+theorem sliceEval_defined_iff {w : Nat} (hi lo : Nat) (a : Option (BitVec w)) :
+    (∃ y, sliceEval hi lo a = some y) ↔ a.isSome ∧ ValidSlice w hi lo := by
+  cases a with
+  | none => simp
+  | some x => simpa using sliceChecked_defined_iff hi lo x
+
+@[simp] theorem concatEval_missing_left {w₁ w₂ : Nat} (b : Option (BitVec w₂)) :
+    concatEval (none : Option (BitVec w₁)) b = none := rfl
+
+@[simp] theorem concatEval_missing_right {w₁ w₂ : Nat} (a : Option (BitVec w₁)) :
+    concatEval a (none : Option (BitVec w₂)) = none := by
+  cases a <;> rfl
+
+@[simp] theorem concatEval_some {w₁ w₂ : Nat} (x : BitVec w₁) (y : BitVec w₂) :
+    concatEval (some x) (some y) = some (concat x y) := rfl
+
+theorem concatEval_defined_iff {w₁ w₂ : Nat} (a : Option (BitVec w₁)) (b : Option (BitVec w₂)) :
+    (∃ z, concatEval a b = some z) ↔ a.isSome ∧ b.isSome := by
+  cases a <;> cases b <;> simp
+
+@[simp] theorem zextEval_missing (w' : Nat) {w : Nat} :
+    zextEval w' (none : Option (BitVec w)) = none := rfl
+
+@[simp] theorem zextEval_some (w' : Nat) {w : Nat} (x : BitVec w) :
+    zextEval w' (some x) = zextChecked w' x := rfl
+
+theorem zextEval_defined_iff (w' : Nat) {w : Nat} (a : Option (BitVec w)) :
+    (∃ y, zextEval w' a = some y) ↔ a.isSome ∧ ValidExtend w w' := by
+  cases a with
+  | none => simp
+  | some x => simpa using zextChecked_defined_iff w' x
+
+@[simp] theorem sextEval_missing (w' : Nat) {w : Nat} :
+    sextEval w' (none : Option (BitVec w)) = none := rfl
+
+@[simp] theorem sextEval_some (w' : Nat) {w : Nat} (x : BitVec w) :
+    sextEval w' (some x) = sextChecked w' x := rfl
+
+theorem sextEval_defined_iff (w' : Nat) {w : Nat} (a : Option (BitVec w)) :
+    (∃ y, sextEval w' a = some y) ↔ a.isSome ∧ ValidExtend w w' := by
+  cases a with
+  | none => simp
+  | some x => simpa using sextChecked_defined_iff w' x
+
+@[simp] theorem toUIntEval_missing {w : Nat} :
+    toUIntEval (none : Option (BitVec w)) = none := rfl
+
+@[simp] theorem toUIntEval_some {w : Nat} (x : BitVec w) :
+    toUIntEval (some x) = some (toUInt x) := rfl
+
+theorem toUIntEval_defined_iff {w : Nat} (a : Option (BitVec w)) :
+    (∃ n, toUIntEval a = some n) ↔ a.isSome := by
+  cases a <;> simp
+
+@[simp] theorem toSIntEval_missing {w : Nat} :
+    toSIntEval (none : Option (BitVec w)) = none := rfl
+
+@[simp] theorem toSIntEval_some {w : Nat} (x : BitVec w) :
+    toSIntEval (some x) = some (toSInt x) := rfl
+
+theorem toSIntEval_defined_iff {w : Nat} (a : Option (BitVec w)) :
+    (∃ v, toSIntEval a = some v) ↔ a.isSome := by
+  cases a <;> simp
+
+@[simp] theorem ofIntEval_missing (w : Nat) :
+    ofIntEval w none = none := rfl
+
+@[simp] theorem ofIntEval_some (w : Nat) (v : Int) :
+    ofIntEval w (some v) = some (ofInt w v) := rfl
+
+theorem ofIntEval_defined_iff (w : Nat) (a : Option Int) :
+    (∃ x, ofIntEval w a = some x) ↔ a.isSome := by
+  cases a <;> simp
 theorem slice_getElem {w hi lo : Nat} (x : BitVec w) (hlo : lo ≤ hi) (hhi : hi < w)
     {i : Nat} (hi_lt : i < hi - lo + 1) :
     (slice hi lo x)[i] = x[lo + i]'(by omega) := by
@@ -864,26 +1084,48 @@ theorem toSInt_ofInt_of_range {w : Nat} (hw : ValidWidth w) {v : Int}
     toSInt (ofInt w v) = v :=
   BitVec.toInt_ofInt_eq_self (Nat.lt_of_lt_of_le (Nat.zero_lt_one) hw) hlo hhi
 
-/-- Exact characterization of `literalFits`: every integer in `[-2^(w-1), 2^w - 1]`
-round-trips without wrap loss under `toSInt` (when negative) or `toUInt` (when nonnegative). -/
-theorem literalFits_exact {w : Nat} (hw : ValidWidth w) {v : Int} (hf : literalFits v w) :
-    (v < 0 ∧ toSInt (ofInt w v) = v) ∨ (0 ≤ v ∧ (toUInt (ofInt w v) : Int) = v) := by
-  by_cases hv : v < 0
-  · left
-    have hpos : (0 : Int) < (2 ^ (w - 1) : Int) := by
-      have h1 : (0 : Int) < ((2 ^ (w - 1) : Nat) : Int) :=
-        Int.natCast_pos.mpr (Nat.two_pow_pos (w - 1))
-      simpa using h1
-    exact ⟨hv, toSInt_ofInt_of_range hw hf.1 (lt_trans hv hpos)⟩
-  · right
-    have hnonneg : 0 ≤ v := by omega
-    refine ⟨hnonneg, ?_⟩
-    have hcast : (v.toNat : Int) = v := Int.toNat_of_nonneg hnonneg
-    have hlt_int : (v.toNat : Int) < ((2 ^ w : Nat) : Int) := by
-      rw [hcast]
-      simpa using hf.2
-    have hlt : v.toNat < 2 ^ w := Int.ofNat_lt.mp hlt_int
-    rw [← hcast, toUInt_ofInt_of_lt hlt]
+/-- Exact biconditional characterization of `literalFits` for every valid width `w ≥ 1`:
+an integer fits in `bv<w>` (`-2^(w-1) ≤ v < 2^w`) iff it round-trips without wrap loss
+under `toSInt` (when negative) or `toUInt` (when nonnegative). -/
+theorem literalFits_exact {w : Nat} (hw : ValidWidth w) (v : Int) :
+    literalFits v w ↔
+      (v < 0 ∧ toSInt (ofInt w v) = v) ∨ (0 ≤ v ∧ (toUInt (ofInt w v) : Int) = v) := by
+  constructor
+  · intro hf
+    by_cases hv : v < 0
+    · left
+      have hpos : (0 : Int) < (2 ^ (w - 1) : Int) := by
+        have h1 : (0 : Int) < ((2 ^ (w - 1) : Nat) : Int) :=
+          Int.natCast_pos.mpr (Nat.two_pow_pos (w - 1))
+        simpa using h1
+      exact ⟨hv, toSInt_ofInt_of_range hw hf.1 (lt_trans hv hpos)⟩
+    · right
+      have hnonneg : 0 ≤ v := by omega
+      refine ⟨hnonneg, ?_⟩
+      have hcast : (v.toNat : Int) = v := Int.toNat_of_nonneg hnonneg
+      have hlt_int : (v.toNat : Int) < ((2 ^ w : Nat) : Int) := by
+        rw [hcast]
+        simpa using hf.2
+      have hlt : v.toNat < 2 ^ w := Int.ofNat_lt.mp hlt_int
+      rw [← hcast, toUInt_ofInt_of_lt hlt]
+  · rintro (⟨hneg, hs⟩ | ⟨hnonneg, hu⟩)
+    · refine ⟨?_, ?_⟩
+      · rw [← hs]
+        exact BitVec.le_toInt (ofInt w v)
+      · have hpos : (0 : Int) < (2 ^ w : Int) := by
+          have h1 : (0 : Int) < ((2 ^ w : Nat) : Int) :=
+            Int.natCast_pos.mpr (Nat.two_pow_pos w)
+          simpa using h1
+        exact lt_trans hneg hpos
+    · refine ⟨?_, ?_⟩
+      · have hpos : (0 : Int) ≤ (2 ^ (w - 1) : Int) := by
+          have h1 : (0 : Int) ≤ ((2 ^ (w - 1) : Nat) : Int) := Int.natCast_nonneg _
+          simpa using h1
+        omega
+      · rw [← hu]
+        have hlt : ((ofInt w v).toNat : Int) < ((2 ^ w : Nat) : Int) :=
+          Int.ofNat_lt.mpr (ofInt w v).isLt
+        simpa [toUInt] using hlt
 
 theorem ofInt_wrap (w : Nat) (v : Int) :
     ofInt w (v + (2 ^ w : Int)) = ofInt w v := by

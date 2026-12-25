@@ -162,6 +162,28 @@ def of_int(+v: IntLib.Integer) -> BV4:
     case IntLib.Nonnegative{n}: of_nat(n)
     case IntLib.Negative{k}: bv4_neg(of_nat(1n+k))
 
+# [proof->req~behavioral-reference-atoms~1]
+def of_int_to_int(+x: BV4) -> {of_int(to_int(x)) == x : BV4}:
+  match x:
+    case BV4{b3, b2, b1, b0}:
+      match b3 b2 b1 b0:
+        case False{} False{} False{} False{}: {==}
+        case False{} False{} False{} True{}: {==}
+        case False{} False{} True{} False{}: {==}
+        case False{} False{} True{} True{}: {==}
+        case False{} True{} False{} False{}: {==}
+        case False{} True{} False{} True{}: {==}
+        case False{} True{} True{} False{}: {==}
+        case False{} True{} True{} True{}: {==}
+        case True{} False{} False{} False{}: {==}
+        case True{} False{} False{} True{}: {==}
+        case True{} False{} True{} False{}: {==}
+        case True{} False{} True{} True{}: {==}
+        case True{} True{} False{} False{}: {==}
+        case True{} True{} False{} True{}: {==}
+        case True{} True{} True{} False{}: {==}
+        case True{} True{} True{} True{}: {==}
+
 # Exact chocosolver#196 literal-fit check for bv4: -8 <= v < 16.
 # [impl->req~behavioral-reference-atoms~1]
 def literal_fits_bv4(+v: IntLib.Integer) -> Bool:
@@ -173,6 +195,10 @@ def literal_fits_bv4(+v: IntLib.Integer) -> Bool:
 # 2. D3 strict scalar extraction vs. S11 integer empty-to-zero coercion
 # ---------------------------------------------------------------------------
 
+# Distinct-element list convention: `xs` represents a deduplicated finite set
+# of observed `BV4` values (matching Lean's `Set U` cardinality). Under this
+# convention, length 0 is `∅`, length 1 is a singleton `{x}`, and length ≥ 2
+# contains at least two distinct elements and therefore fails strict extraction.
 # [impl->req~behavioral-reference-atoms~1]
 def bv4_extract(+xs: List<&2, BV4>) -> Maybe<&2, BV4>:
   match xs:

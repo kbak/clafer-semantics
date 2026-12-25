@@ -7,6 +7,9 @@ import ./LAWS.bend as Laws
 def Laws.of_nat_to_nat(x):
   BV.of_nat_to_nat(x)
 
+def Laws.of_int_to_int(x):
+  BV.of_int_to_int(x)
+
 def Laws.extract_empty_none():
   BV.extract_empty_none()
 

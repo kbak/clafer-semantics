@@ -14,8 +14,8 @@ def observations : List Nat :=
     accept (And.intro strict_extract_witnesses.1 strict_extract_witnesses.2.2.1),
     -- 2. Modular wrapping arithmetic (`15+1=0`, `0-1=15`, `5*4=4`, `-8=8`) and bitwise NOT/AND/OR/XOR
     accept wrapping_arithmetic_and_bitwise,
-    -- 3. Total SMT-LIB2 overshifts (`shl`/`lshr` -> `0#4`; `ashr` sign-bit fill `15#4` vs `0#4`)
-    accept smtlib2_overshift_witnesses,
+    -- 3. Total SMT-LIB2 overshifts (`shl`/`lshr` -> `0#4`; `ashr` sign-bit fill `15#4` vs `0#4`) and in-range shifts (`0b1010#4` by `1#4`)
+    accept (And.intro smtlib2_overshift_witnesses in_range_shift_witnesses),
     -- 4. D3 strict `udiv 5#4 0#4 = none` contrasting with SMT-LIB2 total `BitVec.smtUDiv 5#4 0#4 = 15#4`
     accept (And.intro d3_div_zero_vs_smtlib2_and_intMin.1 d3_div_zero_vs_smtlib2_and_intMin.2.2.2.2.2.2.1),
     -- 5. D3 strict `urem`/`sdiv`/`srem` at divisor `0#4` and `udiv 0#4 0#4` all return `none`

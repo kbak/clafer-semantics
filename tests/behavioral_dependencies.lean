@@ -16,7 +16,8 @@ run_cmd do
          `Clafer.Behavioral.TransitionSystem, `Clafer.Behavioral.TraceSystem,
          `Clafer.Behavioral.TemporalTester, `Clafer.Behavioral.ModelVerification,
          `Clafer.Behavioral.KInductionExamples,
-         `Clafer.Behavioral.BitVectorVerification ].any
+         `Clafer.Behavioral.BitVectorVerification,
+         `Clafer.Behavioral.BitVectorExamples ].any
          (fun executionModule => executionModule.isPrefixOf name) then
       throwError "behavioral source semantics imported {name}"
 
