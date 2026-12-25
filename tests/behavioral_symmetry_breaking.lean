@@ -1,0 +1,66 @@
+module
+
+import Clafer.Behavioral.SymmetryBreakingExamples
+
+/-! Regression checks for static per-parent atom partitioning and temporal
+first-appearance sibling-slot symmetry breaking (#444). -/
+
+-- [utest->req~behavioral-identities~1]
+#check Clafer.Behavioral.SymmetryBreaking.permuteIdentities_valid
+#check Clafer.Behavioral.SymmetryBreaking.permuteIdentities_poolEmbedding
+#check Clafer.Behavioral.SymmetryBreaking.slotPerm_apply_slot
+#check Clafer.Behavioral.SymmetryBreaking.slotPerm_apply_of_notMem
+
+#check Clafer.Behavioral.SymmetryBreaking.sliceOffset_add_le_offset
+#check Clafer.Behavioral.SymmetryBreaking.sliceOffset_add_le_sum
+#check Clafer.Behavioral.SymmetryBreaking.sliceOffset_mul_right
+#check Clafer.Behavioral.SymmetryBreaking.flatBlockIndex
+#check Clafer.Behavioral.SymmetryBreaking.flatBlockIndex_injective
+#check Clafer.Behavioral.SymmetryBreaking.disjointParentSlices_pairwiseDisjoint
+#check Clafer.Behavioral.SymmetryBreaking.disjointParentSlices_encard
+#check Clafer.Behavioral.SymmetryBreaking.uniformParentSlices_encard
+#check Clafer.Behavioral.SymmetryBreaking.uniformParentSlices_singleton_canonical
+#check Clafer.Behavioral.SymmetryBreaking.uniformParentSlices_flatBlockIndex_subset
+#check Clafer.Behavioral.SymmetryBreaking.disjointParentSlices_eq_iUnion_uniform
+#check Clafer.Behavioral.SymmetryBreaking.exists_disjointSlice_bijection_of_cap
+#check Clafer.Behavioral.SymmetryBreaking.disjointSlicePool_parent_slots_ge
+#check Clafer.Behavioral.SymmetryBreaking.disjointSlice_equivariant_asserts_and_possible_iff
+#check Clafer.Behavioral.SymmetryBreaking.disjointSlice_sets_asserts_and_possible_iff
+#check Clafer.Behavioral.SymmetryBreaking.final_disjointSlice_sets_asserts_and_possible_iff
+
+#check Clafer.Behavioral.SymmetryBreaking.releases_iff_standard
+#check Clafer.Behavioral.SymmetryBreaking.releases_iff_weakUntil
+#check Clafer.Behavioral.SymmetryBreaking.releases_iff_not_strongUntil
+#check Clafer.Behavioral.SymmetryBreaking.releases_and_right_iff
+#check Clafer.Behavioral.SymmetryBreaking.firstAppear_eq_top_iff
+#check Clafer.Behavioral.SymmetryBreaking.firstAppear_eq_coe_iff
+#check Clafer.Behavioral.SymmetryBreaking.firstAppear_le_iff
+#check Clafer.Behavioral.SymmetryBreaking.firstAppear_lt_iff
+#check Clafer.Behavioral.SymmetryBreaking.firstAppearRel_iff
+#check Clafer.Behavioral.SymmetryBreaking.firstAppearOrderedRel_iff
+#check Clafer.Behavioral.SymmetryBreaking.firstAppearOrderedRel_iff_simple
+#check Clafer.Behavioral.SymmetryBreaking.firstAppearOrderedRel_of_lt
+#check Clafer.Behavioral.SymmetryBreaking.firstAppearOrderedRel_of_both_never
+#check Clafer.Behavioral.SymmetryBreaking.firstAppearOrderedRel_simultaneous_iff
+#check Clafer.Behavioral.SymmetryBreaking.unconditional_ok_forces_ok
+#check Clafer.Behavioral.SymmetryBreaking.lasso_firstAppear_eq_prefix
+#check Clafer.Behavioral.SymmetryBreaking.lasso_firstAppearOrderedRel_iff_prefix
+
+#check Clafer.Behavioral.SymmetryBreaking.exists_sorting_perm
+#check Clafer.Behavioral.SymmetryBreaking.exists_perm_firstAppear_1p
+#check Clafer.Behavioral.SymmetryBreaking.exists_perm_firstAppearOrdered_le
+#check Clafer.Behavioral.SymmetryBreaking.exists_perm_firstAppearOrdered_lt
+#check Clafer.Behavioral.SymmetryBreaking.structuralValid_cardHigh_one_distinct_parents
+#check Clafer.Behavioral.SymmetryBreaking.parent_not_in_slots_of_not_ancestor
+#check Clafer.Behavioral.SymmetryBreaking.symmetryBreaking_equivariant_asserts_and_possible_iff
+#check Clafer.Behavioral.SymmetryBreaking.singleParent_symmetryBreaking_sets_asserts_and_possible_iff
+#check Clafer.Behavioral.SymmetryBreaking.exists_canonical_multiParent_transport
+#check Clafer.Behavioral.SymmetryBreaking.multiParent_symmetryBreaking_sets_asserts_and_possible_iff
+
+#check Clafer.Behavioral.SymmetryBreakingExamples.mech1_final_disjointSlice_equivalence
+#check Clafer.Behavioral.SymmetryBreakingExamples.mech1_weighted_blocks_disjoint_and_card
+#check Clafer.Behavioral.SymmetryBreakingExamples.mech2_multiParent_sibModel_asserts_and_possible_iff
+#check Clafer.Behavioral.SymmetryBreakingExamples.mech2_sibModel_trace_witnesses
+#check Clafer.Behavioral.SymmetryBreakingExamples.boundary1_nonEquivariant_false_unsat
+#check Clafer.Behavioral.SymmetryBreakingExamples.boundary2_cyclic_mutual_ref_false_unsat
+#check Clafer.Behavioral.SymmetryBreakingExamples.boundary3_cardHigh2_strict_lt_unsat

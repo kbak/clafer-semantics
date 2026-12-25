@@ -315,6 +315,99 @@ restriction, and single-leaf quotienting:
      `cap2_drop_global_scope_unsound_when_K_gt_S` (Boundary B, showing
      `overScopeTrace` violates global `WithinScope` when `K = 2 > 1 = S`
      despite satisfying `CanonicalLeaf`).
+4. **Static per-parent atom partitioning and temporal first-appearance sibling-slot
+   symmetry breaking ([`SymmetryBreaking.lean`](../Clafer/Behavioral/SymmetryBreaking.lean)):**
+   Shared `abstract` and `abstract final` child clafers introduce severe
+   identity-assignment symmetry across parent blocks and sibling atom pools.
+   Building directly on `CarrierEmbedding` / `transportTrace` /
+   `EmbeddingEquivariantObs` in `CapacityPoolRestriction.lean`,
+   `SymmetryBreaking.lean` proves soundness and completeness (`Asserts` and
+   `Possible` equivalence) for two complementary mechanisms:
+   - **Mechanism 1 — static per-parent disjoint slicing (`DisjointParentSlices`,
+     `DisjointSlicePool`):** assigning disjoint contiguous slices of size
+     `blockSize b * H` inside `Fin poolSize` to each static parent block when
+     `∑ b, blockSize b * H ≤ poolSize` (`disjointParentSlices_pairwiseDisjoint`,
+     `disjointParentSlices_encard`, canonicalizing singleton blocks at `H = 1`
+     via `uniformParentSlices_singleton_canonical`, and flattening weighted
+     blocks into uniform per-parent `H`-atom sub-slices via `flatBlockIndex`,
+     `uniformParentSlices_flatBlockIndex_subset`, and
+     `disjointParentSlices_eq_iUnion_uniform`). Whenever every valid trace's
+     per-parent `EverLiveUnder` counts fit `≤ H` (discharged directly for
+     `final` children under `StaticFinalChain` via
+     `final_staticParent_everLiveUnder_eq_heads_zero` +
+     `inRange_encard_le_upper`, without requiring a finite global scope
+     `scopes d = some S`), `exists_disjointSlice_bijection_of_cap` constructs a
+     type- and parent-preserving bijection `π : Equiv.Perm U` and
+     `CarrierEmbedding` into the disjoint-slice pool, establishing exact
+     `Model.Asserts` and `Model.Possible` equivalence for arbitrary
+     `EmbeddingEquivariantObs` (`disjointSlice_equivariant_asserts_and_possible_iff`)
+     and concrete `Observation.sets`
+     (`disjointSlice_sets_asserts_and_possible_iff`,
+     `final_disjointSlice_sets_asserts_and_possible_iff`). The direct
+     `slotPerm`-based Mechanism 1 bijection (and its direct corollaries above)
+     takes an explicit no-child hypothesis (`∀ x p, sp.idsPart.parent x = some p → p ∉ Set.range sp.atoms`)
+     because `slotPerm` fixes all atoms outside `sp.atoms`; `DisjointSlicePool`
+     itself imposes no leaf/no-child restriction, so non-leaf `d` with arbitrary
+     descendants route through `disjointSlicePool_parent_slots_ge` into
+     `HasPerParentSlots` and the containment-depth embedding in
+     [`CapacityPoolRestriction.lean`](../Clafer/Behavioral/CapacityPoolRestriction.lean).
+   - **Mechanism 2 — pure-future LTL `Releases` first-appearance ordering:**
+     defining weak LTL `Releases φ ψ := ∀ t, (∀ j < t, ¬ φ j) → ψ t`
+     (proved equivalent to standard disjunctive `Releases`, `Temporal.weakUntil`,
+     and `¬ Temporal.strongUntil`, with non-strict absorption
+     `releases_and_right_iff : Releases (φ ∧ ψ) ψ ↔ Releases φ ψ`) and
+     `firstAppear : Signal → ENat` (`⊤` when never alive, handling reappearance
+     after death seamlessly):
+     - Single parent (`firstAppearRel_iff`):
+       `Releases prevAlive (fun t => currAlive t → prevAlive t) ↔ firstAppear prevAlive ≤ firstAppear currAlive`.
+     - Multiple ordered parents with time-invariant tie-breaker `ok`
+       (`firstAppearOrderedRel_iff`):
+       `Releases (fun t => prevAlive t ∧ (currAlive t → ok)) (fun t => currAlive t → prevAlive t ∧ ok)`
+       `↔ (firstAppear prevAlive < firstAppear currAlive) ∨ (firstAppear prevAlive = firstAppear currAlive ∧ (firstAppear currAlive ≠ ⊤ → ok))`.
+       By `releases_and_right_iff`, this is also equivalent to the simplified
+       form `Releases prevAlive (fun t => currAlive t → prevAlive t ∧ ok)`
+       (`firstAppearOrderedRel_iff_simple`), whereas strengthening the LHS to
+       unconditional `prevAlive ∧ ok` is strictly stronger and unsound when a
+       later-born sibling has a smaller parent (`unconditional_ok_forces_ok`).
+       On any `Lasso` unfolding, `firstAppear` and `FirstAppearOrderedRel`
+       reduce exactly to the finite `0 .. last` prefix
+       (`lasso_firstAppear_eq_prefix`, `lasso_firstAppearOrderedRel_iff_prefix`).
+     - Canonical representative existence and model equivalence:
+       `exists_sorting_perm`, `exists_perm_firstAppear_1p`,
+       `exists_perm_firstAppearOrdered_le` (arbitrary `card.high` with non-strict
+       `≤`), and `exists_perm_firstAppearOrdered_lt` (strict `<` under
+       `card.high ≤ 1`, bridged from `Structural.Valid` via
+       `structuralValid_cardHigh_one_distinct_parents`) construct sorting
+       permutations `π : Equiv.Perm (Fin m)` and lift via `permuteIdentities` /
+       `slotPerm` / `transportTrace` to exact `Model.Asserts` and `Model.Possible`
+       equivalence for arbitrary `EmbeddingEquivariantObs`
+       (`symmetryBreaking_equivariant_asserts_and_possible_iff`) and concrete
+       `Observation.sets`
+       (`singleParent_symmetryBreaking_sets_asserts_and_possible_iff`,
+       `multiParent_symmetryBreaking_sets_asserts_and_possible_iff`). As in
+       Mechanism 1, single-parent fixed-pool
+       `singleParent_symmetryBreaking_sets_asserts_and_possible_iff` assumes
+       `slots` have no children in the fixed pool (`hno_child`) so `slotPerm`
+       leaves `ids` unchanged (`permuteIdentities ids f = ids`), while arbitrary
+       descendants under `d` route through `PermClosedPools` (as in
+       `multiParent_symmetryBreaking_sets_asserts_and_possible_iff`), where
+       `permuteIdentities` remaps descendant parent pointers along `slotPerm`.
+   - **Exact soundness boundaries:** kernel-checked in
+     [`SymmetryBreakingExamples.lean`](../Clafer/Behavioral/SymmetryBreakingExamples.lean):
+     1. Non-equivariant constraint directly naming sibling `c1` at `t = 0`
+        (`boundary1_nonEquivariant_false_unsat`) fails `EmbeddingEquivariantObs`
+        and turns a satisfiable scenario into false UNSAT under `FirstAppearRel`;
+     2. Cyclic mutual-reference symmetry breaking on a symmetric 2×2
+        `Structural.Core` model (`A 2..2 -> B`, `B 2..2 -> A`, equivariant
+        `Observation.sets` constraint `no (this.A.B & this)`,
+        `boundary2_cyclic_mutual_ref_false_unsat`) is satisfiable unbroken and
+        under either single-direction breaker (`A → B` or `B → A`), yet becomes
+        false UNSAT when both are applied simultaneously (motivating cycle
+        detection via `isBreakableRef`);
+     3. `card.high = 2` with strict `<` parent tie-breaking
+        (`boundary3_cardHigh2_strict_lt_unsat`) rejects simultaneous birth of
+        two siblings under the same parent in every permutation, whereas
+        non-strict `≤` stays sound.
 
 ## Compositional temporal testers, safety duality, and model verification
 
@@ -510,10 +603,11 @@ latches. The following correspondence obligations connect the `clafer-z3` Java
 implementation (`chocosolver/z3`) to these theorems and remain outside the Lean
 kernel (verified instead via unit, differential, and corpus tests):
 
-| Component (`org.clafer.z3`) | Lean counterpart | Remaining implementation correspondence obligation |
+| Component (`org.clafer.{z3,alloy}`) | Lean counterpart | Remaining implementation correspondence obligation |
 | --- | --- | --- |
 | `StructuralEncoder` + `TemporalTester` T1 `everAlive` latches | `structuralSystem_exactBase`, `scopedSystem_exactBase`, `behavioralSystem_exactBase` | Bit-exact lowering of Clafer IR structural rules, effective modifiers, slot allocation, inheritance/reference tables, and monotone `everAlive` cardinality bounds into Z3 formulas. |
 | Per-parent temporal slot allocator (`SlotAllocator` / reduced pools) | `final_staticParent_pool_restriction_iff`, `pigeonhole_pool_restriction_iff`, `leaf_quotient_sets_asserts_and_possible_iff`, `leaf_quotient_primitives_asserts_and_possible_iff`, `canonicalLeaf_drop_leaf_scope_iff` | Checking `StaticFinalChain`, initial-parent lower multiplicity, `SingleLeaf`, and syntactic leaf-unobservability predicates on the IR before reducing per-parent slot counts or omitting the global `everAlive` latch when `K ≤ S`; retaining the global `everAlive` latch whenever `K > S` and preserving `IntegerRealization` encodings on primitive declarations. |
+| Shared `abstract` / `abstract final` symmetry breaking (`AlloySymmetryBridge`) | `final_disjointSlice_sets_asserts_and_possible_iff`, `firstAppearRel_iff`, `firstAppearOrderedRel_iff`, `firstAppearOrderedRel_iff_simple`, `singleParent_symmetryBreaking_sets_asserts_and_possible_iff`, `multiParent_symmetryBreaking_sets_asserts_and_possible_iff` | Verifying equivariance of user/backend constraints, `StaticFinalChain` + `∑ |block| * cardHigh ≤ |childAtoms|` before Mechanism 1 slicing, `cardHigh ≤ 1` + canonical parent ordering before strict-`<` Mechanism 2 `Releases` predicates, and acyclic reference-graph gating (`isBreakableRef`) to prevent cyclic mutual-reference false UNSAT. |
 | `TemporalTester` (`compileFormula`, `fairnessSignals`) | `compileCore_canonical`, `compileCore_exact_fair`, `compileCore_positiveSafety_sound` | Java AST traversal (`Ir.Expr` → Z3 `BoolExpr` latches and T2-guarded Büchi fairness signals) matches `Formula.checkedCore` and `compileCore` on the finite-variable fragment supported by `clafer-z3` (where `letSet` is restricted to finite-set expansion and 1-step captures, unlike Lean's semantic `Set U`-indexed `CoreTester.letSet`). |
 | `TemporalTester.sameObservableState` (`hasPrev`, `prevFrame0`) | `prevHistorySystem_obsCongruence`, `prevHistorySystem_lasso_loop_ge_one` | Tracking `usesCapturedPrevious` whenever a non-state-local `previous` occurs and comparing every live observable slot, `everAlive` latch, registered tester latch, and predecessor observation in simple-path and loop-closure formulas. |
 | `TemporalTester.compileStepLatch` | `edgeLatchSystem_isRun_iff`, `edgeLatchSystem_lasso_boundary`, `edgeLatchSystem_nestedNext_lasso_boundary` | Routing captured `X` expressions (`let`, symbolic/primitive quantifier, value-level `default`) through registered 1-step truth/definedness latches without unconstrained terminal boundary variables and rejecting unsupported multi-step captures as `INCONCLUSIVE`. |
@@ -634,3 +728,16 @@ kernel (verified instead via unit, differential, and corpus tests):
   `bv4Counter_reaches_15_via_l2s`) and bounded-horizon `NoInitPath 16`
   termination over `BitVec 4` (`bv4StrictDec_noInitPath16`, `bv4StrictDec_noRun`)
   without requiring explicit integer bounds.
+- [`SymmetryBreakingExamples.lean`](../Clafer/Behavioral/SymmetryBreakingExamples.lean)
+  and [`tests/behavioral_symmetry_breaking.lean`](../tests/behavioral_symmetry_breaking.lean)
+  kernel-check Mechanism 1 static `final` disjoint-slice partitioning and
+  weighted block slicing (`mech1_final_disjointSlice_equivalence`,
+  `mech1_weighted_blocks_disjoint_and_card`), Mechanism 2 multi-parent
+  `Releases` canonicalization with simultaneous births, delayed smaller parents,
+  reappearance, and never-alive shared-parent atoms
+  (`mech2_multiParent_sibModel_asserts_and_possible_iff`,
+  `mech2_sibModel_trace_witnesses`), and the three soundness boundaries:
+  non-equivariant sibling naming (`boundary1_nonEquivariant_false_unsat`),
+  cyclic 2×2 mutual-reference double symmetry breaking
+  (`boundary2_cyclic_mutual_ref_false_unsat`), and `card.high = 2` strict-`<`
+  simultaneous birth (`boundary3_cardHigh2_strict_lt_unsat`).

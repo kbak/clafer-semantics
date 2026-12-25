@@ -898,6 +898,15 @@ and target-based occurrence collapse with kernel-checked witnesses.
 
 Follow the [trace contract](behavioral-traces.md) and behavioral paper §5
 Definitions 1–3/5, with pinned errata T1/T11. Keep these declarations in Clafer.
+Under fixed-parent T1 identities, static per-parent disjoint-slice atom
+partitioning (`DisjointParentSlices`) and pure-future LTL `Releases`
+first-appearance sibling-slot symmetry breaking (`FirstAppearRel`,
+`FirstAppearOrderedRel`) preserve equivariant `Model.Asserts` and
+`Model.Possible` outcomes (including reappearance, simultaneous births under
+ordered parents with `card.high ≤ 1`, never-alive atoms, and lasso unfoldings),
+while respecting the explicit non-equivariance, cyclic mutual-reference, and
+`card.high ≥ 2` strict-order soundness boundaries documented in the
+[k-induction contract](behavioral-k-induction.md).
 
 Covers:
 - `intent~formalization-foundation~1`
@@ -1408,6 +1417,24 @@ meanings:
   completeness, and `NoInitPath` scenario completeness apply soundly without
   requiring explicit `--minint`/`--maxint` integer bounds, with kernel-checked
   `BitVec w` / `BitVec 4` wrapping-counter `l2s` and `NoInitPath 16` witnesses.
+- **Static per-parent atom partitioning and temporal first-appearance sibling-slot
+  symmetry breaking:** formalize disjoint-slice per-parent atom allocation
+  (`DisjointParentSlices`, `DisjointSlicePool`) for `card.high ≤ H` when
+  `∑ |block| * H ≤ poolSize` (canonicalizing singleton blocks at `H = 1`) and
+  lift via type- and parent-preserving bijections (`Equiv.Perm U`) and
+  `CarrierEmbedding` to `Asserts`/`Possible` equivalence; prove exact iff
+  between pure-future LTL `Releases` and `WithTop Nat` (`ENat`) `firstAppear`
+  ordering for both single-parent (`prevAlive R (currAlive → prevAlive)`) and
+  multi-parent ordered tie-breaking
+  (`(prevAlive ∧ (currAlive → ok)) R (currAlive → prevAlive ∧ ok)` and its
+  simplified equivalent `prevAlive R (currAlive → prevAlive ∧ ok)`), including
+  reappearance, never-alive atoms, and finite-prefix lasso reduction; prove
+  canonical sibling sorting permutation existence and equivariant
+  `Asserts`/`Possible` preservation (`Observation.sets` and generic
+  `EmbeddingEquivariantObs`); and kernel-check soundness boundaries for
+  non-equivariant sibling naming, cyclic mutual-reference double symmetry
+  breaking (`A ↔ B` false UNSAT), and `card.high = 2` strict-`<` simultaneous
+  births.
 
 Follow the [k-induction contract](behavioral-k-induction.md).
 
