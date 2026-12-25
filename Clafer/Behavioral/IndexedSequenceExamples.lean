@@ -682,7 +682,7 @@ private theorem encodeScopedPF_prefix_free {q₁ q₂ : ScopedName String} {r₁
 def encodeCanonicalArg : CanonicalArgKey String → List Char
   | .intVal z => 'Z' :: encodeIntPF z
   | .typeRef q => 'T' :: encodeScopedPF q
-  | .indexedRef base idxs => 'X' :: (encodeScopedPF base ++ encodeSeqPF encodeNatPF idxs)
+  | .indexedRef base idxs => 'X' :: (encodeScopedPF base ++ encodeSeqPF encodeIntPF idxs)
 
 private theorem encodeCanonicalArg_ne_nil (a : CanonicalArgKey String) :
     encodeCanonicalArg a ≠ [] := by
@@ -726,7 +726,7 @@ private theorem encodeCanonicalArg_prefix_free {a₁ a₂ : CanonicalArgKey Stri
     | indexedRef b₂ is₂ =>
       simp only [encodeCanonicalArg, List.cons_append, List.append_assoc] at h
       have ⟨hb, hrest⟩ := encodeScopedPF_prefix_free (List.cons.inj h).2
-      have ⟨his, hr⟩ := encodeSeqPF_prefix_free encodeNatPF_prefix_free hrest
+      have ⟨his, hr⟩ := encodeSeqPF_prefix_free encodeIntPF_prefix_free hrest
       exact ⟨congrArg₂ CanonicalArgKey.indexedRef hb his, hr⟩
 
 private theorem encodeCanonicalArgList_injective :
@@ -844,6 +844,26 @@ theorem canonical_indexed_arg_witness :
     have hbeq : (rk1 == rk2) = false := beq_eq_false_iff_ne.mpr hrk_ne
     simp [rr2, rr1, rt0, MonoTable.request, MonoTable.lookup, hbeq]
   exact ⟨hdedup.1, hdedup.2.1, hlen1, hrk_ne, hlen2⟩
+
+/-- Signed index arithmetic witness:
+1. `n[1 - 2]` evaluates to `-1` and does not alias `n[0]`;
+2. `a[0..-1]` (e.g. `a[0..i-1]` at `i = 0`) is an empty slice (`some []`);
+3. `a[-1..0]` is rejected as out of bounds (`none`);
+4. `for d in -1..1` unrolls to `[-1, 0, 1]`. -/
+-- [utest->req~behavioral-structural-compatibility~1]
+theorem signed_index_range_and_non_saturation_witness :
+    let base : ScopedName String := ⟨[], "n"⟩
+    (ConstIdxExpr.sub (.lit 1) (.lit 2)).eval = (-1 : Int) ∧
+    RawArg.toSpecKey "Ref" [.indexedExpr base [.sub (.lit 1) (.lit 2)]] ≠
+      RawArg.toSpecKey "Ref" [.indexedExpr base [.lit 0]] ∧
+    selectDimInt 4 0 (-1) = some [] ∧
+    selectDimInt 4 (-1) 0 = none ∧
+    forRangeInt (-1) 1 = [-1, 0, 1] := by
+  intro base
+  have hns := constIdxExpr_sub_no_nat_saturation "Ref" base
+  refine ⟨hns.1, hns.2.2, selectDimInt_empty_of_gt (by omega),
+    selectDimInt_neg_lo_none (by omega) (by omega), ?_⟩
+  decide
 
 /-! ## 6. Abstract-multiplicity boundary witness on monomorphization -/
 

@@ -188,13 +188,24 @@ def allItemLoneBinFormula : Formula (SetAtom (Fin 6)) (SetExpr (Fin 6)) 0 :=
     (.quant .lone (.extent 1)
       (.atom (.subset (.var 1) (.step (.deref 2) (.step (.child 2) (.var 0))))))
 
-/-- Resolved Clafer `PrimitiveExpression` for `this.r.w` on a captured head `var 0`. -/
+/-- Resolved `PrimitiveExpression` for `h.dref.w` on a captured `r`-head `var 0`. -/
 def headTargetWeightExpr : IntegerExpr (Fin 6) 1 :=
   .coerce (.set (.step (.deref 4) (.step (.child 4) (.step (.deref 2) (.var 0)))))
 
-/-- Resolved Clafer `PrimitiveExpression` for `sum this.r.w`. -/
+/-- Head-indexed fold `sum h : this.r | h.dref.w` (folding over `r`-heads,
+matching direct primitive bag/set references `sum this.r` where each `r`-head
+contributes a weight; for set references `->`, this also agrees with chained
+`sum this.r.w`). -/
 def sumBinRefWeightExpr : IntegerExpr (Fin 6) 0 :=
   .fold .sum (.cons (.set (.step (.child 2) .this)) .nil) headTargetWeightExpr
+
+/-- Chained Clafer `sum this.r.w` (`SUM(this.r.dref.w)`), stripping only the
+outermost `.dref` and folding over `w`-heads reached through the deduplicated
+relational image `this.r.dref`. -/
+def sumChainedRefWeightExpr : IntegerExpr (Fin 6) 0 :=
+  .fold .sum
+    (.cons (.set (.step (.child 4) (.step (.deref 2) (.step (.child 2) .this)))) .nil)
+    (.coerce (.set (.step (.deref 4) (.var 0))))
 
 private theorem bin_ancestry (isSet : Bool) (a b : Fin 6) :
     (binModel isSet).toEffectiveCore.Ancestor a b ↔ a = b := by
@@ -1300,9 +1311,11 @@ theorem selected_none_yields_none :
 
 -- [utest->req~behavioral-integer-aggregates~1]
 /-- Bag-reference (`->>`) duplicate-head counterexample: two distinct heads `refHead0 ≠ refHead1`
-under `bin0` both point to `item1` (weight 5), so occurrence-indexed `sum this.r.w` is `some 10`,
-unweighted `weightedIndicatorSum` is `some 5` (`some 10 ≠ some 5`), and multiplicity-weighted sum
-(`fiberCard = 2` via `targetOf bagDupTrace_admissible.2 (binOwner2 false) 0`) recovers `some 10`. -/
+under `bin0` both point to `item1` (weight 5), so the head-indexed fold
+`sum h : this.r | h.dref.w` (as in direct bag integer references `sum this.r`)
+is `some 10`, unweighted `weightedIndicatorSum` is `some 5` (`some 10 ≠ some 5`),
+and multiplicity-weighted sum (`fiberCard = 2` via
+`targetOf bagDupTrace_admissible.2 (binOwner2 false) 0`) recovers `some 10`. -/
 theorem bag_ref_double_counts_vs_indicator :
     PrimitiveExpression.integer (binModel false).toEffectiveCore
       (Structural.observed (binModel false) bagDupTrace) binIntegers
@@ -1433,6 +1446,144 @@ theorem bag_ref_double_counts_vs_indicator :
     rw [Finset.sum_pair hne, htarget_bag refHead0 (Or.inl rfl), htarget_bag refHead1 (Or.inr rfl)]
     simp [itemWeightOpt, item0, item1]
   exact ⟨hOcc, hInd, by decide, hFiber, hMult⟩
+
+-- [utest->req~behavioral-integer-aggregates~1]
+/-- Chained object-attribute sum vs. head-indexed fold on bag references (`->>`):
+in Clafer, `sum this.r.w` (`sumChainedRefWeightExpr`, folding over `w`-heads
+reached through the deduplicated relational image `this.r.dref`) evaluates to
+`some 5` on `bagDupTrace` (agreeing with `weightedIndicatorSum`), in contrast to
+the head-indexed fold `sumBinRefWeightExpr` (`some 10`). Even though the chained
+sum deduplicates, `bagDupTrace` still violates the 1-head-per-target cardinality
+invariant (`#heads = 2 ≠ 1 = |targets|`), disqualifying bag references from
+`TargetGroup` / functional-partition encodings. -/
+theorem bag_ref_chained_attr_deduplicates_vs_head_fold :
+    PrimitiveExpression.integer (binModel false).toEffectiveCore
+      (Structural.observed (binModel false) bagDupTrace) binIntegers
+      (Environment.closed bin0) 0 sumChainedRefWeightExpr = some 5 ∧
+    (ReferenceObservation.heads (bagDupTrace.raw (binModel false).toEffectiveCore 0)
+      2 bin0).ncard = 2 ∧
+    (inheritedTargets (binModel false) bagDupTrace 0 2 bin0).ncard = 1 := by
+  have hvalid := bagDupTrace_admissible.2
+  have owner4 : InheritedReference.Owner (binModel false).family 4 4 :=
+    .declared (by simp [binModel])
+  have hChained : PrimitiveExpression.integer (binModel false).toEffectiveCore
+      (Structural.observed (binModel false) bagDupTrace) binIntegers
+      (Environment.closed bin0) 0 sumChainedRefWeightExpr = some 5 := by
+    rw [sumChainedRefWeightExpr, PrimitiveExpression.fold_eval]
+    have hStep2 : SetExpr.eval (binModel false).toEffectiveCore
+        (Structural.observed (binModel false) bagDupTrace) (Environment.closed bin0) 0
+        (.step (.child 2) .this) = {refHead0, refHead1} := by
+      rw [child_this_eval_eq_heads]
+      exact bin0_heads_bag
+    have hDeref2 : SetExpr.eval (binModel false).toEffectiveCore
+        (Structural.observed (binModel false) bagDupTrace) (Environment.closed bin0) 0
+        (.step (.deref 2) (.step (.child 2) .this)) = {item1} := by
+      ext y
+      change y ∈ Step.image (binModel false).toEffectiveCore
+        (Structural.observed (binModel false) bagDupTrace) 0 (.deref 2)
+        (SetExpr.eval (binModel false).toEffectiveCore
+          (Structural.observed (binModel false) bagDupTrace) (Environment.closed bin0) 0
+          (.step (.child 2) .this)) ↔ y ∈ ({item1} : Set BinObj)
+      rw [hStep2]
+      simp only [Step.image, Set.mem_singleton_iff]
+      constructor
+      · rintro ⟨x, hx, hrel⟩
+        have hlink := (Structural.observed_deref (binModel false) bagDupTrace hvalid 0 2 x y).mp hrel
+        have hraw := ((InheritedReference.deref_owner (binOwner2 false) x y).mp hlink).2
+        rcases hx with rfl | rfl
+        · rcases hraw with ⟨_, ⟨_, rfl⟩ | ⟨hbad, _⟩ | ⟨hbad, _⟩⟩ | ⟨hbad, _⟩
+          · rfl
+          · cases hbad
+          · cases hbad
+          · cases hbad
+        · rcases hraw with ⟨_, ⟨hbad, _⟩ | ⟨_, rfl⟩ | ⟨hbad, _⟩⟩ | ⟨hbad, _⟩
+          · cases hbad
+          · rfl
+          · cases hbad
+          · cases hbad
+      · rintro rfl
+        refine ⟨refHead0, Or.inl rfl,
+          (Structural.observed_deref (binModel false) bagDupTrace hvalid 0 2 refHead0 item1).mpr ?_⟩
+        exact (InheritedReference.deref_owner (binOwner2 false) refHead0 item1).mpr
+          ⟨(bin_raw_head_iff false bagDupTrace rfl 0 2 refHead0).mpr
+            ⟨by simp [bagDupTrace, refHead0, refHead3], rfl⟩,
+           Or.inl ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩⟩
+    have hChild4 : SetExpr.eval (binModel false).toEffectiveCore
+        (Structural.observed (binModel false) bagDupTrace) (Environment.closed bin0) 0
+        (.step (.child 4) (.step (.deref 2) (.step (.child 2) .this))) = {wHead1} := by
+      ext w
+      change w ∈ Step.image (binModel false).toEffectiveCore
+        (Structural.observed (binModel false) bagDupTrace) 0 (.child 4)
+        (SetExpr.eval (binModel false).toEffectiveCore
+          (Structural.observed (binModel false) bagDupTrace) (Environment.closed bin0) 0
+          (.step (.deref 2) (.step (.child 2) .this))) ↔ w ∈ ({wHead1} : Set BinObj)
+      rw [hDeref2]
+      simp only [Step.image, Set.mem_singleton_iff]
+      constructor
+      · rintro ⟨x, rfl, hcont⟩
+        change (bagDupTrace.raw (binModel false).toEffectiveCore 0).contains 4 item1 w at hcont
+        rw [bin_raw_contains_iff false bagDupTrace rfl] at hcont
+        cases w with
+        | inl i => fin_cases i <;> simp [binPool, item0, item1, item2, wHead1] at hcont ⊢
+        | inr z => simp [binPool] at hcont
+      · rintro rfl
+        refine ⟨item1, rfl, ?_⟩
+        change (bagDupTrace.raw (binModel false).toEffectiveCore 0).contains 4 item1 wHead1
+        rw [bin_raw_contains_iff false bagDupTrace rfl]
+        exact ⟨bagDupTrace_core_live 0 item1 (by simp [binPool, item1]),
+          bagDupTrace_core_live 0 wHead1 (by simp [binPool, wHead1]),
+          rfl, rfl, by decide⟩
+    simp only [PrimitiveExpression.collections, PrimitiveExpression.collection, hChild4,
+      lift₂, Option.bind_some, Option.map_some]
+    have hOccSet : PrimitiveExpression.occurrences ([{wHead1}] : List (Set BinObj)) =
+        {((0 : Fin 1), wHead1)} := by
+      ext ⟨i, x⟩
+      have hi : i = 0 := Fin.ext (Nat.lt_one_iff.mp i.isLt)
+      subst hi
+      simp [PrimitiveExpression.occurrences]
+    rw [hOccSet]
+    have hEvalW : PrimitiveExpression.integer (binModel false).toEffectiveCore
+        (Structural.observed (binModel false) bagDupTrace) binIntegers
+        ((Environment.closed bin0).push {wHead1}) 0
+        (.coerce (.set (.step (.deref 4) (.var 0)))) = some 5 := by
+      rw [PrimitiveExpression.coerce_eval]
+      have hDeref4 : SetExpr.eval (binModel false).toEffectiveCore
+          (Structural.observed (binModel false) bagDupTrace)
+          ((Environment.closed bin0).push {wHead1}) 0
+          (.step (.deref 4) (.var 0)) = {binIntegers.encode 5} := by
+        ext v
+        change v ∈ Step.image (binModel false).toEffectiveCore
+          (Structural.observed (binModel false) bagDupTrace) 0 (.deref 4) {wHead1} ↔
+            v ∈ ({binIntegers.encode 5} : Set BinObj)
+        simp only [Step.image, Set.mem_singleton_iff]
+        constructor
+        · rintro ⟨w, rfl, hrel⟩
+          have hlink := (Structural.observed_deref (binModel false) bagDupTrace hvalid 0 4 wHead1 v).mp hrel
+          have hraw := ((InheritedReference.deref_owner owner4 wHead1 v).mp hlink).2
+          rcases hraw with ⟨hbad, _⟩ | ⟨_, hwd⟩
+          · cases hbad
+          · simp [weightDeref, wHead0, wHead1, wHead2] at hwd
+            exact hwd
+        · rintro rfl
+          refine ⟨wHead1, rfl,
+            (Structural.observed_deref (binModel false) bagDupTrace hvalid 0 4 wHead1 (.inr 5)).mpr ?_⟩
+          exact (InheritedReference.deref_owner owner4 wHead1 (.inr 5)).mpr
+            ⟨(bin_raw_head_iff false bagDupTrace rfl 0 4 wHead1).mpr
+              ⟨bagDupTrace_core_live 0 wHead1 (by simp [binPool, wHead1]), rfl⟩,
+             Or.inr ⟨rfl, Or.inr (Or.inl ⟨rfl, rfl⟩)⟩⟩
+      change IntegerObservation.coerce binIntegers
+        (SetExpr.eval (binModel false).toEffectiveCore
+          (Structural.observed (binModel false) bagDupTrace)
+          ((Environment.closed bin0).push {wHead1}) 0
+          (.step (.deref 4) (.var 0))) = some 5
+      rw [hDeref4, IntegerObservation.coerce_singleton]
+    have hFin : ({((0 : Fin 1), wHead1)} : Set (Fin 1 × BinObj)).Finite := Set.finite_singleton _
+    rw [Aggregate.fold_finite .sum hFin _ (by
+      intro p hp; rw [Set.mem_singleton_iff.mp hp]; simp [hEvalW])]
+    simp [hEvalW]
+  refine ⟨hChained, ?_, ?_⟩
+  · rw [bin0_heads_bag, Set.ncard_pair (by decide : refHead0 ≠ refHead1)]
+  · rw [bin0_targets_bag, Set.ncard_singleton]
 
 /-! ## Part 2: Functional-partition (`one`/`lone`) and shared-item counterexample -/
 
