@@ -965,6 +965,70 @@ def check_behavioral_k_induction(command, environment, out):
     run_slice(BEHAVIORAL_K_INDUCTION_SPEC, command, environment, out)
 
 
+BEHAVIORAL_SYMMETRY_BREAKING_SPEC = SliceSpec(
+    name='behavioral_symmetry_breaking',
+    label='Clafer/Behavioral/SymmetryBreaking static per-parent disjoint slicing and temporal first-appearance Releases symmetry breaking',
+    directory='Clafer/Behavioral/SymmetryBreaking',
+    modules=(
+        'SymmetryBreaking.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'slice_end_le_sum',
+        'slice_disjoint_next',
+        'slice_fits_pool',
+        'releases_1p_eq_ft_le',
+        'releases_mp_eq_lex',
+        'releases_mp_eq_simple',
+        'swap01_preserves_count',
+        'swap12_preserves_count',
+        'swap01_preserves_parent_live',
+        'swap12_preserves_parent_live',
+        'sort3_preserves_counts',
+        'sort3_preserves_parent_live',
+        'sort3_preserves_card1',
+        'sort3_satisfies_releases',
+        'card1_pair_key_le_implies_releases',
+        'releases_1p_blocks_slot1_only_at_0',
+        'cyclic_double_break_unsat',
+        'candidate_releases_mp_exact',
+        'observations',
+    ),
+    expected=[1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 0],
+    mutated=[1, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0],
+    mutation_file='Clafer/Behavioral/SymmetryBreaking/Candidate.bend',
+    mutation_before=(
+        'def release_guard(+p: Bool, +c: Bool, +ok: Bool) -> Bool:\n'
+        '  Bool.and(p, Logic.imp_bool(c, ok))'
+    ),
+    mutation_after=(
+        'def release_guard(+p: Bool, +c: Bool, +ok: Bool) -> Bool:\n'
+        '  Bool.and(p, ok)'
+    ),
+    mutation_location='candidate_releases_mp_exact',
+    lean_oracle='tests/bend_behavioral_symmetry_breaking_comparison.lean',
+    mutant_files=(
+        'SymmetryBreaking.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{SymmetryBreaking,SymmetryBreakingExamples}',
+)
+
+
+# [utest->req~behavioral-identities~1]
+# [utest->req~behavioral-k-induction~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_symmetry_breaking(command, environment, out):
+    run_slice(BEHAVIORAL_SYMMETRY_BREAKING_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
@@ -982,6 +1046,7 @@ SLICES = (
     check_behavioral_guarded_safety,
     check_behavioral_capacity_bounds,
     check_behavioral_k_induction,
+    check_behavioral_symmetry_breaking,
 )
 
 
