@@ -24,6 +24,7 @@ public import Clafer.Behavioral.InitializerLowering
 public import Clafer.Behavioral.InitializerClockSelection
 public import Clafer.Behavioral.InitializerPast
 public import Clafer.Behavioral.LetCapture
+public import Clafer.Behavioral.QuantifierPruning
 public import Clafer.Behavioral.AbsentReference
 
 public import Clafer.Behavioral.Anchors

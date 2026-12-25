@@ -708,6 +708,14 @@ whose empty result stays defined empty and fails strict extraction. Provide
 kernel-checked Lean witnesses and a Bend 2 companion slice with BendTT proofs,
 zero-divisor mutation gate, and direct Lean oracle comparison.
 
+Formalize the [strict-definedness quantifier pruning and symmetric-pair folding contract](behavioral-formulas.md#strict-definedness-quantifier-pruning-and-symmetric-pair-folding):
+prove both-sign `Satisfies` short-circuiting for `implies`, `and`, and `or` if
+and only if the skipped branch is `Defined`, static singleton and disjoint-bound
+inequality requiring at least one non-empty side (with the optional `∅ = ∅`
+counterexample), definedness symmetry and diagonal definedness obligations for
+pair folding and disjoint guards, and a concrete truth-symmetric yet
+definedness-asymmetric folding counterexample.
+
 Covers:
 - `intent~formalization-foundation~1`
 
@@ -1087,8 +1095,12 @@ disappearance without a future obligation.
 Follow the [formula contract](behavioral-formulas.md), behavioral paper §5
 Definitions 4–5 and §6.1 as changed by T2/T3/T7. Prove operator lowering and
 context/lifetime rules and provide valid-trace cancellation, reappearance,
-source-versus-parent attachment, U/W and anchor witnesses. Keep ordinary temporal
-logic separate from the source signs and from any finite representation.
+source-versus-parent attachment, U/W and anchor witnesses. Prove both-sign
+symmetric-pair folding for `all`, `some`, and `no` (`disj` and non-`disj`) and
+retain kernel-checked soundness boundaries for `one`/`lone` pair counting and
+non-associative commutative operations under [quantifier pruning and symmetric-pair folding](behavioral-formulas.md#strict-definedness-quantifier-pruning-and-symmetric-pair-folding).
+Keep ordinary temporal logic separate from the source signs and from any finite
+representation.
 
 Covers:
 - `intent~formalization-foundation~1`
