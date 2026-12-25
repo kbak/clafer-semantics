@@ -965,6 +965,62 @@ def check_behavioral_k_induction(command, environment, out):
     run_slice(BEHAVIORAL_K_INDUCTION_SPEC, command, environment, out)
 
 
+BEHAVIORAL_INDEXED_SEQUENCE_SPEC = SliceSpec(
+    name='behavioral_indexed_sequence',
+    label='Clafer/Behavioral/IndexedSequence compile-time indexed sequences, balanced unions, inclusive ranges and monomorphization hygiene',
+    directory='Clafer/Behavioral/IndexedSequence',
+    modules=(
+        'IndexedSequence.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'row_major_roundtrip',
+        'of_row_major_roundtrip',
+        'zero_dim_size_l',
+        'zero_dim_size_r',
+        'balanced_union_nil',
+        'balanced_union_eq_fold_union',
+        'rel_image_balanced_union',
+        'for_range_empty_of_gt',
+        'for_range_mem_sound',
+        'for_range_mem_complete',
+        'for_range_hi_in_range',
+        'mask_card_union_disjoint',
+        'mask_sum_union_disjoint',
+        'balanced_union_card_disjoint',
+        'balanced_union_sum_disjoint',
+        'aliasing_slot_discrepancy',
+        'candidate_for_range_inclusive',
+        'candidate_for_range_contains_hi',
+        'observations',
+    ),
+    expected=[1, 1, 1, 0, 0, 1, 1, 1, 1],
+    mutated=[1, 1, 1, 0, 0, 1, 1, 1, 0],
+    mutation_file='Clafer/Behavioral/IndexedSequence/Candidate.bend',
+    mutation_before='def for_range_len(+lo: Nat, +hi: Nat) -> Nat:\n  1n+IS.nat_sub(hi, lo)',
+    mutation_after='def for_range_len(+lo: Nat, +hi: Nat) -> Nat:\n  IS.nat_sub(hi, lo)',
+    mutation_location='candidate_for_range_inclusive',
+    lean_oracle='tests/bend_behavioral_indexed_sequence_comparison.lean',
+    mutant_files=(
+        'IndexedSequence.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{IndexedSequence,IndexedSequenceExamples}',
+)
+
+
+# [itest->req~behavioral-structural-compatibility~1]
+# [utest->req~behavioral-integer-aggregates~1]
+def check_behavioral_indexed_sequence(command, environment, out):
+    run_slice(BEHAVIORAL_INDEXED_SEQUENCE_SPEC, command, environment, out)
+
+
 SLICES = (
     check_initializers,
     check_common,
@@ -982,6 +1038,7 @@ SLICES = (
     check_behavioral_guarded_safety,
     check_behavioral_capacity_bounds,
     check_behavioral_k_induction,
+    check_behavioral_indexed_sequence,
 )
 
 

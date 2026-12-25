@@ -506,6 +506,22 @@ elaboration agreement and derive original-context transport from resolved
 ownership and capture-avoiding frames. Frontend provenance and backend
 preservation remain independent downstream obligations.
 
+Formalize the pre-resolution lowering contract for compile-time indexed finite
+sequences (`T[N]`, multi-dimensional shapes, inclusive slices `a[lo..hi]`,
+wildcards `a[*]`, partial trailing subscripts, static `for` loops and `if/else`)
+and demand-driven parameterized abstraction monomorphization
+([indexed-sequence contract](behavioral-structure.md#indexed-finite-sequences-and-demand-driven-monomorphization)):
+prove the row-major flattening bijection and zero-dimension collapse, exact
+agreement of `balancedUnion` with indexed unions and relational join
+distribution, inclusive `forRange` unrolling, demand-driven memoization and
+alpha-hygiene against BOTH immediate and inherited `superScope` names (with a
+kernel-checked inherited-name collision counterexample), the two-way
+`AbstractMultiplicity.Valid` boundary between independent per-monomorph
+multiplicities and a single shared abstract multiplicity, and temporal
+preservation of additive T1 `EverLive`/`WithinScope` decomposition and per-slot
+`initial`/`final`/`finalref`/`finaltarget` modifiers, with a parallel Bend 2
+companion slice and mutation gate.
+
 Covers:
 - `intent~formalization-foundation~1`
 - `intent~parallel-bend-formalization~1`
@@ -758,6 +774,10 @@ empty product is one. Require every contributing value defined, and reject an
 infinite occurrence collection even if its values coincide or contain zero.
 Frontend expansion of aggregate operands must preserve the intended occurrences;
 a syntactic union split into separate aggregates is not a deduplicated head union.
+For compile-time indexed sequence slices lowered via `balancedUnion`, prove exact
+cardinality and `Fold.eval` additivity across pairwise-disjoint slots alongside
+an explicit aliasing counterexample showing the deduplication discrepancy when
+indices overlap.
 
 Provide minimum/maximum as selectors of integer objects in finite observations.
 The empty observation yields a defined empty collection, so presence/equality

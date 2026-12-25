@@ -296,6 +296,71 @@ full temporal value conditions retain their separate stability requirements.
 Neither the candidate equations nor production semantic elaboration establish a
 frontend name-resolution or Haskell/Alloy preservation theorem.
 
+## Indexed finite sequences and demand-driven monomorphization
+
+Compile-time static expansion lowers multi-dimensional indexed declarations
+(`cell[d₀][d₁]...[d_{r-1}]`), compile-time indexing/slicing/wildcards
+(`a[i]`, `a[lo..hi]`, `a[*]`, and partial trailing dimensions), static
+`for i in lo..hi` loops, static `if/else`, and demand-driven parameterized
+abstraction monomorphization (`abstract Word<N>`) into plain Clafer syntax
+before symbol resolution and scope analysis.
+
+[`IndexedSequence`](../Clafer/Behavioral/IndexedSequence.lean) establishes the
+semantic invariants preserved by this pre-resolution lowering without modifying
+`Clafer.Behavioral`, historical static meanings, or `Structural.Core`:
+
+- **Shape and row-major flattening:** `rowMajorIndex` / `ofRowMajorIndex` form
+  an exact bijection (`rowMajorEquiv`, `rowMajor_roundtrip`, `ofRowMajor_roundtrip`,
+  `validIndex_card_eq_size`) between valid multi-dimensional indices and
+  `Fin dims.size`, with any `0`-sized dimension collapsing the expanded slot
+  count to `0` (`zero_dim_empty`, `expandSlice_zero_dim_empty`).
+- **Balanced binary union and relational join distribution:** `balancedUnion`
+  (splitting at `length / 2`, collapsing `[]` to `∅` and `[x]` to `x`) agrees
+  exactly with flat indexed union (`balancedUnion_eq_iUnion`,
+  `balancedUnion_slice_eq_iUnion`) and distributes over relational image and
+  behavioral navigation steps (`image_balancedUnion`, `relImage_balancedUnion`,
+  `relationalImage_balancedUnion`, `stepImage_balancedUnion`).
+- **Cardinality and occurrence-indexed folds:** Over pairwise-disjoint finite
+  slot extents, `balancedUnion` preserves both cardinality
+  (`encard_balancedUnion_slice`, `ncard_balancedUnion_slice`) and
+  `Aggregate.Fold.eval` (`fold_balancedUnion_slice_eq_foldSlots`,
+  `sum_balancedUnion_slice`, `product_balancedUnion_slice`), unconditionally
+  propagating undefined or infinite slots. When two slice positions alias the
+  same slot, set union deduplicates whereas per-slot summation double-counts
+  (`aliasing_discrepancy`).
+- **Static `for`-loop unrolling, memoization and `superScope` hygiene:**
+  `forRange` implements inclusive `lo..hi` unrolling (`forRange_conj_unroll`,
+  `unrollConj_iff`), yielding `0` iterations when `lo > hi`. `MonoTable.request`
+  memoizes demand-driven specializations by `(template, argKeys)`
+  (`MonoTable.request_hit`, `MonoTable.request_valid`). Alpha-hygiene
+  (`HygienicExpansion`) requires emitted fresh names to be pairwise distinct
+  and disjoint from BOTH immediate `ownNames` AND inherited `superNames`
+  (`hygienic_expansion_preserves_existing`, `hygienic_expansion_resolves_emitted`).
+- **Temporal preservation:** For subtype-disjoint concrete slots (`SlotLeaf`,
+  `DisjointSubtypes`), trace-wide `EverLive` and `WithinScope` decompose
+  additively across expanded slots (`everLive_slice_eq_balancedUnion`,
+  `everLive_slice_encard_eq_sum`, `withinScope_slice_bound`,
+  `withinScope_array_uniform_bound`), and per-slot `initial`, `final`,
+  `finalref`, and `finaltarget` modifiers preserve slice-level head/target
+  stability, birth inhabitation, and static-parent collapse
+  (`slice_finalHeads_stable`, `slice_finalTarget_stable`,
+  `slice_final_preserves_heads_and_targets`, `slice_initial_at_birth`,
+  `slice_final_staticParent_everLiveUnder_eq_zero`).
+
+The kernel-checked [indexed-sequence witnesses](../Clafer/Behavioral/IndexedSequenceExamples.lean)
+cover `[2, 3]` flattening and partial trailing wildcards, `[2, 0, 3]`
+zero-dimension collapse, disjoint cardinality/sum/product folds, the overlapping
+aliasing counterexample, the `superScope` name-collision counterexample showing
+why immediate-scope-only checks overwrite inherited declarations, demand-driven
+memoization, the two-way `AbstractMultiplicity.Valid` boundary separating
+independent per-monomorph abstract multiplicities (`Word_8 1..2`, `Word_16 1..2`)
+from a single shared multiplicity (`2+2` vs. `2+0`), and a full temporal slice
+witness. The companion Bend 2 slice in
+[bend/Clafer/Behavioral/IndexedSequence](../bend/README.md) mirrors the
+executable 2D bijection, balanced union, inclusive range, and disjointness
+theorems under BendTT proofs, an inclusive-vs-exclusive mutation gate, and a
+direct canonical Lean oracle comparison.
+
 ## Source dispositions and downstream obligations
 
 | Source item | Disposition |

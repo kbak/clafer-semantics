@@ -1,0 +1,83 @@
+module
+
+import Clafer.Behavioral.IndexedSequenceExamples
+
+/-! Regression checks for compile-time indexed finite sequences and demand-driven
+parameterized abstraction monomorphization (#443). -/
+
+-- [utest->req~behavioral-structural-compatibility~1]
+#check Clafer.Behavioral.IndexedSequence.Shape.size_eq_prod
+#check Clafer.Behavioral.IndexedSequence.Shape.size_eq_zero_iff
+#check Clafer.Behavioral.IndexedSequence.zero_dim_empty
+#check Clafer.Behavioral.IndexedSequence.rowMajorIndex_lt
+#check Clafer.Behavioral.IndexedSequence.ofRowMajorIndex_valid
+#check Clafer.Behavioral.IndexedSequence.rowMajor_roundtrip
+#check Clafer.Behavioral.IndexedSequence.ofRowMajor_roundtrip
+#check Clafer.Behavioral.IndexedSequence.rowMajorEquiv
+#check Clafer.Behavioral.IndexedSequence.validIndex_card_eq_size
+#check Clafer.Behavioral.IndexedSequence.validIndex_encard_eq_size
+
+#check Clafer.Behavioral.IndexedSequence.forRange_empty_of_gt
+#check Clafer.Behavioral.IndexedSequence.mem_forRange
+#check Clafer.Behavioral.IndexedSequence.forRange_nodup
+#check Clafer.Behavioral.IndexedSequence.forRange_conj_unroll
+#check Clafer.Behavioral.IndexedSequence.unrollConj_iff
+#check Clafer.Behavioral.IndexedSequence.selectDim_valid
+#check Clafer.Behavioral.IndexedSequence.selectDim_nodup
+#check Clafer.Behavioral.IndexedSequence.expandSlice_valid
+#check Clafer.Behavioral.IndexedSequence.expandSlice_nodup
+#check Clafer.Behavioral.IndexedSequence.expandSlice_zero_dim_empty
+
+#check Clafer.Behavioral.IndexedSequence.balancedUnion_nil
+#check Clafer.Behavioral.IndexedSequence.balancedUnion_singleton
+#check Clafer.Behavioral.IndexedSequence.balancedUnion_split
+#check Clafer.Behavioral.IndexedSequence.mem_balancedUnion
+#check Clafer.Behavioral.IndexedSequence.balancedUnion_eq_foldr
+#check Clafer.Behavioral.IndexedSequence.balancedUnion_eq_iUnion
+#check Clafer.Behavioral.IndexedSequence.balancedUnion_slice_eq_iUnion
+#check Clafer.Behavioral.IndexedSequence.image_balancedUnion
+#check Clafer.Behavioral.IndexedSequence.relImage_balancedUnion
+#check Clafer.Behavioral.IndexedSequence.relationalImage_balancedUnion
+#check Clafer.Behavioral.IndexedSequence.stepImage_balancedUnion
+
+-- [utest->req~behavioral-integer-aggregates~1]
+#check Clafer.Behavioral.IndexedSequence.encard_balancedUnion_pairwiseDisjoint
+#check Clafer.Behavioral.IndexedSequence.encard_balancedUnion_slice
+#check Clafer.Behavioral.IndexedSequence.ncard_balancedUnion_slice
+#check Clafer.Behavioral.IndexedSequence.fold_balancedUnion_eq_foldSlots
+#check Clafer.Behavioral.IndexedSequence.fold_balancedUnion_slice_eq_foldSlots
+#check Clafer.Behavioral.IndexedSequence.sum_balancedUnion_slice
+#check Clafer.Behavioral.IndexedSequence.product_balancedUnion_slice
+#check Clafer.Behavioral.IndexedSequence.aliasing_discrepancy
+
+#check Clafer.Behavioral.IndexedSequence.hygienic_expansion_preserves_existing
+#check Clafer.Behavioral.IndexedSequence.hygienic_expansion_resolves_emitted
+#check Clafer.Behavioral.IndexedSequence.hygienic_expansion_distinct
+#check Clafer.Behavioral.IndexedSequence.MonoTable.request_hit
+#check Clafer.Behavioral.IndexedSequence.MonoTable.request_valid
+
+#check Clafer.Behavioral.IndexedSequence.SlotLeaf.disjointSubtypes
+#check Clafer.Behavioral.IndexedSequence.everLive_slice_eq_balancedUnion
+#check Clafer.Behavioral.IndexedSequence.everLive_slice_eq_iUnion
+#check Clafer.Behavioral.IndexedSequence.everLiveUnder_slice_eq_balancedUnion
+#check Clafer.Behavioral.IndexedSequence.everLive_slice_encard_eq_sum
+#check Clafer.Behavioral.IndexedSequence.withinScope_slice_bound
+#check Clafer.Behavioral.IndexedSequence.withinScope_array_uniform_bound
+#check Clafer.Behavioral.IndexedSequence.slice_finalHeads_stable
+#check Clafer.Behavioral.IndexedSequence.slice_finalTarget_stable
+#check Clafer.Behavioral.IndexedSequence.slice_final_preserves_heads_and_targets
+#check Clafer.Behavioral.IndexedSequence.slice_finalRef_stable
+#check Clafer.Behavioral.IndexedSequence.slice_initial_at_birth
+#check Clafer.Behavioral.IndexedSequence.slice_final_staticParent_everLiveUnder_eq_zero
+
+#check Clafer.Behavioral.IndexedSequenceExamples.grid2x3_witness
+#check Clafer.Behavioral.IndexedSequenceExamples.zero_dim_collapse_witness
+#check Clafer.Behavioral.IndexedSequenceExamples.balanced_union_and_join_witness
+#check Clafer.Behavioral.IndexedSequenceExamples.disjoint_slice_fold_witness
+#check Clafer.Behavioral.IndexedSequenceExamples.aliasing_counterexample
+#check Clafer.Behavioral.IndexedSequenceExamples.for_loop_unroll_witness
+#check Clafer.Behavioral.IndexedSequenceExamples.superScope_collision_merges_declarations
+#check Clafer.Behavioral.IndexedSequenceExamples.hygienic_superScope_preserves_all
+#check Clafer.Behavioral.IndexedSequenceExamples.mono_memoization_witness
+#check Clafer.Behavioral.IndexedSequenceExamples.monomorph_abstract_multiplicity_boundary
+#check Clafer.Behavioral.IndexedSequenceExamples.temporal_slice_witness

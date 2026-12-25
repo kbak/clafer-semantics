@@ -127,6 +127,7 @@ class PublicLibrariesTest(unittest.TestCase):
             "Clafer.Behavioral.TransitionSystem", "Clafer.Behavioral.TraceSystem",
             "Clafer.Behavioral.CapacityBounds", "Clafer.Behavioral.CapacityPoolRestriction",
             "Clafer.Behavioral.LeafQuotient", "Clafer.Behavioral.CapacityBoundsExamples",
+            "Clafer.Behavioral.IndexedSequence", "Clafer.Behavioral.IndexedSequenceExamples",
             "Clafer.Behavioral.TemporalTester", "Clafer.Behavioral.ModelVerification",
             "Clafer.Behavioral.KInductionExamples",
             "Clafer.Behavioral.GroupObservation", "Clafer.Semantics.Groups",
@@ -237,6 +238,7 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/behavioral_dependencies.lean"), tests)
         self.assertIn(Path("tests/behavioral_k_induction.lean"), tests)
         self.assertIn(Path("tests/behavioral_capacity_bounds.lean"), tests)
+        self.assertIn(Path("tests/behavioral_indexed_sequence.lean"), tests)
         self.assertIn(Path("tests/behavioral_lasso.lean"), tests)
         self.assertIn(Path("tests/structural_without_behavioral.lean"), tests)
         self.assertIn(Path("tests/group_dependencies.lean"), tests)
@@ -258,6 +260,7 @@ class PublicLibrariesTest(unittest.TestCase):
         self.assertIn(Path("tests/bend_behavioral_guarded_safety_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_behavioral_capacity_bounds_comparison.lean"), tests)
         self.assertIn(Path("tests/bend_behavioral_k_induction_comparison.lean"), tests)
+        self.assertIn(Path("tests/bend_behavioral_indexed_sequence_comparison.lean"), tests)
         self.assertIn(Path("tests/resolved_import.lean"), tests)
 
     def test_project_artifact_cache_preserves_environment_control(self):
