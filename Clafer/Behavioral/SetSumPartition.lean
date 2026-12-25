@@ -12,17 +12,30 @@ Formalizes the semantic foundations behind solver encodings of reference-head
 aggregates (`sum s.r.attr`), functional-partition bin-packing duals (`one`/`lone`),
 and optional-parent constraint guarding (issue #446):
 
-1. **Set-reference weighted indicator sum (`sum s.r.attr`):**
+1. **Set-reference weighted indicator sum (`sum s.r.attr` / `sum s.r`):**
    Under Clafer's D3 occurrence-indexed folds (`Aggregate.Fold.eval`,
-   `PrimitiveExpression`), `sum s.r.attr` sums `attr (target h)` over reference
-   heads `h ∈ heads s r`. When `r` is a set reference (`->`), `Structural.Keys`
-   forces `target` to be injective on each parent's head fiber, so the fold equals
-   the weighted target-membership indicator sum `weightedIndicatorSum T (target '' H) attr`
-   as an exact `Option Int` equality — requiring `attr t` to be defined ONLY for
-   selected targets `t ∈ target '' H`, never for unselected targets `t ∈ T \ target '' H`.
-   For a bag reference (`->>`), the fold equals the multiplicity-weighted target sum
-   `∑ t ∈ T, fiberCard H target t * attr t`, and dropping multiplicity weights
-   strictly undercounts whenever two distinct heads share a positive-weight target.
+   `PrimitiveExpression`), folding a target-valued expression over reference
+   heads `h ∈ heads s r` (as in direct primitive references `r -> int` /
+   `r ->> int`, `sum s.r`, or explicit head comprehensions `sum h : s.r | h.attr`)
+   sums `attr (target h)` per head. When `r` is a set reference (`->`),
+   `Structural.Keys` forces `target` to be injective on each parent's head
+   fiber, so the head fold equals the weighted target-membership indicator sum
+   `weightedIndicatorSum T (target '' H) attr` as an exact `Option Int` equality
+   — requiring `attr t` to be defined ONLY for selected targets `t ∈ target '' H`,
+   never for unselected targets `t ∈ T \ target '' H`. (Here `attr t = none`
+   models an undefined expression such as `1 / 0` or strict `.extract` on an
+   undefined value; an absent optional child `w -> int ?` under Clafer's chained
+   `sum s.r.w` simply has no `w`-head and contributes `0`.)
+   For a bag reference (`->>`), the head fold equals the multiplicity-weighted
+   target sum `∑ t ∈ T, fiberCard H target t * attr t`, and dropping multiplicity
+   weights strictly undercounts whenever two distinct heads share a
+   positive-weight target (e.g. `sum s.r` over `r ->> int`). By contrast, a
+   chained object-attribute sum `sum s.r.w` over `r ->> Item` (`Item { w -> int }`)
+   strips only the outermost `.dref` (`sum (s.r.dref.w)`) and folds over `w`-heads
+   reached via the deduplicated relational image `s.r.dref`; bag references
+   `r ->> Item` remain disqualified from `TargetGroup` / functional-partition
+   encodings because `#heads(s, r)` can exceed `|s.r.dref|` (breaking
+   `binCard_inRange_of_setRef_multiplicity`).
 
 2. **Functional-partition duality (`one`/`lone` → `owner : T → Option P` & bin packing):**
    `all v : T | one s : P | v in s.r.dref` (`FunctionalPartitionTotal`) bijects with
@@ -59,7 +72,10 @@ variable {H' : Type u} {U : Type v}
 -- [impl->req~behavioral-integer-aggregates~1]
 /-- D3-partial weighted target-membership indicator sum over a target domain `T`.
 Requires `T` finite and `attr t` defined ONLY for selected targets `t ∈ T ∩ selected`;
-unselected targets contribute `0` even if `attr t = none`. -/
+unselected targets contribute `0` even if `attr t = none`. Here `attr t = none`
+models an undefined target expression (e.g., division by zero or strict extraction
+on an undefined value); an absent optional child `w -> int ?` contributes `0` via
+an empty `w`-head set. -/
 noncomputable def weightedIndicatorSum (T selected : Set U) (attr : U → Option Int) :
     Option Int :=
   if hT : T.Finite then

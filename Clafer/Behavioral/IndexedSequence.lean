@@ -318,6 +318,78 @@ theorem unrollConj_empty_of_gt {lo hi : Nat} (h : hi < lo) (P : Nat → Prop) :
     unrollConj lo hi P ↔ True := by
   simp [unrollConj, forRange_empty_of_gt h]
 
+-- [impl->req~behavioral-structural-compatibility~1]
+/-- Signed inclusive compile-time range `lo..hi` over `Int`, matching Clafer's
+signed integer loop bounds (e.g. `for d in -1..1`) and empty whenever `lo > hi`. -/
+def forRangeInt (lo hi : Int) : List Int :=
+  if lo ≤ hi then (List.range (hi - lo + 1).toNat).map (fun k : Nat => lo + Int.ofNat k) else []
+
+-- [proof->req~behavioral-structural-compatibility~1]
+theorem forRangeInt_empty_of_gt {lo hi : Int} (h : hi < lo) : forRangeInt lo hi = [] := by
+  have hnot : ¬ lo ≤ hi := Int.not_le.mpr h
+  simp [forRangeInt, hnot]
+
+theorem mem_forRangeInt {lo hi i : Int} : i ∈ forRangeInt lo hi ↔ lo ≤ i ∧ i ≤ hi := by
+  unfold forRangeInt
+  split_ifs with h
+  · simp only [List.mem_map, List.mem_range, Int.ofNat_eq_natCast]
+    constructor
+    · rintro ⟨k, hk, rfl⟩
+      omega
+    · rintro ⟨hlo, hhi⟩
+      exact ⟨(i - lo).toNat, by omega, by omega⟩
+  · simp only [List.not_mem_nil, false_iff]
+    omega
+
+theorem forRangeInt_nodup (lo hi : Int) : (forRangeInt lo hi).Nodup := by
+  unfold forRangeInt
+  split_ifs
+  · exact List.Nodup.map (fun a b h => by simp only [Int.ofNat_eq_natCast] at h; omega) List.nodup_range
+  · exact List.nodup_nil
+
+theorem forRangeInt_ofNat (lo hi : Nat) :
+    forRangeInt (lo : Int) (hi : Int) = (forRange lo hi).map Int.ofNat := by
+  unfold forRangeInt forRange
+  split_ifs with h1 h2 h2
+  · have hlen : ((hi : Int) - (lo : Int) + 1).toNat = hi - lo + 1 := by omega
+    rw [hlen, List.map_map]
+    apply List.map_congr_left
+    intro k _
+    simp [Int.ofNat_eq_natCast]
+  · omega
+  · omega
+  · rfl
+
+-- [impl->req~behavioral-structural-compatibility~1]
+/-- Signed single-dimension range selector `a[lo..hi]` matching Clafer's signed
+index arithmetic:
+- when `lo > hi` (including `a[0..-1]` arising from `a[0..i-1]` at `i = 0`),
+  the slice is unconditionally empty (`some []`);
+- when `lo ≤ hi`, both endpoints must lie in `0 ≤ lo` and `hi < d` (negative
+  `lo < 0` on a non-empty range like `a[-1..0]` is rejected as out of bounds). -/
+def selectDimInt (d : Nat) (lo hi : Int) : Option (List Nat) :=
+  if lo ≤ hi then
+    if 0 ≤ lo ∧ hi < (d : Int) then some (forRange lo.toNat hi.toNat) else none
+  else some []
+
+-- [proof->req~behavioral-structural-compatibility~1]
+theorem selectDimInt_empty_of_gt {d : Nat} {lo hi : Int} (h : hi < lo) :
+    selectDimInt d lo hi = some [] := by
+  have hnot : ¬ lo ≤ hi := Int.not_le.mpr h
+  simp [selectDimInt, hnot]
+
+theorem selectDimInt_neg_lo_none {d : Nat} {lo hi : Int} (hle : lo ≤ hi) (hneg : lo < 0) :
+    selectDimInt d lo hi = none := by
+  have hnot : ¬ (0 ≤ lo ∧ hi < (d : Int)) := by omega
+  simp [selectDimInt, hle, hnot]
+
+theorem selectDimInt_ofNat (d lo hi : Nat) :
+    selectDimInt d (lo : Int) (hi : Int) =
+      (if lo ≤ hi then if hi < d then some (forRange lo hi) else none else some []) := by
+  unfold selectDimInt
+  have h0 : (0 : Int) ≤ (lo : Int) := Int.natCast_nonneg lo
+  simp only [Int.ofNat_le, Int.ofNat_lt, h0, true_and, Int.toNat_natCast]
+
 /-- Compile-time conditional `if c then t else e` evaluated during static expansion. -/
 def staticIf {α : Type*} (c : Bool) (t e : α) : α :=
   if c then t else e
@@ -1340,10 +1412,19 @@ theorem product_balancedUnion_slice {U : Type u} {n : Nat}
   rw [fold_balancedUnion_slice_eq_foldSlots .product E hdisj lo hi val, slice,
     hfold (sliceIndices n lo hi) (sliceIndices_nodup n lo hi) hslot_val, sliceIndices_toFinset]
 
-/-- Aliasing boundary: when two slice positions alias the exact same singleton slot
-`{x}` with value `v`, `balancedUnion` deduplicates `{x} ∪ {x} = {x}` (card 1,
-sum `v`), whereas per-slot summation (`foldSlots`) counts the aliased occurrence
-twice (sum `v + v`). Whenever `v ≠ 0`, the two strictly disagree. -/
+/-- Aliasing boundary: when two positions alias the exact same singleton slot
+`{x}` with value `v`, set-deduplicated `balancedUnion` collapses `{x} ∪ {x} = {x}`
+(card 1, sum `v`), whereas occurrence-indexed per-slot summation (`foldSlots`)
+counts each occurrence separately (sum `v + v`). Whenever `v ≠ 0`, the two
+strictly disagree.
+
+For a single slice `a[lo..hi]`, distinct slot indices have pairwise-disjoint
+extents so `balancedUnion` and `foldSlots` agree (`fold_balancedUnion_slice_eq_foldSlots`).
+By contrast, a user-written syntactic union of overlapping slices such as
+`sum (a[0..0] ++ a[0..0])` or `sum (a[0..1] ++ a[1..2])` evaluates under Clafer's
+occurrence-indexed `PrimitiveExpression.fold` (counting each syntactic `++`
+operand occurrence separately, like `foldSlots`), so static lowering MUST NOT
+deduplicate overlapping slice expressions across `++`. -/
 theorem aliasing_discrepancy {U : Type u} (x : U) (val : U → Option Int)
     {v : Int} (hval : val x = some v) :
     (balancedUnion [{x}, {x}]).encard = 1 ∧
@@ -1775,9 +1856,11 @@ theorem zero_dim_conditional_recursion_stops {Name ArgKey : Type}
 
 -- [impl->req~behavioral-structural-compatibility~1]
 /-- Compile-time constant index expression inside a specialization argument
-(e.g. `1 + 1` in `n[1 + 1]`). -/
+(e.g. `1 + 1` in `n[1 + 1]` or `1 - 2` in `n[1 - 2]`), evaluated over signed
+`Int` so subtraction never saturates to `0`. -/
 inductive ConstIdxExpr where
-  | lit (n : Nat)
+  | lit (z : Int)
+  | neg (a : ConstIdxExpr)
   | add (a b : ConstIdxExpr)
   | sub (a b : ConstIdxExpr)
   | mul (a b : ConstIdxExpr)
@@ -1785,32 +1868,38 @@ inductive ConstIdxExpr where
 /-- Structurally recursive Boolean equality on `ConstIdxExpr` (`noncomputable`
 to avoid Lean's unsafe codegen recursion wrapper). -/
 noncomputable def ConstIdxExpr.beq : ConstIdxExpr → ConstIdxExpr → Bool
-  | .lit n, .lit m => n == m
+  | .lit z, .lit w => z == w
+  | .neg a₁, .neg a₂ => beq a₁ a₂
   | .add a₁ b₁, .add a₂ b₂ => beq a₁ a₂ && beq b₁ b₂
   | .sub a₁ b₁, .sub a₂ b₂ => beq a₁ a₂ && beq b₁ b₂
   | .mul a₁ b₁, .mul a₂ b₂ => beq a₁ a₂ && beq b₁ b₂
   | _, _ => false
 
 theorem ConstIdxExpr.beq_iff : ∀ a b : ConstIdxExpr, a.beq b = true ↔ a = b
-  | .lit n, .lit m => by simp [ConstIdxExpr.beq]
+  | .lit z, .lit w => by simp [ConstIdxExpr.beq]
+  | .neg a₁, .neg a₂ => by simp [ConstIdxExpr.beq, ConstIdxExpr.beq_iff a₁ a₂]
   | .add a₁ b₁, .add a₂ b₂ => by
     simp [ConstIdxExpr.beq, ConstIdxExpr.beq_iff a₁ a₂, ConstIdxExpr.beq_iff b₁ b₂]
   | .sub a₁ b₁, .sub a₂ b₂ => by
     simp [ConstIdxExpr.beq, ConstIdxExpr.beq_iff a₁ a₂, ConstIdxExpr.beq_iff b₁ b₂]
   | .mul a₁ b₁, .mul a₂ b₂ => by
     simp [ConstIdxExpr.beq, ConstIdxExpr.beq_iff a₁ a₂, ConstIdxExpr.beq_iff b₁ b₂]
-  | .lit _, .add _ _ | .lit _, .sub _ _ | .lit _, .mul _ _
-  | .add _ _, .lit _ | .add _ _, .sub _ _ | .add _ _, .mul _ _
-  | .sub _ _, .lit _ | .sub _ _, .add _ _ | .sub _ _, .mul _ _
-  | .mul _ _, .lit _ | .mul _ _, .add _ _ | .mul _ _, .sub _ _ => by
+  | .lit _, .neg _ | .lit _, .add _ _ | .lit _, .sub _ _ | .lit _, .mul _ _
+  | .neg _, .lit _ | .neg _, .add _ _ | .neg _, .sub _ _ | .neg _, .mul _ _
+  | .add _ _, .lit _ | .add _ _, .neg _ | .add _ _, .sub _ _ | .add _ _, .mul _ _
+  | .sub _ _, .lit _ | .sub _ _, .neg _ | .sub _ _, .add _ _ | .sub _ _, .mul _ _
+  | .mul _ _, .lit _ | .mul _ _, .neg _ | .mul _ _, .add _ _ | .mul _ _, .sub _ _ => by
     simp [ConstIdxExpr.beq]
 
 noncomputable instance instDecidableEqConstIdxExpr : DecidableEq ConstIdxExpr := fun a b =>
   decidable_of_iff (a.beq b = true) (ConstIdxExpr.beq_iff a b)
 
-/-- Evaluates a compile-time constant index expression to its canonical `Nat`. -/
-noncomputable def ConstIdxExpr.eval : ConstIdxExpr → Nat
-  | .lit n => n
+/-- Evaluates a compile-time constant index expression to its canonical signed
+`Int` (matching Clafer's signed compile-time index arithmetic without `Nat`
+truncating subtraction). -/
+noncomputable def ConstIdxExpr.eval : ConstIdxExpr → Int
+  | .lit z => z
+  | .neg a => -a.eval
   | .add a b => a.eval + b.eval
   | .sub a b => a.eval - b.eval
   | .mul a b => a.eval * b.eval
@@ -1827,11 +1916,12 @@ structure ScopedName (Name : Type) where
 - `intVal z`: evaluated constant integer argument;
 - `typeRef q`: scope-qualified type reference `(scope, localName)`;
 - `indexedRef base idxs`: scope-qualified indexed reference with evaluated
-  canonical `Nat` indices (`n[1+1]` and `n[2]` both canonicalize to `(n, [2])`). -/
+  canonical signed `Int` indices (`n[1+1]` and `n[2]` both canonicalize to
+  `(n, [2])`, while `n[1-2]` evaluates to `(n, [-1])` and never aliases `n[0]`). -/
 inductive CanonicalArgKey (Name : Type) where
   | intVal (z : Int)
   | typeRef (q : ScopedName Name)
-  | indexedRef (base : ScopedName Name) (idxs : List Nat)
+  | indexedRef (base : ScopedName Name) (idxs : List Int)
   deriving DecidableEq
 
 /-- Uncanonicalized specialization argument containing unevaluated constant
@@ -1923,9 +2013,9 @@ theorem scoped_type_arg_distinct_keys {Name : Type} [DecidableEq Name]
 
 /-- Canonicalized constant-index `ArgKey` deduplication: whenever two raw
 indexed arguments refer to the same base and their constant index expressions
-evaluate to the same canonical `Nat` coordinates (e.g. `n[1+1]` and `n[2]`),
-their canonical `SpecKey`s coincide, so requesting the second after the first
-hits the `MonoTable` cache without duplicating monomorphs. -/
+evaluate to the same canonical signed `Int` coordinates (e.g. `n[1+1]` and
+`n[2]`), their canonical `SpecKey`s coincide, so requesting the second after
+the first hits the `MonoTable` cache without duplicating monomorphs. -/
 theorem canonical_indexed_arg_key_dedup {Name : Type} [DecidableEq Name]
     (mangle : SpecKey Name (CanonicalArgKey Name) → Name) (visible : Set Name)
     (tbl : MonoTable Name (CanonicalArgKey Name)) (hv : tbl.Valid mangle visible)
@@ -1948,6 +2038,23 @@ theorem canonical_indexed_arg_key_dedup {Name : Type} [DecidableEq Name]
     exact hreq1.2.2.1
   have hhit : r₂ = (r₁.1, r₁.2) := MonoTable.request_hit mangle r₁.1 k₂ hlook
   exact ⟨hkeq, hhit, by simp [hhit], by simpa [hhit] using hreq1.1⟩
+
+-- [proof->req~behavioral-structural-compatibility~1]
+/-- Signed subtraction non-saturation: `1 - 2` evaluates to `-1` (never
+truncating to `0` as under `Nat` subtraction), so `n[1 - 2]` and `n[0]` produce
+strictly distinct canonical specialization keys. -/
+theorem constIdxExpr_sub_no_nat_saturation {Name : Type} (tmpl : Name) (base : ScopedName Name) :
+    (ConstIdxExpr.sub (.lit 1) (.lit 2)).eval = (-1 : Int) ∧
+    (ConstIdxExpr.sub (.lit 1) (.lit 2)).eval ≠ (ConstIdxExpr.lit 0).eval ∧
+    RawArg.toSpecKey tmpl [.indexedExpr base [.sub (.lit 1) (.lit 2)]] ≠
+      RawArg.toSpecKey tmpl [.indexedExpr base [.lit 0]] := by
+  refine ⟨by decide, by decide, ?_⟩
+  intro h
+  have hargs := congrArg SpecKey.argKeys h
+  have harg := (List.cons.inj hargs).1
+  have hidxs := (CanonicalArgKey.indexedRef.inj harg).2
+  have hhd := (List.cons.inj hidxs).1
+  simp [ConstIdxExpr.eval] at hhd
 
 /-! ## 6. Temporal preservation: `EverLive`, `WithinScope`, and per-slot modifiers -/
 

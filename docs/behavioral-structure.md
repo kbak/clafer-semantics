@@ -313,19 +313,28 @@ definedness and lowering boundaries:
 occurrence-indexed folds and structural reference keys to weighted target-indicator
 sums, bin-packing functional-partition duals and optional-parent constraint guards:
 
-- **Set-reference weighted indicator sum (`sum s.r.attr`):**
+- **Set-reference weighted indicator sum (`sum s.r.attr` / `sum s.r`):**
   `structural_keys_injOn_heads` derives target injectivity on each parent's head
   fiber from `Structural.Keys` for `.referenceSet` (`->`). Under injectivity and
   finite target superset `T`, `set_ref_fold_sum_eq_weightedIndicatorSum` and
   `structural_set_ref_primitive_fold_eq_weightedIndicatorSum` establish exact
   `Option Int` equality between occurrence-indexed `Fold.sum.eval` / `PrimitiveExpression`
-  sums and `weightedIndicatorSum T (target '' H) attr`. Strict D3 definedness
-  requires `attr t` to be defined only on selected targets `target '' H`;
-  `weightedIndicatorSum_congr_on_selected` shows unselected `none` entries never
-  invalidate the sum. For bag references (`->>`), `fold_sum_eq_multiplicity_weighted`
-  decomposes the fold into fiber multiplicities `fiberCard H target t`, and
+  head folds and `weightedIndicatorSum T (target '' H) attr`. Strict D3 definedness
+  requires `attr t` to be defined only on selected targets `target '' H` (where
+  `attr t = none` models an undefined target expression such as division by zero,
+  whereas an absent optional child `w -> int ?` has an empty `w`-head set and
+  contributes `0`); `weightedIndicatorSum_congr_on_selected` shows unselected
+  `none` entries never invalidate the sum. For bag references (`->>`),
+  `fold_sum_eq_multiplicity_weighted` decomposes the head-indexed fold (e.g.
+  direct `sum s.r` over `r ->> int` or explicit `sum h : s.r | h.dref.w`) into
+  fiber multiplicities `fiberCard H target t`, and
   `bag_duplicate_head_strictly_greater` proves that dropping multiplicity weights
   strictly undercounts whenever two distinct heads share a positive-weight target.
+  By contrast, Clafer's chained `sum s.r.w` over `r ->> Item` strips only the
+  outermost `.dref` (`sum (s.r.dref.w)`) and folds over `w`-heads reached via the
+  deduplicated relational image `s.r.dref` (`bag_ref_chained_attr_deduplicates_vs_head_fold`),
+  while bag references remain disqualified from `TargetGroup` encodings because
+  `#heads(s, r)` can exceed `|s.r.dref|` (`binCard_inRange_of_setRef_multiplicity`).
 - **Functional-partition duality (`one`/`lone` and bin packing):**
   `inheritedTargets_relationScoped` scopes a `Structural.Valid` inherited-target
   relation to live parent and target heads, while `totalPartitionEquiv` /
@@ -356,8 +365,11 @@ The admitted [set-sum and partition witnesses](../Clafer/Behavioral/SetSumPartit
 instantiate all three boundaries on `Structural.Admissible` traces: set-reference
 `sum this.r.w = some 8` with unselected `none` tolerance, selected-target `none`
 propagation and signed negative weights (`-3 + 5 = 2`, `2 + (-7) = -5`),
-bag-reference duplicate heads (`some 10` vs unweighted indicator `some 5`,
-multiplicity-weighted `2 * 5 = 10` via `targetOf`, and `Structural.Keys` rejection
+bag-reference duplicate heads (head-indexed fold `some 10` vs unweighted
+indicator `some 5`, multiplicity-weighted `2 * 5 = 10` via `targetOf`, chained
+`sum this.r.w` deduplicating through `this.r.dref` to `some 5` while still
+violating `#heads = 2 ≠ 1 = |targets|` via
+`bag_ref_chained_attr_deduplicates_vs_head_fold`, and `Structural.Keys` rejection
 under `.referenceSet`), `one` (`totalSetTrace`, `8 + 7 = 15`) and `lone`
 (`partialSetTrace`, `3 + 5 = 8`, `8 + 7 = 15`) `Formula.denote` bin-packing
 witnesses vs a `Structural.Admissible` shared-item counterexample (`sharedSetTrace`,
@@ -603,21 +615,30 @@ semantic invariants preserved by this pre-resolution lowering without modifying
   cardinality (`encard_balancedUnion_slice`, `ncard_balancedUnion_slice`) and
   `Aggregate.Fold.eval` (`fold_balancedUnion_slice_eq_foldSlots`,
   `sum_balancedUnion_slice`, `product_balancedUnion_slice`), unconditionally
-  propagating undefined or infinite slots. When two slice positions alias the
-  same slot, set union deduplicates whereas per-slot summation double-counts
-  (`aliasing_discrepancy`). Whenever a slice is empty (`hi < lo` or `n = 0`, or
-  `0 ∈ dims` in `expandSlice`), `balancedUnion` retains typed empty semantics
-  (`∅`), yielding neutral aggregate identities (`Fold.sum.eval = some 0`,
-  `Fold.product.eval = some 1` via `empty_slice_fold_eq_identity`,
-  `empty_slice_sum_and_product`, `empty_expandSlice_fold_eq_identity`) and
-  empty dereference (`empty_slice_dref_eq_empty`) rather than lowering to
-  untyped `noclafer` or failing typechecking.
+  propagating undefined or infinite slots. When two positions alias the same
+  slot, set-deduplicated union collapses duplicates whereas occurrence-indexed
+  per-slot summation counts each occurrence separately (`aliasing_discrepancy`):
+  a single slice `a[lo..hi]` expands to pairwise-disjoint slots (so both agree),
+  whereas a user-written syntactic union such as `sum (a[0..0] ++ a[0..0])` or
+  `sum (a[0..1] ++ a[1..2])` evaluates under Clafer's occurrence-indexed
+  `PrimitiveExpression.fold` and must not deduplicate across `++`. Whenever a
+  slice is empty (`hi < lo` or `n = 0`, or `0 ∈ dims` in `expandSlice`, including
+  signed reversed bounds `a[0..-1]` under `selectDimInt_empty_of_gt`),
+  `balancedUnion` retains typed empty semantics (`∅`), yielding neutral aggregate
+  identities (`Fold.sum.eval = some 0`, `Fold.product.eval = some 1` via
+  `empty_slice_fold_eq_identity`, `empty_slice_sum_and_product`,
+  `empty_expandSlice_fold_eq_identity`) and empty dereference
+  (`empty_slice_dref_eq_empty`) rather than lowering to untyped `noclafer` or
+  failing typechecking.
 - **Static `for`-loop / `staticIf` unrolling, zero-length non-instantiation,
   scoped/canonical `ArgKey` memoization, and bidirectional inheritance hygiene:**
-  `forRange` implements inclusive `lo..hi` unrolling (`forRange_conj_unroll`,
-  `unrollConj_iff`, `unrollConj_staticIf`), yielding `0` iterations when
-  `lo > hi`. `MonoTable.request` memoizes demand-driven specializations by
-  `(template, argKeys)` monotonically (`MonoTable.request_hit`,
+  `forRange` / `forRangeInt` implement inclusive `lo..hi` unrolling over `Nat`
+  and signed `Int` (`forRange_conj_unroll`, `unrollConj_iff`,
+  `unrollConj_staticIf`, `mem_forRangeInt`, `forRangeInt_empty_of_gt`), yielding
+  `0` iterations when `lo > hi`, while `selectDimInt` enforces signed range
+  bounds (`a[0..-1]` empty via `selectDimInt_empty_of_gt`, `a[-1..0]` rejected
+  via `selectDimInt_neg_lo_none`). `MonoTable.request` memoizes demand-driven
+  specializations by `(template, argKeys)` monotonically (`MonoTable.request_hit`,
   `MonoTable.request_preserves_lookup`, `MonoTable.request_valid`).
   Shape-gated `MonoTable.requestIfNonEmpty` / `expandIndexedRequest` invokes
   `MonoTable.request` ONLY when `0 < Shape.size dims` (`0 ∉ dims`), leaving the
@@ -627,9 +648,10 @@ semantic invariants preserved by this pre-resolution lowering without modifying
   recursion (`child[if N > 0 then 2 else 0] : Tree<N - 1>`).
   `CanonicalArgKey` / `RawArg.canonicalize` retain scope-qualified type keys
   separating `C1.Local` from `C2.Local` (`scoped_type_arg_distinct_keys`) while
-  canonicalizing constant index expressions (`n[1+1] = n[2]`) so equivalent
-  requests hit the `MonoTable` cache without duplicating monomorphs
-  (`canonical_indexed_arg_key_dedup`).
+  canonicalizing constant index expressions over signed `Int` (`n[1+1] = n[2]`
+  hits the `MonoTable` cache via `canonical_indexed_arg_key_dedup`, whereas
+  `n[1-2]` evaluates to `-1` and never saturates onto `n[0]` via
+  `constIdxExpr_sub_no_nat_saturation`).
   Alpha-hygiene requires emitted fresh names to be pairwise distinct and
   disjoint from immediate `ownNames`, inherited `superNames`
   (`HygienicExpansion`, `hygienic_expansion_preserves_existing`,
@@ -660,8 +682,10 @@ counterexample, the upward `superScope` name-collision counterexample, the
 reverse-order subtype monomorphization collision boundary
 (`reverse_order_subtype_monomorph_collision`) proving why checking only
 `ownNames ∪ superNames` fails when `Base` allocates after `Sub`, demand-driven
-memoization with scope-qualified type keys (`scoped_type_arg_witness`) and
+memoization with scope-qualified type keys (`scoped_type_arg_witness`),
 canonicalized constant-index deduplication (`canonical_indexed_arg_witness`),
+and signed index non-saturation and range bounds
+(`signed_index_range_and_non_saturation_witness`),
 the two-way `AbstractMultiplicity.Valid` boundary separating independent
 per-monomorph abstract multiplicities (`Word_8 1..2`, `Word_16 1..2`) from a
 single shared multiplicity (`2+2` vs. `2+0`), the zero-length array
