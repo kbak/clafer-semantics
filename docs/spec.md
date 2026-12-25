@@ -511,11 +511,17 @@ sequences (`T[N]`, multi-dimensional shapes, inclusive slices `a[lo..hi]`,
 wildcards `a[*]`, partial trailing subscripts, static `for` loops and `if/else`)
 and demand-driven parameterized abstraction monomorphization
 ([indexed-sequence contract](behavioral-structure.md#indexed-finite-sequences-and-demand-driven-monomorphization)):
-prove the row-major flattening bijection and zero-dimension collapse, exact
-agreement of `balancedUnion` with indexed unions and relational join
-distribution, inclusive `forRange` unrolling, demand-driven memoization and
-alpha-hygiene against BOTH immediate and inherited `superScope` names (with a
-kernel-checked inherited-name collision counterexample), the two-way
+prove the row-major flattening bijection, zero-dimension collapse, and
+zero-length array non-instantiation (`MonoTable.requestIfNonEmpty` /
+`zero_dim_no_request`, with an eager-monomorph UNSAT boundary witness showing
+that emitting an unreferenced `abstract Word_0 1..2` with 0 subtypes leaves 0
+admissible traces), exact agreement of `balancedUnion` with indexed unions,
+relational join distribution, and empty-slice typed `.dref = ∅` semantics,
+inclusive `forRange` unrolling, scope-qualified and canonicalized `ArgKey`
+memoization (`C1.Local` vs. `C2.Local` separation and `n[1+1] = n[2]`
+deduplication), bidirectional alpha-hygiene against immediate `ownNames`,
+inherited `superNames`, AND descendant `subNames` (with both upward
+`superScope` and reverse-order subtype collision counterexamples), the two-way
 `AbstractMultiplicity.Valid` boundary between independent per-monomorph
 multiplicities and a single shared abstract multiplicity, and temporal
 preservation of additive T1 `EverLive`/`WithinScope` decomposition and per-slot
@@ -777,7 +783,9 @@ a syntactic union split into separate aggregates is not a deduplicated head unio
 For compile-time indexed sequence slices lowered via `balancedUnion`, prove exact
 cardinality and `Fold.eval` additivity across pairwise-disjoint slots alongside
 an explicit aliasing counterexample showing the deduplication discrepancy when
-indices overlap.
+indices overlap, plus empty-slice neutral fold laws (`hi < lo` or `n = 0` gives
+`Fold.sum.eval = some 0`, `Fold.product.eval = some 1`) preserving typed empty
+semantics.
 
 Provide minimum/maximum as selectors of integer objects in finite observations.
 The empty observation yields a defined empty collection, so presence/equality

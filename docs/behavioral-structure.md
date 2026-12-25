@@ -309,57 +309,101 @@ before symbol resolution and scope analysis.
 semantic invariants preserved by this pre-resolution lowering without modifying
 `Clafer.Behavioral`, historical static meanings, or `Structural.Core`:
 
-- **Shape and row-major flattening:** `rowMajorIndex` / `ofRowMajorIndex` form
-  an exact bijection (`rowMajorEquiv`, `rowMajor_roundtrip`, `ofRowMajor_roundtrip`,
-  `validIndex_card_eq_size`) between valid multi-dimensional indices and
-  `Fin dims.size`, with any `0`-sized dimension collapsing the expanded slot
-  count to `0` (`zero_dim_empty`, `expandSlice_zero_dim_empty`).
+- **Shape, slice completeness, and row-major flattening:** `rowMajorIndex` /
+  `ofRowMajorIndex` form an exact bijection (`rowMajorEquiv`,
+  `rowMajor_roundtrip`, `ofRowMajor_roundtrip`, `validIndex_card_eq_size`)
+  between valid multi-dimensional indices and `Fin dims.size`, with any
+  `0`-sized dimension collapsing the expanded slot count to `0`
+  (`zero_dim_empty`, `expandSlice_zero_dim_empty`). `mem_selectDim`,
+  `mem_expandAligned`, `mem_expandSlice`, and `expandSlice_wildcards_rowMajor`
+  characterize exact selector membership and row-major completeness;
+  `selectDim_range_eq_sliceIndices` and `expandSliceIndices` bridge 1D and
+  multi-dimensional slice expansion directly into flat `Nodup` slot indices
+  (`balancedUnion_expandSlice_eq_iUnion`, `encard_balancedUnion_expandSlice`,
+  `fold_balancedUnion_expandSlice_eq_foldSlots`).
 - **Balanced binary union and relational join distribution:** `balancedUnion`
   (splitting at `length / 2`, collapsing `[]` to `∅` and `[x]` to `x`) agrees
   exactly with flat indexed union (`balancedUnion_eq_iUnion`,
   `balancedUnion_slice_eq_iUnion`) and distributes over relational image and
   behavioral navigation steps (`image_balancedUnion`, `relImage_balancedUnion`,
   `relationalImage_balancedUnion`, `stepImage_balancedUnion`).
-- **Cardinality and occurrence-indexed folds:** Over pairwise-disjoint finite
-  slot extents, `balancedUnion` preserves both cardinality
-  (`encard_balancedUnion_slice`, `ncard_balancedUnion_slice`) and
+- **Cardinality, occurrence-indexed folds, and empty-slice neutral laws:** Over
+  pairwise-disjoint finite slot extents, `balancedUnion` preserves both
+  cardinality (`encard_balancedUnion_slice`, `ncard_balancedUnion_slice`) and
   `Aggregate.Fold.eval` (`fold_balancedUnion_slice_eq_foldSlots`,
   `sum_balancedUnion_slice`, `product_balancedUnion_slice`), unconditionally
   propagating undefined or infinite slots. When two slice positions alias the
   same slot, set union deduplicates whereas per-slot summation double-counts
-  (`aliasing_discrepancy`).
-- **Static `for`-loop unrolling, memoization and `superScope` hygiene:**
+  (`aliasing_discrepancy`). Whenever a slice is empty (`hi < lo` or `n = 0`, or
+  `0 ∈ dims` in `expandSlice`), `balancedUnion` retains typed empty semantics
+  (`∅`), yielding neutral aggregate identities (`Fold.sum.eval = some 0`,
+  `Fold.product.eval = some 1` via `empty_slice_fold_eq_identity`,
+  `empty_slice_sum_and_product`, `empty_expandSlice_fold_eq_identity`) and
+  empty dereference (`empty_slice_dref_eq_empty`) rather than lowering to
+  untyped `noclafer` or failing typechecking.
+- **Static `for`-loop / `staticIf` unrolling, zero-length non-instantiation,
+  scoped/canonical `ArgKey` memoization, and bidirectional inheritance hygiene:**
   `forRange` implements inclusive `lo..hi` unrolling (`forRange_conj_unroll`,
-  `unrollConj_iff`), yielding `0` iterations when `lo > hi`. `MonoTable.request`
-  memoizes demand-driven specializations by `(template, argKeys)`
-  (`MonoTable.request_hit`, `MonoTable.request_valid`). Alpha-hygiene
-  (`HygienicExpansion`) requires emitted fresh names to be pairwise distinct
-  and disjoint from BOTH immediate `ownNames` AND inherited `superNames`
-  (`hygienic_expansion_preserves_existing`, `hygienic_expansion_resolves_emitted`).
+  `unrollConj_iff`, `unrollConj_staticIf`), yielding `0` iterations when
+  `lo > hi`. `MonoTable.request` memoizes demand-driven specializations by
+  `(template, argKeys)` monotonically (`MonoTable.request_hit`,
+  `MonoTable.request_preserves_lookup`, `MonoTable.request_valid`).
+  Shape-gated `MonoTable.requestIfNonEmpty` / `expandIndexedRequest` invokes
+  `MonoTable.request` ONLY when `0 < Shape.size dims` (`0 ∉ dims`), leaving the
+  table unchanged whenever `0 ∈ dims` (`zero_dim_no_request`,
+  `MonoTable.requestIfNonEmpty_valid`, `zero_dim_conditional_recursion_stops`),
+  which prevents unreferenced zero-length monomorphs and terminates conditional
+  recursion (`child[if N > 0 then 2 else 0] : Tree<N - 1>`).
+  `CanonicalArgKey` / `RawArg.canonicalize` retain scope-qualified type keys
+  separating `C1.Local` from `C2.Local` (`scoped_type_arg_distinct_keys`) while
+  canonicalizing constant index expressions (`n[1+1] = n[2]`) so equivalent
+  requests hit the `MonoTable` cache without duplicating monomorphs
+  (`canonical_indexed_arg_key_dedup`).
+  Alpha-hygiene requires emitted fresh names to be pairwise distinct and
+  disjoint from immediate `ownNames`, inherited `superNames`
+  (`HygienicExpansion`, `hygienic_expansion_preserves_existing`,
+  `hygienic_expansion_resolves_emitted`), AND descendant subtype `subNames`
+  (`BidirectionalScopeEnv`, `BidirectionalHygienicExpansion`,
+  `bidirectional_hygienic_to_subtype`, `bidirectional_hygienic_preserves_subtype`)
+  so reverse-order monomorphization (`Sub` allocating before `Base`) cannot
+  collide.
 - **Temporal preservation:** For subtype-disjoint concrete slots (`SlotLeaf`,
   `DisjointSubtypes`), trace-wide `EverLive` and `WithinScope` decompose
   additively across expanded slots (`everLive_slice_eq_balancedUnion`,
   `everLive_slice_encard_eq_sum`, `withinScope_slice_bound`,
   `withinScope_array_uniform_bound`), and per-slot `initial`, `final`,
-  `finalref`, and `finaltarget` modifiers preserve slice-level head/target
-  stability, birth inhabitation, and static-parent collapse
-  (`slice_finalHeads_stable`, `slice_finalTarget_stable`,
-  `slice_final_preserves_heads_and_targets`, `slice_initial_at_birth`,
+  `finalref`, and `finaltarget` modifiers preserve slice-level head, target,
+  and `sliceDeref` reference stability, empty-slice `.dref = ∅`
+  (`empty_slice_dref_eq_empty`), birth inhabitation, and static-parent
+  collapse (`slice_finalHeads_stable`, `slice_finalTarget_stable`,
+  `slice_final_preserves_heads_and_targets`, `slice_finalRef_stable`,
+  `slice_finalRef_view_stable`, `slice_initial_at_birth`,
   `slice_final_staticParent_everLiveUnder_eq_zero`).
 
 The kernel-checked [indexed-sequence witnesses](../Clafer/Behavioral/IndexedSequenceExamples.lean)
 cover `[2, 3]` flattening and partial trailing wildcards, `[2, 0, 3]`
-zero-dimension collapse, disjoint cardinality/sum/product folds, the overlapping
-aliasing counterexample, the `superScope` name-collision counterexample showing
-why immediate-scope-only checks overwrite inherited declarations, demand-driven
-memoization, the two-way `AbstractMultiplicity.Valid` boundary separating
-independent per-monomorph abstract multiplicities (`Word_8 1..2`, `Word_16 1..2`)
-from a single shared multiplicity (`2+2` vs. `2+0`), and a full temporal slice
-witness. The companion Bend 2 slice in
-[bend/Clafer/Behavioral/IndexedSequence](../bend/README.md) mirrors the
-executable 2D bijection, balanced union, inclusive range, and disjointness
-theorems under BendTT proofs, an inclusive-vs-exclusive mutation gate, and a
-direct canonical Lean oracle comparison.
+zero-dimension collapse, disjoint cardinality/sum/product folds, empty-slice
+neutral aggregates (`sum = 0`, `product = 1`) and `.dref = ∅`
+(`empty_slice_neutral_and_dref_witness`), the overlapping aliasing
+counterexample, the upward `superScope` name-collision counterexample, the
+reverse-order subtype monomorphization collision boundary
+(`reverse_order_subtype_monomorph_collision`) proving why checking only
+`ownNames ∪ superNames` fails when `Base` allocates after `Sub`, demand-driven
+memoization with scope-qualified type keys (`scoped_type_arg_witness`) and
+canonicalized constant-index deduplication (`canonical_indexed_arg_witness`),
+the two-way `AbstractMultiplicity.Valid` boundary separating independent
+per-monomorph abstract multiplicities (`Word_8 1..2`, `Word_16 1..2`) from a
+single shared multiplicity (`2+2` vs. `2+0`), the zero-length array
+non-instantiation UNSAT boundary (`zero_dim_eager_monomorph_unsat_boundary`,
+showing `arr[0] : Word<0>` stays SAT when gated whereas eagerly emitting an
+unreferenced `abstract Word_0 1..2` with 0 subtypes leaves 0 admissible traces
+across every carrier), and a full temporal slice witness. The companion Bend 2
+slice in [bend/Clafer/Behavioral/IndexedSequence](../bend/README.md) mirrors
+the executable 2D bijection, balanced union, inclusive range, disjointness,
+zero-dim gated request (`zero_dim_no_request`), bidirectional subtype hygiene
+(`bidirectional_hygiene_preserves_sub`), and empty-slice neutral fold theorems
+under BendTT proofs, an inclusive-vs-exclusive mutation gate, and a direct
+canonical Lean oracle comparison.
 
 ## Source dispositions and downstream obligations
 

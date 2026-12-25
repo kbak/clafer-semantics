@@ -127,6 +127,51 @@ law candidate_for_range_contains_hi:
   for +hle: NatLib.Le(lo, hi)
   {ListLib.mem_nat(hi, Candidate.candidate_for_range(lo, hi)) == True{} : Bool}
 
+# Zero-length array non-instantiation: any 0-sized dimension leaves `MonoTable` unchanged.
+# [proof->req~behavioral-structural-compatibility~1]
+law zero_dim_no_request:
+  for +dims: List<&2, Nat>
+  for +tbl: List<&2, Nat>
+  for +key: Nat
+  for h0: {IS.shape_has_zero(dims) == True{} : Bool}
+  {IS.mono_request_if_nonempty(dims, tbl, key) == tbl : List<&2, Nat>}
+
+# Bidirectional inheritance hygiene: avoiding `own ∪ sup ∪ sub` preserves every `sub` name.
+# [proof->req~behavioral-structural-compatibility~1]
+law bidirectional_hygiene_preserves_sub:
+  for +emitted: List<&2, Nat>
+  for +own: List<&2, Nat>
+  for +sup: List<&2, Nat>
+  for +sub: List<&2, Nat>
+  for +nm: Nat
+  for +existing_decl: Nat
+  for +emitted_decl: Nat
+  for +hhyg: {IS.is_bidirectional_hygienic(emitted, own, sup, sub) == True{} : Bool}
+  for +hsub: {ListLib.mem_nat(nm, sub) == True{} : Bool}
+  {IS.resolve_extended(emitted, nm, existing_decl, emitted_decl) == existing_decl : Nat}
+
+# Empty-slice neutral folds: reversed range (`hi < lo`) and empty array (`Nil{}`)
+# yield neutral sum `0` and product `1`.
+# [proof->req~behavioral-integer-aggregates~1]
+law empty_slice_gt_fold_neutral:
+  for +slots: List<&2, IS.Mask6>
+  for +lo: Nat
+  for +hi: Nat
+  for +vs: IS.Vals6
+  for h: NatLib.Lt(hi, lo)
+  Logic.And(
+    {IS.mask_sum(IS.balanced_union(IS.gather_masks(slots, IS.for_range(lo, hi))), vs) == 0n : Nat},
+    {IS.mask_prod(IS.balanced_union(IS.gather_masks(slots, IS.for_range(lo, hi))), vs) == 1n : Nat})
+
+# [proof->req~behavioral-integer-aggregates~1]
+law empty_slice_nil_fold_neutral:
+  for +lo: Nat
+  for +hi: Nat
+  for +vs: IS.Vals6
+  Logic.And(
+    {IS.mask_sum(IS.balanced_union(IS.gather_masks(Nil{}, IS.for_range(lo, hi))), vs) == 0n : Nat},
+    {IS.mask_prod(IS.balanced_union(IS.gather_masks(Nil{}, IS.for_range(lo, hi))), vs) == 1n : Nat})
+
 # [utest->req~behavioral-structural-compatibility~1]
 law observations:
-  {Comparison.main() == [1n, 1n, 1n, 0n, 0n, 1n, 1n, 1n, 1n] : List<&2, Nat>}
+  {Comparison.main() == [1n, 1n, 1n, 0n, 0n, 1n, 1n, 1n, 1n, 1n, 0n, 1n, 1n, 1n] : List<&2, Nat>}

@@ -13,16 +13,28 @@ Exercises:
 2. `balancedUnion`, empty slice collapse, and relational join distribution.
 3. Pairwise-disjoint slice cardinality and `Aggregate.Fold.eval` vs. an
    explicit aliasing/collision counterexample where two indices share one slot.
-4. Static `for i in lo..hi` inclusive unrolling (including empty `lo > hi`).
-5. Alpha-hygiene counterexample showing that checking only `ownNames` collides
-   with an inherited `superScope` name (`"x_0"` from `Base`) and overwrites an
-   unrelated declaration, contrasted with full `ownNames ∪ superNames` hygiene
-   and demand-driven monomorphization memoization.
-6. Full `AbstractMultiplicity.Valid` boundary witness proving per-monomorph
-   independent multiplicity (`Word_8 1..2`, `Word_16 1..2`) and single shared
-   abstract multiplicity (`Word 1..2`) separate in both directions (`2+2` and `2+0`).
-7. Full `Structural.Valid` temporal witness for additive `EverLive`/`WithinScope`
-   decomposition and per-slot `initial`/`final` slice preservation.
+4. Static `for i in lo..hi` inclusive unrolling (including empty `lo > hi`) and
+   compile-time `staticIf` conditional unrolling.
+5. Alpha-hygiene counterexamples:
+   - upward `superScope` collision when checking only `ownNames` (`"x_0"` from `Base`),
+   - reverse-order subtype monomorphization collision when `Base` allocates
+     `"Inner_2"` after `Sub` has already allocated `"Inner_2"`, proving why
+     `BidirectionalHygienicExpansion` (`ownNames ∪ superNames ∪ subNames`) is required,
+   - demand-driven monomorphization memoization with genuinely injective
+     length-prefixed manglers, scope-qualified type arguments (`C1.Local` vs.
+     `C2.Local`), and canonicalized constant-index argument keys (`n[1+1] = n[2]`).
+6. Full `AbstractMultiplicity.Valid` boundary witnesses:
+   - per-monomorph independent multiplicity (`Word_8 1..2`, `Word_16 1..2`) vs.
+     single shared abstract multiplicity (`Word 1..2`) separating in both directions (`2+2` and `2+0`),
+   - zero-length array non-instantiation (`arr[0] : Word<0>`): satisfiable when
+     gated by `MonoTable.requestIfNonEmpty`, whereas eagerly emitting an
+     unreferenced `abstract Word_0 1..2` with 0 subtypes makes the model UNSAT
+     (0 admissible traces across all carriers).
+7. Full `WellFormed` / `Structural.Valid` / `Modifiers.Holds` temporal witness
+   for additive `EverLive`/`WithinScope` decomposition, per-slot
+   `initial`/`final`/`finalref` slice preservation, `StaticFinalChain.root`
+   collapse, and empty-slice neutral aggregate (`sum = 0`, `product = 1`) and
+   `.dref = ∅` laws.
 -/
 
 @[expose] public section
@@ -57,6 +69,43 @@ theorem zero_dim_collapse_witness :
     (∀ ix, ¬ ValidIndex [2, 0, 3] ix) ∧
     expandSlice [2, 0, 3] [.wildcard, .wildcard, .wildcard] = some [] := by
   refine ⟨rfl, zero_dim_empty (by simp), rfl⟩
+
+def grid2x3Slots : Fin (Shape.size [2, 3]) → Set Nat
+  | k => {k.val + 1}
+
+theorem grid2x3Slots_disjoint : PairwiseDisjoint grid2x3Slots := by
+  intro i j hij
+  rw [Set.disjoint_left]
+  intro x hxi hxj
+  simp only [grid2x3Slots, Set.mem_singleton_iff] at hxi hxj
+  exact hij (Fin.ext (by omega))
+
+/-- Multi-dimensional bridge witness on `[2, 3]` with partial slice `[.single 1]`:
+flattens `expandSlice [2, 3] [.single 1] = some [[1, 0], [1, 1], [1, 2]]` via
+`rowMajorEquiv [2, 3]` into `Nodup` flat indices `[3, 4, 5]` and composes with
+`balancedUnion_expandSlice_eq_iUnion`, `encard_balancedUnion_expandSlice`, and
+`fold_balancedUnion_expandSlice_eq_foldSlots`. -/
+-- [utest->req~behavioral-structural-compatibility~1]
+theorem grid2x3_multidim_bridge_witness :
+    let h : expandSlice [2, 3] [.single 1] = some [[1, 0], [1, 1], [1, 2]] := rfl
+    (expandSliceIndices h).Nodup ∧
+    (expandSliceIndices h).map Fin.val = [3, 4, 5] ∧
+    balancedUnion ((expandSliceIndices h).map grid2x3Slots) =
+      ⋃ k ∈ expandSliceIndices h, grid2x3Slots k ∧
+    (balancedUnion ((expandSliceIndices h).map grid2x3Slots)).encard = 3 ∧
+    Fold.sum.eval (balancedUnion ((expandSliceIndices h).map grid2x3Slots)) (fun n => some (n : Int)) =
+      foldSlots .sum ((expandSliceIndices h).map grid2x3Slots) (fun n => some (n : Int)) := by
+  intro h
+  refine ⟨expandSliceIndices_nodup h, rfl,
+    balancedUnion_expandSlice_eq_iUnion h grid2x3Slots, ?_,
+    fold_balancedUnion_expandSlice_eq_foldSlots h .sum grid2x3Slots grid2x3Slots_disjoint _⟩
+  rw [encard_balancedUnion_expandSlice h grid2x3Slots grid2x3Slots_disjoint]
+  have hlen : ((expandSliceIndices h).map (fun k => (grid2x3Slots k).encard)) = [1, 1, 1] := by
+    simp [expandSliceIndices, rowMajorEquiv, grid2x3Slots]
+  rw [hlen]
+  simp only [List.sum_cons, List.sum_nil, add_zero]
+  rw [← Nat.cast_one, ← Nat.cast_add, ← Nat.cast_add]
+  rfl
 
 /-! ## 2. `balancedUnion`, empty slices, and relational join distribution -/
 
@@ -119,7 +168,7 @@ theorem disjoint_slice_fold_witness :
   have hfin : ∀ i : Fin 4, (slotSet4 i).Finite := by
     intro i; fin_cases i <;> exact Set.finite_singleton _
   have hcard : (balancedUnion (slice slotSet4 0 2)).ncard = 3 := by
-    rw [ncard_balancedUnion_slice slotSet4 slotSet4_disjoint hfin 0 2]
+    rw [ncard_balancedUnion_slice slotSet4 slotSet4_disjoint 0 2 (fun i _ => hfin i)]
     have hset : sliceFinset 4 0 2 = ({⟨0, by decide⟩, ⟨1, by decide⟩, ⟨2, by decide⟩} : Finset (Fin 4)) := by
       decide
     rw [hset]
@@ -179,7 +228,7 @@ theorem aliasing_counterexample :
   have h := aliasing_discrepancy 10 valOfSlot (v := 3) (by simp [valOfSlot])
   exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2 (by decide)⟩
 
-/-! ## 4. Static `for`-loop inclusive unrolling -/
+/-! ## 4. Static `for`-loop inclusive unrolling and `staticIf` conditional unrolling -/
 
 -- [utest->req~behavioral-structural-compatibility~1]
 theorem for_loop_unroll_witness :
@@ -190,6 +239,40 @@ theorem for_loop_unroll_witness :
   refine ⟨rfl, rfl, ?_, ?_⟩
   · rw [unrollConj_iff]; intro i hi; omega
   · rw [unrollConj_empty_of_gt (by decide)]; trivial
+
+/-- Compile-time `staticIf` conditional unrolling witness: guarding an unrolled
+loop body skips inactive iterations (`i = 1, 3`), while guarding a slice list
+under `balancedUnion` collapses to `∅` when the compile-time condition is false. -/
+-- [utest->req~behavioral-structural-compatibility~1]
+theorem static_if_unroll_witness :
+    unrollConj 0 3 (fun i => staticIf (i % 2 == 0) (i ≤ 2) True) ∧
+    ¬ unrollConj 0 3 (fun i => i ≤ 2) ∧
+    balancedUnion (staticIf true (slice slotSet4 0 1) []) = {10, 20} ∧
+    balancedUnion (staticIf false (slice slotSet4 0 1) []) = ∅ := by
+  have hslice01 : balancedUnion (slice slotSet4 0 1) = {10, 20} := by
+    ext u
+    rw [balancedUnion_slice_eq_iUnion]
+    simp only [Set.mem_iUnion, sliceFinset, Finset.mem_filter, Finset.mem_univ, true_and,
+      Set.mem_insert_iff, Set.mem_singleton_iff]
+    constructor
+    · rintro ⟨i, hi, hu⟩
+      fin_cases i <;> simp_all [slotSet4]
+    · rintro (rfl | rfl)
+      · exact ⟨⟨0, by decide⟩, by decide, rfl⟩
+      · exact ⟨⟨1, by decide⟩, by decide, rfl⟩
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · rw [unrollConj_staticIf]
+    intro i hi hmod
+    have heven : i % 2 = 0 := beq_iff_eq.mp hmod
+    omega
+  · intro h
+    rw [unrollConj_iff] at h
+    have h3 := h 3 ⟨by decide, by decide⟩
+    omega
+  · rw [balancedUnion_staticIf_nil]
+    simpa using hslice01
+  · rw [balancedUnion_staticIf_nil]
+    rfl
 
 /-! ## 5. `superScope` name-collision counterexample & monomorphization memoization -/
 
@@ -258,24 +341,509 @@ theorem hygienic_superScope_preserves_all :
     hygienic_expansion_resolves_emitted subScopeEnv hygienicExpanded hhyg (by simp [hygienicExpanded]),
     hygienic_expansion_resolves_emitted subScopeEnv hygienicExpanded hhyg (by simp [hygienicExpanded])⟩
 
-/-- Demand-driven monomorphization memoization witness: repeated requests for
-`Word<8>` reuse the cached mangled name without duplicating entries, while
-`Word<16>` allocates a distinct fresh name avoiding `subScopeEnv.visibleNames`. -/
+/-- Unary length-prefixed character encoding of a string (`n` copies of `'I'`,
+delimiter `'_'`, then the string's characters). Prefix-free on all strings. -/
+def encodeAtom (s : String) : List Char :=
+  List.replicate s.toList.length 'I' ++ ('_' :: s.toList)
+
+private theorem replicate_delim_inj {c d : Char} (hcd : c ≠ d) :
+    ∀ {n₁ n₂ : Nat} {t₁ t₂ : List Char},
+      List.replicate n₁ c ++ (d :: t₁) = List.replicate n₂ c ++ (d :: t₂) →
+      n₁ = n₂ ∧ t₁ = t₂
+  | 0, 0, _, _, h => ⟨rfl, (List.cons.inj h).2⟩
+  | 0, _ + 1, _, _, h => absurd (List.cons.inj h).1.symm hcd
+  | _ + 1, 0, _, _, h => absurd (List.cons.inj h).1 hcd
+  | _ + 1, _ + 1, _, _, h => by
+    have ⟨hn, ht⟩ := replicate_delim_inj hcd (List.cons.inj h).2
+    exact ⟨congrArg Nat.succ hn, ht⟩
+
+private theorem encodeAtom_prefix_free {s₁ s₂ : String} {r₁ r₂ : List Char}
+    (h : encodeAtom s₁ ++ r₁ = encodeAtom s₂ ++ r₂) : s₁ = s₂ ∧ r₁ = r₂ := by
+  simp only [encodeAtom, List.append_assoc, List.cons_append] at h
+  have ⟨hlen, htail⟩ := replicate_delim_inj (by decide : ('I' : Char) ≠ '_') h
+  have ⟨hs, hr⟩ := List.append_inj htail hlen
+  exact ⟨String.toList_inj.mp hs, hr⟩
+
+/-- Prefix-free encoding of a list of argument keys into characters. -/
+def encodeList (xs : List String) : List Char :=
+  xs.flatMap encodeAtom
+
+private theorem encodeAtom_ne_nil (s : String) : encodeAtom s ≠ [] := by
+  intro h
+  have hmem : '_' ∈ encodeAtom s := by simp [encodeAtom]
+  rw [h] at hmem
+  cases hmem
+
+private theorem encodeList_injective : Function.Injective encodeList := by
+  intro xs
+  induction xs with
+  | nil =>
+    intro ys h
+    cases ys with
+    | nil => rfl
+    | cons y ys' =>
+      exfalso
+      simp only [encodeList, List.flatMap_nil, List.flatMap_cons] at h
+      have : encodeAtom y = [] := (List.append_eq_nil_iff.mp h.symm).1
+      exact encodeAtom_ne_nil y this
+  | cons x xs' ih =>
+    intro ys h
+    cases ys with
+    | nil =>
+      exfalso
+      simp only [encodeList, List.flatMap_nil, List.flatMap_cons] at h
+      have : encodeAtom x = [] := (List.append_eq_nil_iff.mp h).1
+      exact encodeAtom_ne_nil x this
+    | cons y ys' =>
+      simp only [encodeList, List.flatMap_cons] at h
+      have ⟨hxy, hrest⟩ := encodeAtom_prefix_free h
+      exact congrArg₂ List.cons hxy (ih hrest)
+
+/-- Genuinely injective length-prefixed string mangler for `SpecKey String String`
+whose outputs all begin with `"mono__"`. -/
+def mangleSpec (k : SpecKey String String) : String :=
+  String.ofList ("mono__".toList ++ encodeAtom k.template ++ encodeList k.argKeys)
+
+theorem mangleSpec_injective : Function.Injective mangleSpec := by
+  intro k₁ k₂ h
+  have hlist : ("mono__".toList ++ encodeAtom k₁.template ++ encodeList k₁.argKeys) =
+      ("mono__".toList ++ encodeAtom k₂.template ++ encodeList k₂.argKeys) := by
+    have := congrArg String.toList h
+    simpa [mangleSpec, String.toList_ofList] using this
+  simp only [List.append_assoc] at hlist
+  have htail := List.append_cancel_left hlist
+  have ⟨ht, ha⟩ := encodeAtom_prefix_free htail
+  have hargs := encodeList_injective ha
+  cases k₁; cases k₂
+  simp_all
+
+theorem mangleSpec_fresh_subScope (k : SpecKey String String) :
+    mangleSpec k ∉ subScopeEnv.visibleNames := by
+  have hhead : (mangleSpec k).toList.head? = some 'm' := by
+    simp [mangleSpec, String.toList_ofList]
+  rintro (hown | hsup)
+  · have : mangleSpec k = "y" := by simpa [subScopeEnv] using hown
+    rw [this] at hhead
+    exact absurd hhead (by decide)
+  · have : mangleSpec k = "x_0" := by simpa [subScopeEnv] using hsup
+    rw [this] at hhead
+    exact absurd hhead (by decide)
+
+/-- Demand-driven monomorphization memoization witness: instantiates
+`MonoTable.Valid`, `MonoTable.request_valid`, `MonoTable.request_hit`, and
+`MonoTable.request_preserves_lookup` with the genuinely injective mangler
+`mangleSpec`. Repeated requests for `Word<8>` reuse the cached mangled name
+without duplicating entries, while `Word<16>` allocates a distinct fresh name
+avoiding `subScopeEnv.visibleNames`. -/
 -- [utest->req~behavioral-structural-compatibility~1]
 theorem mono_memoization_witness :
-    let mangle : SpecKey String String → String :=
-      fun k => k.argKeys.foldl (fun acc a => acc ++ "_" ++ a) ("mono__" ++ k.template)
     let k8 : SpecKey String String := ⟨"Word", ["8"]⟩
     let k16 : SpecKey String String := ⟨"Word", ["16"]⟩
-    let r1 := (MonoTable.mk ([] : List (SpecKey String String × String))).request mangle k8
-    let r2 := r1.1.request mangle k8
-    let r3 := r2.1.request mangle k16
-    r1.2 = "mono__Word_8" ∧
-    r2 = (r1.1, "mono__Word_8") ∧
-    r3.2 = "mono__Word_16" ∧
+    let t0 : MonoTable String String := ⟨[]⟩
+    let r1 := t0.request mangleSpec k8
+    let r2 := r1.1.request mangleSpec k8
+    let r3 := r2.1.request mangleSpec k16
+    t0.Valid mangleSpec subScopeEnv.visibleNames ∧
+    r1.1.Valid mangleSpec subScopeEnv.visibleNames ∧
+    r3.1.Valid mangleSpec subScopeEnv.visibleNames ∧
+    r1.2 = "mono__IIII_WordI_8" ∧
+    r2 = (r1.1, "mono__IIII_WordI_8") ∧
+    r3.2 = "mono__IIII_WordII_16" ∧
+    r3.1.lookup k8 = some "mono__IIII_WordI_8" ∧
     r3.1.entries.length = 2 ∧
-    r1.2 ≠ r3.2 := by
-  refine ⟨rfl, rfl, rfl, rfl, by decide⟩
+    r1.2 ≠ r3.2 ∧
+    r1.2 ∉ subScopeEnv.visibleNames ∧
+    r3.2 ∉ subScopeEnv.visibleNames := by
+  intro k8 k16 t0 r1 r2 r3
+  have hv0 : t0.Valid mangleSpec subScopeEnv.visibleNames :=
+    ⟨mangleSpec_injective, mangleSpec_fresh_subScope, List.nodup_nil, fun _ h => nomatch h⟩
+  have hreq1 := MonoTable.request_valid mangleSpec subScopeEnv.visibleNames t0 hv0 k8
+  have hv1 : r1.1.Valid mangleSpec subScopeEnv.visibleNames := hreq1.1
+  have hlook1 : r1.1.lookup k8 = some (mangleSpec k8) := hreq1.2.2.1
+  have hr2 : r2 = (r1.1, mangleSpec k8) := MonoTable.request_hit mangleSpec r1.1 k8 hlook1
+  have hv2 : r2.1.Valid mangleSpec subScopeEnv.visibleNames := by
+    simpa [hr2] using hv1
+  have hreq3 := MonoTable.request_valid mangleSpec subScopeEnv.visibleNames r2.1 hv2 k16
+  have hpres : r3.1.lookup k8 = some (mangleSpec k8) :=
+    MonoTable.request_preserves_lookup mangleSpec r2.1 k16 k8 (by simpa [hr2] using hlook1)
+  have hm8 : mangleSpec k8 = "mono__IIII_WordI_8" := by decide
+  have hm16 : mangleSpec k16 = "mono__IIII_WordII_16" := by decide
+  refine ⟨hv0, hv1, hreq3.1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · exact hreq1.2.1.trans hm8
+  · exact hm8 ▸ hr2
+  · exact hreq3.2.1.trans hm16
+  · exact hm8 ▸ hpres
+  · decide
+  · intro h
+    have h1 : r1.2 = "mono__IIII_WordI_8" := hreq1.2.1.trans hm8
+    have h3 : r3.2 = "mono__IIII_WordII_16" := hreq3.2.1.trans hm16
+    rw [h1, h3] at h
+    exact absurd h (by decide)
+  · rw [hreq1.2.1]; exact mangleSpec_fresh_subScope k8
+  · rw [hreq3.2.1]; exact mangleSpec_fresh_subScope k16
+
+/-! ### 5b. Reverse-order subtype monomorphization collision (bidirectional hygiene) -/
+
+inductive MonoScopeDecl where
+  | rootField
+  | baseField
+  | subInnerMono
+  | baseInnerMono
+  deriving DecidableEq
+
+/-- `Base`'s bidirectional scope after `Sub : Base` has ALREADY monomorphized
+`Inner<2>` into `"Inner_2"` (reverse-order monomorphization):
+- `ownNames = {"b"}`,
+- `superNames = {"r"}` (inherited from `Root`),
+- `subNames = {"Inner_2"}` (already allocated in `Sub`). -/
+def baseBidirectionalEnv : BidirectionalScopeEnv String MonoScopeDecl where
+  ownNames := {"b"}
+  superNames := {"r"}
+  subNames := {"Inner_2"}
+  resolve nm := if nm = "b" then some .baseField else if nm = "r" then some .rootField else none
+  resolve_some_iff nm := by
+    by_cases hb : nm = "b"
+    · subst hb; simp
+    · by_cases hr : nm = "r"
+      · subst hr; simp [hb]
+      · simp [hb, hr]
+
+/-- `Sub`'s scope after `Sub` has already allocated `"Inner_2"`, inheriting
+`Base`'s `"b"` and `Root`'s `"r"`. -/
+def subAfterMonoEnv : ScopeEnv String MonoScopeDecl where
+  ownNames := {"Inner_2"}
+  superNames := {"b", "r"}
+  resolve nm :=
+    if nm = "Inner_2" then some .subInnerMono
+    else if nm = "b" then some .baseField
+    else if nm = "r" then some .rootField
+    else none
+  resolve_some_iff nm := by
+    by_cases hi : nm = "Inner_2"
+    · subst hi; simp
+    · by_cases hb : nm = "b"
+      · subst hb; simp [hi]
+      · by_cases hr : nm = "r"
+        · subst hr; simp [hi, hb]
+        · simp [hi, hb, hr]
+
+def baseNaiveMono : List (String × MonoScopeDecl) :=
+  [("Inner_2", .baseInnerMono)]
+
+def baseBidirectionalMono : List (String × MonoScopeDecl) :=
+  [("Inner_2__base", .baseInnerMono)]
+
+/-- Kernel-checked boundary witness for bidirectional inheritance hygiene:
+when `Sub : Base` allocates `"Inner_2"` before `Base` expands, checking ONLY
+`Base.ownNames ∪ Base.superNames` (`HygienicExpansion baseBidirectionalEnv.toScopeEnv`)
+accepts `Base` emitting `"Inner_2"`, which then collides with and overwrites
+`Sub.Inner_2` when inherited into `Sub`. Checking `ownNames ∪ superNames ∪ subNames`
+(`BidirectionalHygienicExpansion`) rejects `"Inner_2"` and accepts fresh
+`"Inner_2__base"`, preserving `Base`, `Root`, AND `Sub.Inner_2`. -/
+-- [utest->req~behavioral-structural-compatibility~1]
+theorem reverse_order_subtype_monomorph_collision :
+    HygienicExpansion baseBidirectionalEnv.toScopeEnv baseNaiveMono ∧
+    ¬ BidirectionalHygienicExpansion baseBidirectionalEnv baseNaiveMono ∧
+    ¬ HygienicExpansion subAfterMonoEnv baseNaiveMono ∧
+    subAfterMonoEnv.resolve "Inner_2" = some .subInnerMono ∧
+    extendScope subAfterMonoEnv baseNaiveMono "Inner_2" = some .baseInnerMono ∧
+    extendScope subAfterMonoEnv baseNaiveMono "Inner_2" ≠ subAfterMonoEnv.resolve "Inner_2" ∧
+    BidirectionalHygienicExpansion baseBidirectionalEnv baseBidirectionalMono ∧
+    HygienicExpansion subAfterMonoEnv baseBidirectionalMono ∧
+    extendScope subAfterMonoEnv baseBidirectionalMono "Inner_2" = some .subInnerMono ∧
+    extendScope subAfterMonoEnv baseBidirectionalMono "Inner_2__base" = some .baseInnerMono ∧
+    extendScope baseBidirectionalEnv.toScopeEnv baseBidirectionalMono "b" = some .baseField ∧
+    extendScope baseBidirectionalEnv.toScopeEnv baseBidirectionalMono "Inner_2__base" = some .baseInnerMono := by
+  have hnaive_up : HygienicExpansion baseBidirectionalEnv.toScopeEnv baseNaiveMono := by
+    refine ⟨by decide, ?_⟩
+    intro p hp
+    simp only [baseNaiveMono, List.mem_singleton] at hp
+    subst hp
+    simp [ScopeEnv.visibleNames, baseBidirectionalEnv]
+  have hnaive_not_bi : ¬ BidirectionalHygienicExpansion baseBidirectionalEnv baseNaiveMono := by
+    intro h
+    exact h.2 ("Inner_2", .baseInnerMono) (by simp [baseNaiveMono])
+      (Or.inr (by simp [baseBidirectionalEnv]))
+  have hnaive_not_sub : ¬ HygienicExpansion subAfterMonoEnv baseNaiveMono := by
+    intro h
+    exact h.2 ("Inner_2", .baseInnerMono) (by simp [baseNaiveMono])
+      (Or.inl (by simp [subAfterMonoEnv]))
+  have hbi : BidirectionalHygienicExpansion baseBidirectionalEnv baseBidirectionalMono := by
+    refine ⟨by decide, ?_⟩
+    intro p hp
+    simp only [baseBidirectionalMono, List.mem_singleton] at hp
+    subst hp
+    simp [BidirectionalScopeEnv.reservedNames, baseBidirectionalEnv]
+  have hsub_vis : subAfterMonoEnv.visibleNames ⊆ baseBidirectionalEnv.reservedNames := by
+    intro nm hnm
+    simp only [ScopeEnv.visibleNames, BidirectionalScopeEnv.reservedNames,
+      subAfterMonoEnv, baseBidirectionalEnv, Set.mem_union, Set.mem_singleton_iff,
+      Set.mem_insert_iff] at hnm ⊢
+    rcases hnm with rfl | rfl | rfl
+    · exact Or.inr rfl
+    · exact Or.inl (Or.inl rfl)
+    · exact Or.inl (Or.inr rfl)
+  have hsub_hyg : HygienicExpansion subAfterMonoEnv baseBidirectionalMono :=
+    bidirectional_hygienic_to_subtype baseBidirectionalEnv subAfterMonoEnv hsub_vis
+      baseBidirectionalMono hbi
+  have hsub_own : subAfterMonoEnv.ownNames ⊆ baseBidirectionalEnv.subNames := by
+    intro nm hnm
+    simpa [subAfterMonoEnv, baseBidirectionalEnv] using hnm
+  refine ⟨hnaive_up, hnaive_not_bi, hnaive_not_sub, by decide, by decide, by decide,
+    hbi, hsub_hyg,
+    bidirectional_hygienic_preserves_subtype baseBidirectionalEnv subAfterMonoEnv hsub_own
+      baseBidirectionalMono hbi (by simp [subAfterMonoEnv]),
+    hygienic_expansion_resolves_emitted subAfterMonoEnv baseBidirectionalMono hsub_hyg
+      (by simp [baseBidirectionalMono]),
+    bidirectional_hygienic_preserves_existing baseBidirectionalEnv baseBidirectionalMono hbi
+      (Or.inl (by simp [baseBidirectionalEnv])),
+    bidirectional_hygienic_resolves_emitted baseBidirectionalEnv baseBidirectionalMono hbi
+      (by simp [baseBidirectionalMono])⟩
+
+/-! ### 5c. Scoped & canonical `ArgKey` hygiene witnesses -/
+
+/-- Prefix-free unary encoding of a `Nat`: `n` copies of `'I'` followed by `'_'`. -/
+def encodeNatPF (n : Nat) : List Char :=
+  List.replicate n 'I' ++ ['_']
+
+private theorem encodeNatPF_prefix_free {n₁ n₂ : Nat} {r₁ r₂ : List Char}
+    (h : encodeNatPF n₁ ++ r₁ = encodeNatPF n₂ ++ r₂) : n₁ = n₂ ∧ r₁ = r₂ := by
+  simp only [encodeNatPF, List.append_assoc, List.cons_append, List.nil_append] at h
+  exact replicate_delim_inj (by decide : ('I' : Char) ≠ '_') h
+
+/-- Prefix-free encoding of an `Int`. -/
+def encodeIntPF : Int → List Char
+  | .ofNat n => 'P' :: encodeNatPF n
+  | .negSucc n => 'N' :: encodeNatPF n
+
+private theorem encodeIntPF_prefix_free {z₁ z₂ : Int} {r₁ r₂ : List Char}
+    (h : encodeIntPF z₁ ++ r₁ = encodeIntPF z₂ ++ r₂) : z₁ = z₂ ∧ r₁ = r₂ := by
+  cases z₁ with
+  | ofNat n₁ =>
+    cases z₂ with
+    | ofNat n₂ =>
+      simp only [encodeIntPF, List.cons_append] at h
+      have ⟨hn, hr⟩ := encodeNatPF_prefix_free (List.cons.inj h).2
+      exact ⟨congrArg Int.ofNat hn, hr⟩
+    | negSucc n₂ =>
+      simp only [encodeIntPF, List.cons_append] at h
+      exact absurd (List.cons.inj h).1 (by decide)
+  | negSucc n₁ =>
+    cases z₂ with
+    | ofNat n₂ =>
+      simp only [encodeIntPF, List.cons_append] at h
+      exact absurd (List.cons.inj h).1 (by decide)
+    | negSucc n₂ =>
+      simp only [encodeIntPF, List.cons_append] at h
+      have ⟨hn, hr⟩ := encodeNatPF_prefix_free (List.cons.inj h).2
+      exact ⟨congrArg Int.negSucc hn, hr⟩
+
+/-- Generic prefix-free list encoding delimited by element tag `'C'` and stop sentinel `'E'`. -/
+def encodeSeqPF {α : Type} (enc : α → List Char) (xs : List α) : List Char :=
+  xs.flatMap (fun a => 'C' :: enc a) ++ ['E']
+
+private theorem encodeSeqPF_prefix_free {α : Type} {enc : α → List Char}
+    (hpf : ∀ {a₁ a₂ : α} {r₁ r₂ : List Char}, enc a₁ ++ r₁ = enc a₂ ++ r₂ → a₁ = a₂ ∧ r₁ = r₂) :
+    ∀ {xs ys : List α} {r₁ r₂ : List Char},
+      encodeSeqPF enc xs ++ r₁ = encodeSeqPF enc ys ++ r₂ → xs = ys ∧ r₁ = r₂
+  | [], [], _, _, h => by
+    simp only [encodeSeqPF, List.flatMap_nil, List.nil_append, List.cons_append] at h
+    exact ⟨rfl, (List.cons.inj h).2⟩
+  | [], _ :: _, _, _, h => by
+    simp only [encodeSeqPF, List.flatMap_nil, List.flatMap_cons, List.nil_append,
+      List.append_assoc, List.cons_append] at h
+    exact absurd (List.cons.inj h).1 (by decide)
+  | _ :: _, [], _, _, h => by
+    simp only [encodeSeqPF, List.flatMap_nil, List.flatMap_cons, List.nil_append,
+      List.append_assoc, List.cons_append] at h
+    exact absurd (List.cons.inj h).1 (by decide)
+  | x :: xs', y :: ys', r₁, r₂, h => by
+    simp only [encodeSeqPF, List.flatMap_cons, List.append_assoc, List.cons_append] at h
+    have htail := (List.cons.inj h).2
+    have ⟨hxy, hrest⟩ := hpf htail
+    have hseq : encodeSeqPF enc xs' ++ r₁ = encodeSeqPF enc ys' ++ r₂ := by
+      simpa [encodeSeqPF, List.append_assoc] using hrest
+    have ⟨hxs, hr⟩ := encodeSeqPF_prefix_free hpf hseq
+    exact ⟨congrArg₂ List.cons hxy hxs, hr⟩
+
+/-- Prefix-free encoding of a `ScopedName String`. -/
+def encodeScopedPF (q : ScopedName String) : List Char :=
+  encodeAtom q.localName ++ encodeSeqPF encodeAtom q.scope
+
+private theorem encodeScopedPF_prefix_free {q₁ q₂ : ScopedName String} {r₁ r₂ : List Char}
+    (h : encodeScopedPF q₁ ++ r₁ = encodeScopedPF q₂ ++ r₂) : q₁ = q₂ ∧ r₁ = r₂ := by
+  simp only [encodeScopedPF, List.append_assoc] at h
+  have ⟨hnm, hrest⟩ := encodeAtom_prefix_free h
+  have ⟨hscope, hr⟩ := encodeSeqPF_prefix_free encodeAtom_prefix_free hrest
+  cases q₁; cases q₂
+  simp_all
+
+/-- Prefix-free non-empty encoding of a `CanonicalArgKey String`. -/
+def encodeCanonicalArg : CanonicalArgKey String → List Char
+  | .intVal z => 'Z' :: encodeIntPF z
+  | .typeRef q => 'T' :: encodeScopedPF q
+  | .indexedRef base idxs => 'X' :: (encodeScopedPF base ++ encodeSeqPF encodeNatPF idxs)
+
+private theorem encodeCanonicalArg_ne_nil (a : CanonicalArgKey String) :
+    encodeCanonicalArg a ≠ [] := by
+  cases a <;> simp [encodeCanonicalArg]
+
+private theorem encodeCanonicalArg_prefix_free {a₁ a₂ : CanonicalArgKey String} {r₁ r₂ : List Char}
+    (h : encodeCanonicalArg a₁ ++ r₁ = encodeCanonicalArg a₂ ++ r₂) : a₁ = a₂ ∧ r₁ = r₂ := by
+  cases a₁ with
+  | intVal z₁ =>
+    cases a₂ with
+    | intVal z₂ =>
+      simp only [encodeCanonicalArg, List.cons_append] at h
+      have ⟨hz, hr⟩ := encodeIntPF_prefix_free (List.cons.inj h).2
+      exact ⟨congrArg CanonicalArgKey.intVal hz, hr⟩
+    | typeRef _ =>
+      simp only [encodeCanonicalArg, List.cons_append] at h
+      exact absurd (List.cons.inj h).1 (by decide)
+    | indexedRef _ _ =>
+      simp only [encodeCanonicalArg, List.cons_append] at h
+      exact absurd (List.cons.inj h).1 (by decide)
+  | typeRef q₁ =>
+    cases a₂ with
+    | intVal _ =>
+      simp only [encodeCanonicalArg, List.cons_append] at h
+      exact absurd (List.cons.inj h).1 (by decide)
+    | typeRef q₂ =>
+      simp only [encodeCanonicalArg, List.cons_append] at h
+      have ⟨hq, hr⟩ := encodeScopedPF_prefix_free (List.cons.inj h).2
+      exact ⟨congrArg CanonicalArgKey.typeRef hq, hr⟩
+    | indexedRef _ _ =>
+      simp only [encodeCanonicalArg, List.cons_append] at h
+      exact absurd (List.cons.inj h).1 (by decide)
+  | indexedRef b₁ is₁ =>
+    cases a₂ with
+    | intVal _ =>
+      simp only [encodeCanonicalArg, List.cons_append] at h
+      exact absurd (List.cons.inj h).1 (by decide)
+    | typeRef _ =>
+      simp only [encodeCanonicalArg, List.cons_append] at h
+      exact absurd (List.cons.inj h).1 (by decide)
+    | indexedRef b₂ is₂ =>
+      simp only [encodeCanonicalArg, List.cons_append, List.append_assoc] at h
+      have ⟨hb, hrest⟩ := encodeScopedPF_prefix_free (List.cons.inj h).2
+      have ⟨his, hr⟩ := encodeSeqPF_prefix_free encodeNatPF_prefix_free hrest
+      exact ⟨congrArg₂ CanonicalArgKey.indexedRef hb his, hr⟩
+
+private theorem encodeCanonicalArgList_injective :
+    Function.Injective (fun xs : List (CanonicalArgKey String) => xs.flatMap encodeCanonicalArg) := by
+  intro xs
+  induction xs with
+  | nil =>
+    intro ys h
+    cases ys with
+    | nil => rfl
+    | cons y ys' =>
+      exfalso
+      simp only [List.flatMap_nil, List.flatMap_cons] at h
+      exact encodeCanonicalArg_ne_nil y (List.append_eq_nil_iff.mp h.symm).1
+  | cons x xs' ih =>
+    intro ys h
+    cases ys with
+    | nil =>
+      exfalso
+      simp only [List.flatMap_nil, List.flatMap_cons] at h
+      exact encodeCanonicalArg_ne_nil x (List.append_eq_nil_iff.mp h).1
+    | cons y ys' =>
+      simp only [List.flatMap_cons] at h
+      have ⟨hxy, hrest⟩ := encodeCanonicalArg_prefix_free h
+      exact congrArg₂ List.cons hxy (ih hrest)
+
+/-- Genuinely injective mangler for canonical specialization keys `SpecKey String (CanonicalArgKey String)`. -/
+def mangleCanonicalSpec (k : SpecKey String (CanonicalArgKey String)) : String :=
+  String.ofList ("mono__".toList ++ encodeAtom k.template ++ k.argKeys.flatMap encodeCanonicalArg)
+
+theorem mangleCanonicalSpec_injective : Function.Injective mangleCanonicalSpec := by
+  intro k₁ k₂ h
+  have hlist : ("mono__".toList ++ encodeAtom k₁.template ++ k₁.argKeys.flatMap encodeCanonicalArg) =
+      ("mono__".toList ++ encodeAtom k₂.template ++ k₂.argKeys.flatMap encodeCanonicalArg) := by
+    have := congrArg String.toList h
+    simpa [mangleCanonicalSpec, String.toList_ofList] using this
+  simp only [List.append_assoc] at hlist
+  have htail := List.append_cancel_left hlist
+  have ⟨ht, ha⟩ := encodeAtom_prefix_free htail
+  have hargs := encodeCanonicalArgList_injective ha
+  cases k₁; cases k₂
+  simp_all
+
+/-- Scoped type-argument witness: `Box<C1.Local>` and `Box<C2.Local>` receive
+distinct `CanonicalArgKey` entries and distinct monomorphs in `MonoTable`,
+whereas naive unqualified keys collapse both to `⟨"Box", ["Local"]⟩` and
+unsoundly alias the second request to the first. -/
+-- [utest->req~behavioral-structural-compatibility~1]
+theorem scoped_type_arg_witness :
+    let k1 : SpecKey String (CanonicalArgKey String) := ⟨"Box", [.typeRef ⟨["C1"], "Local"⟩]⟩
+    let k2 : SpecKey String (CanonicalArgKey String) := ⟨"Box", [.typeRef ⟨["C2"], "Local"⟩]⟩
+    let t0 : MonoTable String (CanonicalArgKey String) := ⟨[]⟩
+    let r1 := t0.request mangleCanonicalSpec k1
+    let r2 := r1.1.request mangleCanonicalSpec k2
+    let naiveKey : SpecKey String String := ⟨"Box", ["Local"]⟩
+    let nt0 : MonoTable String String := ⟨[]⟩
+    let nr1 := nt0.request mangleSpec naiveKey
+    let nr2 := nr1.1.request mangleSpec naiveKey
+    k1 ≠ k2 ∧
+    r1.2 ≠ r2.2 ∧
+    r2.1.entries.length = 2 ∧
+    r2.1.lookup k1 = some (mangleCanonicalSpec k1) ∧
+    r2.1.lookup k2 = some (mangleCanonicalSpec k2) ∧
+    nr2 = (nr1.1, nr1.2) ∧
+    nr2.1.entries.length = 1 := by
+  intro k1 k2 t0 r1 r2 naiveKey nt0 nr1 nr2
+  have hv0 : t0.Valid mangleCanonicalSpec (∅ : Set String) :=
+    ⟨mangleCanonicalSpec_injective, fun _ h => h, List.nodup_nil, fun _ h => nomatch h⟩
+  have hsc := scoped_type_arg_distinct_keys mangleCanonicalSpec (∅ : Set String) t0 hv0
+    "Box" "Local" (s₁ := ["C1"]) (s₂ := ["C2"]) (by decide) rfl
+  have hnhit : nr2 = (nr1.1, nr1.2) :=
+    MonoTable.request_hit mangleSpec nr1.1 naiveKey (by simp [nr1, nt0, MonoTable.request, MonoTable.lookup])
+  refine ⟨hsc.1, hsc.2.2.1, by decide, hsc.2.2.2.2.1, hsc.2.2.2.2.2, hnhit, by decide⟩
+
+/-- Canonicalized constant-index `ArgKey` witness: `n[1+1]` and `n[2]`
+canonicalize to the exact same `CanonicalArgKey` (`indexedRef n [2]`) and hit
+the `MonoTable` cache (table length `1`, zero duplicated monomorphs), whereas
+raw uncanonicalized `RawArg` keys treat them as distinct keys (duplicating to
+length `2`). -/
+-- [utest->req~behavioral-structural-compatibility~1]
+theorem canonical_indexed_arg_witness :
+    let base : ScopedName String := ⟨[], "n"⟩
+    let eAdd : List ConstIdxExpr := [.add (.lit 1) (.lit 1)]
+    let eLit : List ConstIdxExpr := [.lit 2]
+    let k1 := RawArg.toSpecKey "Ref" [.indexedExpr base eAdd]
+    let k2 := RawArg.toSpecKey "Ref" [.indexedExpr base eLit]
+    let t0 : MonoTable String (CanonicalArgKey String) := ⟨[]⟩
+    let r1 := t0.request mangleCanonicalSpec k1
+    let r2 := r1.1.request mangleCanonicalSpec k2
+    let rk1 : SpecKey String (RawArg String) := ⟨"Ref", [.indexedExpr base eAdd]⟩
+    let rk2 : SpecKey String (RawArg String) := ⟨"Ref", [.indexedExpr base eLit]⟩
+    let rt0 : MonoTable String (RawArg String) := ⟨[]⟩
+    let rr1 := rt0.request (fun _ => "raw_1") rk1
+    let rr2 := rr1.1.request (fun _ => "raw_2") rk2
+    k1 = k2 ∧
+    r2 = (r1.1, r1.2) ∧
+    r2.1.entries.length = 1 ∧
+    rk1 ≠ rk2 ∧
+    rr2.1.entries.length = 2 := by
+  intro base eAdd eLit k1 k2 t0 r1 r2 rk1 rk2 rt0 rr1 rr2
+  have hv0 : t0.Valid mangleCanonicalSpec (∅ : Set String) :=
+    ⟨mangleCanonicalSpec_injective, fun _ h => h, List.nodup_nil, fun _ h => nomatch h⟩
+  have hdedup := canonical_indexed_arg_key_dedup mangleCanonicalSpec (∅ : Set String) t0 hv0
+    "Ref" base eAdd eLit rfl
+  have hrk_ne : rk1 ≠ rk2 := by
+    intro h
+    have hargs := congrArg SpecKey.argKeys h
+    have he := (RawArg.indexedExpr.inj (List.cons.inj hargs).1).2
+    have hhead := (List.cons.inj he).1
+    cases hhead
+  have hlen1 : r2.1.entries.length = 1 := by
+    rw [hdedup.2.2.1]
+    simp [t0, MonoTable.request, MonoTable.lookup]
+  have hlen2 : rr2.1.entries.length = 2 := by
+    have hbeq : (rk1 == rk2) = false := beq_eq_false_iff_ne.mpr hrk_ne
+    simp [rr2, rr1, rt0, MonoTable.request, MonoTable.lookup, hbeq]
+  exact ⟨hdedup.1, hdedup.2.1, hlen1, hrk_ne, hlen2⟩
 
 /-! ## 6. Abstract-multiplicity boundary witness on monomorphization -/
 
@@ -563,6 +1131,188 @@ theorem monomorph_abstract_multiplicity_boundary :
         simp [Trace.raw, wordTrace_2_0, wordPool, monoWordCore, AbstractMultiplicity.Core.source] <;> decide
     exact not_inRange_12_of_empty hhead hg
 
+/-! ### 6b. Zero-length array non-instantiation vs. eager monomorph UNSAT boundary -/
+
+/-- Gated model after lowering `Host` containing `arr[0] : Word<0>`:
+`Shape.size [0] = 0` emits 0 slots and `MonoTable.requestIfNonEmpty` does NOT
+instantiate `Word_0`, leaving only synthetic root (0) and concrete `Host` (1). -/
+def zeroDimGatedCore : AbstractMultiplicity.Core 2 where
+  family := {
+    root := 0
+    parent d := if d = 0 then none else some 0
+    reference _ := .basic
+    super _ := none
+    origin d := if d = 0 then .syntheticRoot else .user
+    isAbstract _ := false
+    name _ := ""
+    multiplicity d := if d = 0 then unrestricted else ⟨1, .finite 1⟩ }
+  id d := ⟨d.val⟩
+  group _ := unrestricted
+  authoredAbstract _ := false
+  authoredMultiplicity _ := none
+
+/-- Eagerly monomorphized model for the SAME source `Host { arr[0] : Word<0> }`:
+instantiating `Word<0>` despite 0 expanded slots introduces an unreferenced
+parentless `abstract Word_0 1..2` (decl `2`) with 0 subtypes, making the model
+globally UNSAT (0 admissible traces across every carrier `U`). -/
+def zeroDimEagerCore : AbstractMultiplicity.Core 3 where
+  family := {
+    root := 0
+    parent d := if d = 0 ∨ d = 2 then none else some 0
+    reference _ := .basic
+    super _ := none
+    origin d := if d = 0 then .syntheticRoot else .user
+    isAbstract d := d == 2
+    name _ := ""
+    multiplicity d := if d = 1 then ⟨1, .finite 1⟩ else unrestricted }
+  id d := ⟨d.val⟩
+  group _ := unrestricted
+  authoredAbstract d := d == 2
+  authoredMultiplicity d := if d = 2 then some range12 else none
+
+def zeroDimGatedPool : Identities (Fin 2) (Fin 2) where
+  root := 0
+  directType x := x
+  parent x := if x = 0 then none else some 0
+
+def zeroDimGatedTrace : Trace (Fin 2) (Fin 2) where
+  identities := zeroDimGatedPool
+  live _ := Set.univ
+  deref _ _ _ _ := False
+
+private theorem zeroDimGatedCore_wf : zeroDimGatedCore.source.WellFormed := by
+  constructor
+  · decide
+  · simp [zeroDimGatedCore, AbstractMultiplicity.Core.source]
+  · intro d p h; fin_cases d <;> simp [zeroDimGatedCore, AbstractMultiplicity.Core.source] at h
+  · intro d e p h; fin_cases d <;> simp [zeroDimGatedCore, AbstractMultiplicity.Core.source] at h
+  · decide
+  · decide
+  · decide
+  · intro d s o a b h; simp [zeroDimGatedCore, AbstractMultiplicity.Core.source] at h
+  · exact ⟨fun d => if d = 0 then 0 else 1, by decide⟩
+  · exact ⟨fun _ => 0, by decide⟩
+  · intro d e h; exact Fin.ext (congrArg DeclId.value h)
+  · intro d; fin_cases d <;>
+      simp [zeroDimGatedCore, AbstractMultiplicity.Core.source, ValidRange, unrestricted]
+  · intro d; trivial
+  · decide
+
+private theorem zeroDimEagerCore_wf : zeroDimEagerCore.source.WellFormed := by
+  constructor
+  · decide
+  · simp [zeroDimEagerCore, AbstractMultiplicity.Core.source]
+  · intro d p h; fin_cases d <;> simp [zeroDimEagerCore, AbstractMultiplicity.Core.source] at h
+  · intro d e p h; fin_cases d <;> simp [zeroDimEagerCore, AbstractMultiplicity.Core.source] at h
+  · decide
+  · decide
+  · decide
+  · intro d s o a b h; simp [zeroDimEagerCore, AbstractMultiplicity.Core.source] at h
+  · exact ⟨fun d => if d = 1 then 1 else 0, by decide⟩
+  · exact ⟨fun _ => 0, by decide⟩
+  · intro d e h; exact Fin.ext (congrArg DeclId.value h)
+  · intro d; fin_cases d <;>
+      simp [zeroDimEagerCore, AbstractMultiplicity.Core.source, Semantics.AbstractMultiplicity.range,
+        range12, ValidRange, unrestricted]
+  · intro d; trivial
+  · decide
+
+private theorem inRange_11_unique_zero {α : Type} {P : α → Prop} (a : α) (ha : P a)
+    (huniq : ∀ x, P x → x = a) :
+    InRange ⟨1, .finite 1⟩ {x : α // P x} := by
+  refine ⟨⟨⟨fun _ => ⟨a, ha⟩, fun i j _ => Fin.ext (by
+    have hi := i.isLt; have hj := j.isLt; dsimp at hi hj; omega)⟩⟩,
+    ⟨⟨fun _ => ⟨0, by decide⟩,
+      fun x y _ => Subtype.ext ((huniq x.val x.property).trans (huniq y.val y.property).symm)⟩⟩⟩
+
+private theorem zeroDimGatedTrace_valid :
+    AbstractMultiplicity.Valid zeroDimGatedCore zeroDimGatedTrace := by
+  rw [AbstractMultiplicity.valid_iff_global]
+  refine ⟨?_, ?_⟩
+  · have hident : Structural.IdentitiesValid zeroDimGatedCore.source zeroDimGatedTrace :=
+      ⟨rfl, by decide, by decide, rfl, by decide, by decide⟩
+    have hstate : ∀ t, Structural.StateValid zeroDimGatedCore.source zeroDimGatedTrace t := fun t => by
+      refine
+        ⟨by dsimp [Configuration.Typed, Trace.raw, Trace.ParentAt, zeroDimGatedTrace]; decide,
+         by dsimp [Trace.raw, zeroDimGatedTrace]; decide,
+         by dsimp [Trace.raw, zeroDimGatedTrace]; decide,
+         by dsimp [Configuration.Inherits, Trace.raw, zeroDimGatedTrace]; decide,
+         by dsimp [Structural.Abstracts, Trace.raw, zeroDimGatedTrace]; decide,
+         by dsimp [Configuration.Parents, ExistsUnique, Trace.raw, Trace.ParentAt, zeroDimGatedTrace]; decide,
+         by intro d b ref; fin_cases d <;> simp [zeroDimGatedCore, AbstractMultiplicity.Core.source, MCS.ReferenceTo.target] at ref,
+         by intro _ _ _ _ _ h; exact False.elim h,
+         by intro d o hown; exfalso; cases hown with
+            | declared href => fin_cases d <;> simp [zeroDimGatedCore, AbstractMultiplicity.Core.source] at href
+            | inherited _ hsup _ => fin_cases d <;> simp [zeroDimGatedCore, AbstractMultiplicity.Core.source] at hsup,
+         by intro d p hpar x hx
+            fin_cases d
+            · simp [zeroDimGatedCore, AbstractMultiplicity.Core.source] at hpar
+            · have hp0 : p = 0 := by simp [zeroDimGatedCore, AbstractMultiplicity.Core.source] at hpar; exact hpar.symm
+              subst hp0
+              have hx0 : x = 0 := by
+                cases hx.2 with
+                | refl => rfl
+                | tail _ hstep => simp [zeroDimGatedCore, AbstractMultiplicity.Core.source] at hstep
+              subst hx0
+              change InRange ⟨1, .finite 1⟩ {y : Fin 2 // (zeroDimGatedTrace.raw zeroDimGatedCore.source.toEffectiveCore t).contains 1 0 y}
+              refine inRange_11_unique_zero 1 ⟨⟨trivial, trivial, by decide⟩, .refl, by decide⟩ ?_
+              intro y hy
+              cases hy.2.1 with
+              | refl => rfl
+              | tail _ hstep => simp [zeroDimGatedCore, AbstractMultiplicity.Core.source] at hstep,
+         by intro d _ _; exact word_inRange_unrestricted,
+         by dsimp [Configuration.DeclarationDisjoint, Trace.raw, zeroDimGatedTrace]; decide,
+         by intro x _
+            fin_cases x
+            · exact Relation.ReflTransGen.refl
+            · exact Relation.ReflTransGen.single ⟨1, ⟨trivial, trivial, rfl⟩, .refl, by decide⟩⟩
+    exact ⟨hident, fun _ => trivial, fun _ _ _ _ _ => trivial, hstate⟩
+  · intro t d hd
+    fin_cases d <;> simp [zeroDimGatedCore] at hd
+
+/-- Universe-polymorphic UNSAT proof for `zeroDimEagerCore`: eagerly emitting
+an unreferenced `abstract Word_0 1..2` with 0 subtypes leaves 0 admissible
+traces across EVERY carrier `U : Type u`. -/
+theorem zeroDimEagerCore_unsat.{u} {U : Type u} (τ : Trace (Fin 3) U) :
+    ¬ AbstractMultiplicity.Valid zeroDimEagerCore τ := by
+  intro hv
+  rw [AbstractMultiplicity.valid_iff_global] at hv
+  have hglob := hv.2 0 2 (by decide) rfl
+  obtain ⟨⟨⟨f⟩⟩, _⟩ := hglob
+  have hx := (f ⟨0, by decide⟩).property
+  have habs := ((hv.1.states 0).abstracts 2 (by decide)).1 (f ⟨0, by decide⟩).val hx
+  obtain ⟨c, hsup, _⟩ := habs
+  simp [zeroDimEagerCore, AbstractMultiplicity.Core.source] at hsup
+
+/-- Kernel-checked soundness boundary witness for zero-length array
+non-instantiation (`arr[0] : Word<0>`):
+- `MonoTable.requestIfNonEmpty` skips requesting `Word<0>` when `0 ∈ dims`
+  (and stops conditional recursion `child[if N > 0 then 2 else 0] : Tree<N - 1>` at `N = 0`);
+- the gated model `zeroDimGatedCore` (without `Word_0`) is well-formed and
+  SAT (`AbstractMultiplicity.Valid zeroDimGatedCore zeroDimGatedTrace`);
+- eagerly emitting an unreferenced `abstract Word_0 1..2` with 0 subtypes
+  (`zeroDimEagerCore`) is well-formed yet UNSAT (0 admissible traces across
+  every carrier `U`). -/
+-- [utest->req~behavioral-structural-compatibility~1]
+theorem zero_dim_eager_monomorph_unsat_boundary :
+    let t0 : MonoTable String String := ⟨[]⟩
+    let k0 : SpecKey String String := ⟨"Word", ["0"]⟩
+    let kRec : SpecKey String String := ⟨"Tree", ["0"]⟩
+    t0.requestIfNonEmpty mangleSpec [0] k0 = (t0, none) ∧
+    expandIndexedRequest mangleSpec t0 [2, 0] k0 = (t0, none) ∧
+    t0.requestIfNonEmpty mangleSpec (if (0 : Nat) > 0 then [2] else [0]) kRec = (t0, none) ∧
+    zeroDimGatedCore.source.WellFormed ∧
+    zeroDimEagerCore.source.WellFormed ∧
+    AbstractMultiplicity.Valid zeroDimGatedCore zeroDimGatedTrace ∧
+    (∀ (U : Type) (τ : Trace (Fin 3) U), ¬ AbstractMultiplicity.Valid zeroDimEagerCore τ) :=
+  ⟨zero_dim_no_request mangleSpec ⟨[]⟩ (by simp) ⟨"Word", ["0"]⟩,
+   expandIndexedRequest_zero_dim mangleSpec ⟨[]⟩ (by simp) ⟨"Word", ["0"]⟩,
+   zero_dim_conditional_recursion_stops mangleSpec ⟨[]⟩ [2] ⟨"Tree", ["0"]⟩,
+   zeroDimGatedCore_wf,
+   zeroDimEagerCore_wf,
+   zeroDimGatedTrace_valid,
+   fun _ τ => zeroDimEagerCore_unsat τ⟩
+
 /-! ## 7. Temporal preservation witness (`EverLive`, `WithinScope`, `initial`/`final`) -/
 
 /-- A 2-slot expanded array `slot_0` (1) and `slot_1` (2) under synthetic root (0). -/
@@ -604,13 +1354,138 @@ def arrayScopes2 : Fin 3 → Option Nat
   | ⟨1, _⟩ => some 1
   | ⟨2, _⟩ => some 1
 
+private theorem inRange_11_of_unique {α : Type} {P : α → Prop} (a : α) (ha : P a)
+    (huniq : ∀ x, P x → x = a) :
+    InRange ⟨1, .finite 1⟩ {x : α // P x} := by
+  refine ⟨⟨⟨fun _ => ⟨a, ha⟩, fun i j _ => Fin.ext (by
+    have hi := i.isLt; have hj := j.isLt; dsimp at hi hj; omega)⟩⟩,
+    ⟨⟨fun _ => ⟨0, by decide⟩,
+      fun x y _ => Subtype.ext ((huniq x.val x.property).trans (huniq y.val y.property).symm)⟩⟩⟩
+
+theorem arrayCore2_wf : arrayCore2.WellFormed := by
+  constructor
+  · decide
+  · simp [arrayCore2]
+  · intro d p h; fin_cases d <;> simp [arrayCore2] at h
+  · intro d e p h; fin_cases d <;> simp [arrayCore2] at h
+  · decide
+  · decide
+  · decide
+  · intro d s o a b h; simp [arrayCore2] at h
+  · exact ⟨fun d => if d = 0 then 0 else 1, by decide⟩
+  · exact ⟨fun _ => 0, by decide⟩
+  · intro d e h; exact Fin.ext (congrArg DeclId.value h)
+  · intro d; fin_cases d <;> simp [arrayCore2, ValidRange, unrestricted]
+  · intro d; trivial
+  · decide
+
+theorem arrayTrace2_valid : Structural.Valid arrayCore2 arrayTrace2 := by
+  have hident : Structural.IdentitiesValid arrayCore2 arrayTrace2 :=
+    ⟨rfl, by decide, by decide, rfl, by decide, by decide⟩
+  have hstate : ∀ t, Structural.StateValid arrayCore2 arrayTrace2 t := fun t => by
+    refine
+      ⟨by dsimp [Configuration.Typed, Trace.raw, Trace.ParentAt, arrayTrace2]; decide,
+       by dsimp [Trace.raw, arrayTrace2]; decide,
+       by dsimp [Trace.raw, arrayTrace2]; decide,
+       by dsimp [Configuration.Inherits, Trace.raw, arrayTrace2]; decide,
+       by dsimp [Structural.Abstracts, Trace.raw, arrayTrace2]; decide,
+       by dsimp [Configuration.Parents, ExistsUnique, Trace.raw, Trace.ParentAt, arrayTrace2]; decide,
+       by intro d b ref; fin_cases d <;> simp [arrayCore2, MCS.ReferenceTo.target] at ref,
+       by intro _ _ _ _ _ h; exact False.elim h,
+       by intro d o hown; exfalso; cases hown with
+          | declared href => fin_cases d <;> simp [arrayCore2] at href
+          | inherited _ hsup _ => fin_cases d <;> simp [arrayCore2] at hsup,
+       by intro d p hpar x hx
+          fin_cases d
+          · simp [arrayCore2] at hpar
+          · have hp0 : p = 0 := by simp [arrayCore2] at hpar; exact hpar.symm
+            subst hp0
+            have hx0 : x = 0 := by
+              cases hx.2 with
+              | refl => rfl
+              | tail _ hstep => simp [arrayCore2] at hstep
+            subst hx0
+            change InRange ⟨1, .finite 1⟩ {y : Fin 3 // (arrayTrace2.raw arrayCore2.toEffectiveCore t).contains 1 0 y}
+            refine inRange_11_of_unique 1 ⟨⟨trivial, trivial, by decide⟩, .refl, by decide⟩ ?_
+            intro y hy
+            cases hy.2.1 with
+            | refl => rfl
+            | tail _ hstep => simp [arrayCore2] at hstep
+          · have hp0 : p = 0 := by simp [arrayCore2] at hpar; exact hpar.symm
+            subst hp0
+            have hx0 : x = 0 := by
+              cases hx.2 with
+              | refl => rfl
+              | tail _ hstep => simp [arrayCore2] at hstep
+            subst hx0
+            change InRange ⟨1, .finite 1⟩ {y : Fin 3 // (arrayTrace2.raw arrayCore2.toEffectiveCore t).contains 2 0 y}
+            refine inRange_11_of_unique 2 ⟨⟨trivial, trivial, by decide⟩, .refl, by decide⟩ ?_
+            intro y hy
+            cases hy.2.1 with
+            | refl => rfl
+            | tail _ hstep => simp [arrayCore2] at hstep,
+       by intro d _ _; exact word_inRange_unrestricted,
+       by dsimp [Configuration.DeclarationDisjoint, Trace.raw, arrayTrace2]; decide,
+       by intro x _
+          fin_cases x
+          · exact Relation.ReflTransGen.refl
+          · exact Relation.ReflTransGen.single ⟨1, ⟨trivial, trivial, rfl⟩, .refl, by decide⟩
+          · exact Relation.ReflTransGen.single ⟨2, ⟨trivial, trivial, rfl⟩, .refl, by decide⟩⟩
+  exact ⟨hident, fun _ => trivial, fun _ _ _ _ _ => trivial, hstate⟩
+
+theorem arrayDeclared2_holds : Modifiers.Holds arrayCore2 arrayTrace2 arrayDeclared2 := by
+  intro d
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro heff t p hp _
+    obtain ⟨a, hanc, ha⟩ := heff
+    have had : a = d := by
+      cases hanc with
+      | refl => rfl
+      | tail _ hstep => simp [arrayCore2] at hstep
+    rw [had] at ha
+    fin_cases d
+    · simp [arrayDeclared2] at ha
+    · obtain ⟨c, hpar, hpc⟩ := hp
+      have hc : c = 0 := by simp [arrayCore2] at hpar; exact hpar.symm
+      subst hc
+      have hp0 : p = 0 := by
+        cases hpc.2 with
+        | refl => rfl
+        | tail _ hstep => simp [arrayCore2] at hstep
+      subst hp0
+      exact ⟨1, ⟨trivial, trivial, by decide⟩, .refl, by decide⟩
+    · obtain ⟨c, hpar, hpc⟩ := hp
+      have hc : c = 0 := by simp [arrayCore2] at hpar; exact hpar.symm
+      subst hc
+      have hp0 : p = 0 := by
+        cases hpc.2 with
+        | refl => rfl
+        | tail _ hstep => simp [arrayCore2] at hstep
+      subst hp0
+      exact ⟨2, ⟨trivial, trivial, by decide⟩, .refl, by decide⟩
+  · intro _
+    exact ⟨fun p => (Modifiers.stable_iff_adjacent _ _).mpr (fun _ _ _ => rfl),
+      fun x _ => (Modifiers.stable_iff_adjacent _ _).mpr (fun _ _ _ => rfl)⟩
+  · intro _ x _
+    exact (Modifiers.stable_iff_adjacent _ _).mpr (fun _ _ _ => rfl)
+  · intro _ p
+    exact (Modifiers.stable_iff_adjacent _ _).mpr (fun _ _ _ => rfl)
+
 -- [utest->req~behavioral-structural-compatibility~1]
 theorem temporal_slice_witness :
+    arrayCore2.WellFormed ∧
+    Structural.Valid arrayCore2 arrayTrace2 ∧
+    Modifiers.Holds arrayCore2 arrayTrace2 arrayDeclared2 ∧
     SlotLeaf arrayCore2.toEffectiveCore arraySlots2 ∧
     WithinScope arrayCore2.toEffectiveCore arrayTrace2 arrayScopes2 ∧
     (⋃ i : Fin 2, TraceSystem.EverLive arrayCore2.toEffectiveCore arrayTrace2 (arraySlots2 i)).encard = 2 ∧
     (⋃ i : Fin 2, TraceSystem.EverLive arrayCore2.toEffectiveCore arrayTrace2 (arraySlots2 i)).encard ≤ (2 * 1 : Nat) ∧
     (∀ p, Modifiers.Stable (fun t => p ∈ arrayTrace2.live t) (sliceHeads arrayCore2 arrayTrace2 arraySlots2 0 1 p)) ∧
+    (∀ i ∈ sliceFinset 2 0 1, ∀ x,
+      arrayCore2.toEffectiveCore.Ancestor (arrayTrace2.identities.directType x) (arraySlots2 i) →
+      Modifiers.Stable (fun t => x ∈ arrayTrace2.live t) (sliceDeref arrayCore2 arrayTrace2 arraySlots2 0 1 x)) ∧
+    (∀ p, {x | ∃ t, x ∈ sliceHeads arrayCore2 arrayTrace2 arraySlots2 0 1 p t} =
+      sliceHeads arrayCore2 arrayTrace2 arraySlots2 0 1 p 0) ∧
     ((2 : Nat) : ENat) ≤ (sliceHeads arrayCore2 arrayTrace2 arraySlots2 0 1 0 0).encard := by
   have hleaf : SlotLeaf arrayCore2.toEffectiveCore arraySlots2 := by
     refine ⟨?_, ?_⟩
@@ -646,31 +1521,58 @@ theorem temporal_slice_witness :
     simp [hever, one_add_one_eq_two]
   have hbound := withinScope_array_uniform_bound arrayCore2.toEffectiveCore arrayTrace2 arrayScopes2 hws
     arraySlots2 hdisj 1 (fun i => by fin_cases i <;> rfl)
-  have hfin : ∀ i ∈ sliceFinset 2 0 1, Modifiers.FinalHeads arrayCore2 arrayTrace2 (arraySlots2 i) := by
-    intro i _ p
-    rw [Modifiers.stable_iff_adjacent]
-    intro t _ _
-    rfl
-  have hinit : ∀ i ∈ sliceFinset 2 0 1, Modifiers.Initial arrayCore2 arrayTrace2 (arraySlots2 i) := by
-    intro i _ t p hp _
-    obtain ⟨c, hpar, hpc⟩ := hp
-    have hc : c = 0 := by
-      fin_cases i <;> simp [arraySlots2, arrayCore2] at hpar <;> exact hpar.symm
-    subst hc
-    have hp0 : p = 0 := by
-      have hanc := hpc.2
-      cases hanc with
-      | refl => rfl
-      | tail _ hstep => simp [arrayCore2] at hstep
-    subst hp0
-    refine ⟨arraySlots2 i, ?_⟩
-    fin_cases i <;>
-      refine ⟨⟨trivial, trivial, by decide⟩, .refl, by decide⟩
+  have heff_fin : ∀ i ∈ sliceFinset 2 0 1,
+      Modifiers.Effective arrayCore2.family arrayDeclared2 (arraySlots2 i) .final := by
+    intro i _
+    exact Modifiers.effective_own _ _ _ _ (by fin_cases i <;> simp [arraySlots2, arrayDeclared2])
+  have heff_init : ∀ i ∈ sliceFinset 2 0 1,
+      Modifiers.Effective arrayCore2.family arrayDeclared2 (arraySlots2 i) .initial := by
+    intro i _
+    exact Modifiers.effective_own _ _ _ _ (by fin_cases i <;> simp [arraySlots2, arrayDeclared2])
+  have hfin : ∀ i ∈ sliceFinset 2 0 1, Modifiers.FinalHeads arrayCore2 arrayTrace2 (arraySlots2 i) :=
+    fun i hi => ((arrayDeclared2_holds (arraySlots2 i)).2.1 (heff_fin i hi)).1
+  have hfr : ∀ i ∈ sliceFinset 2 0 1, Modifiers.FinalRef arrayCore2 arrayTrace2 (arraySlots2 i) :=
+    fun i hi => ((arrayDeclared2_holds (arraySlots2 i)).2.1 (heff_fin i hi)).2
+  have hinit : ∀ i ∈ sliceFinset 2 0 1, Modifiers.Initial arrayCore2 arrayTrace2 (arraySlots2 i) :=
+    fun i hi => (arrayDeclared2_holds (arraySlots2 i)).1 (heff_init i hi)
+  have hcollapse : ∀ p, {x | ∃ t, x ∈ sliceHeads arrayCore2 arrayTrace2 arraySlots2 0 1 p t} =
+      sliceHeads arrayCore2 arrayTrace2 arraySlots2 0 1 p 0 :=
+    slice_final_staticParent_everLiveUnder_eq_zero arrayCore2 arrayTrace2 arrayDeclared2
+      arrayTrace2_valid arrayDeclared2_holds arraySlots2 0 1 0
+      (fun i => by fin_cases i <;> rfl) heff_fin StaticFinalChain.root
   have hbirth := slice_initial_at_birth arrayCore2 arrayTrace2 arraySlots2 0 1 0
     (fun i _ => by fin_cases i <;> rfl) hinit
     (t := 0) (p := 0) ⟨trivial, .refl⟩ ⟨trivial, Or.inl rfl⟩
   have hcard2 : (sliceFinset 2 0 1).card = 2 := by decide
-  refine ⟨hleaf, hws, hcard, hbound, slice_finalHeads_stable arrayCore2 arrayTrace2 arraySlots2 0 1 hfin, ?_⟩
+  refine ⟨arrayCore2_wf, arrayTrace2_valid, arrayDeclared2_holds, hleaf, hws, hcard, hbound,
+    slice_finalHeads_stable arrayCore2 arrayTrace2 arraySlots2 0 1 hfin,
+    fun i hi x hx => slice_finalRef_stable arrayCore2 arrayTrace2 arraySlots2 hdisj 0 1 hfr hi hx,
+    hcollapse, ?_⟩
   simpa [hcard2] using hbirth.2.2 hdisj
+
+/-- Kernel-checked empty-slice neutral aggregate & `.dref` witness:
+both reversed slices (`3..1` where `hi < lo`) and zero-length arrays (`n = 0`)
+retain typed empty semantics:
+- `Fold.sum.eval = some 0` and `Fold.product.eval = some 1` (even under an
+  everywhere-undefined valuation `fun _ => none`), and
+- `sliceDeref = ∅` rather than failing typechecking as untyped `noclafer`. -/
+-- [utest->req~behavioral-integer-aggregates~1]
+-- [utest->req~behavioral-structural-compatibility~1]
+theorem empty_slice_neutral_and_dref_witness :
+    let emptySlots : Fin 0 → Set Nat := Fin.elim0
+    let emptyDeclSlots : Fin 0 → Fin 3 := Fin.elim0
+    let undefVal : Nat → Option Int := fun _ => none
+    Fold.sum.eval (balancedUnion (slice slotSet4 3 1)) valOfSlot = some 0 ∧
+    Fold.product.eval (balancedUnion (slice slotSet4 3 1)) valOfSlot = some 1 ∧
+    Fold.sum.eval (balancedUnion (slice emptySlots 0 2)) undefVal = some 0 ∧
+    Fold.product.eval (balancedUnion (slice emptySlots 0 2)) undefVal = some 1 ∧
+    sliceDeref arrayCore2 arrayTrace2 arraySlots2 3 1 1 0 = ∅ ∧
+    sliceDeref arrayCore2 arrayTrace2 emptyDeclSlots 0 1 1 0 = ∅ :=
+  ⟨empty_slice_fold_eq_identity .sum slotSet4 3 1 (Or.inl (by decide)) valOfSlot,
+   empty_slice_fold_eq_identity .product slotSet4 3 1 (Or.inl (by decide)) valOfSlot,
+   empty_slice_fold_eq_identity .sum Fin.elim0 0 2 (Or.inr rfl) (fun _ => none),
+   empty_slice_fold_eq_identity .product Fin.elim0 0 2 (Or.inr rfl) (fun _ => none),
+   empty_slice_dref_eq_empty arrayCore2 arrayTrace2 arraySlots2 3 1 (Or.inl (by decide)) 1 0,
+   empty_slice_dref_eq_empty arrayCore2 arrayTrace2 Fin.elim0 0 1 (Or.inr rfl) 1 0⟩
 
 end Clafer.Behavioral.IndexedSequenceExamples

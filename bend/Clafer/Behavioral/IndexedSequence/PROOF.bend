@@ -72,6 +72,18 @@ def Laws.candidate_for_range_contains_hi(lo, hi, hle):
     {ListLib.mem_nat(hi, _) == True{} : Bool}
   IS.for_range_hi_in_range(lo, hi, hle)
 
+def Laws.zero_dim_no_request(dims, tbl, key, h0):
+  IS.zero_dim_no_request(dims, tbl, key, h0)
+
+def Laws.bidirectional_hygiene_preserves_sub(emitted, own, sup, sub, nm, existing_decl, emitted_decl, hhyg, hsub):
+  IS.bidirectional_hygiene_preserves_sub(emitted, own, sup, sub, nm, existing_decl, emitted_decl, hhyg, hsub)
+
+def Laws.empty_slice_gt_fold_neutral(slots, lo, hi, vs, h):
+  IS.empty_slice_gt_fold_neutral(slots, lo, hi, vs, h)
+
+def Laws.empty_slice_nil_fold_neutral(lo, hi, vs):
+  IS.empty_slice_nil_fold_neutral(lo, hi, vs)
+
 def Laws.observations():
   {==}
 

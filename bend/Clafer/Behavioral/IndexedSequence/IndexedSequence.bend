@@ -1416,3 +1416,251 @@ def balanced_union_sum_disjoint(+xs: List<&2, Mask6>, +vs: Vals6,
     Equal.cong(Mask6, Nat, m => mask_sum(m, vs),
       balanced_union(xs), fold_union(xs), balanced_union_eq_fold_union(xs)),
     fold_union_sum_disjoint(xs, vs, h))
+
+# ---------------------------------------------------------------------------
+# 6. Zero-length array non-instantiation, bidirectional hygiene, and
+#    empty-slice neutral folds
+# ---------------------------------------------------------------------------
+
+# [impl->req~behavioral-structural-compatibility~1]
+def shape_size(+dims: List<&2, Nat>) -> Nat:
+  match dims:
+    case Nil{}: 1n
+    case d <> ds: Nat.mul(d, shape_size(ds))
+
+def shape_has_zero(+dims: List<&2, Nat>) -> Bool:
+  match dims:
+    case Nil{}: False{}
+    case d <> ds: Bool.or(NatLib.nat_eq(d, 0n), shape_has_zero(ds))
+
+def shape_has_zero_step(+d: Nat, +ds: List<&2, Nat>,
+    ih: {shape_has_zero(ds) == True{} : Bool} -> {shape_size(ds) == 0n : Nat},
+    branch: Logic.OrData({NatLib.nat_eq(d, 0n) == True{} : Bool},
+                         {shape_has_zero(ds) == True{} : Bool})) ->
+    {Nat.mul(d, shape_size(ds)) == 0n : Nat}:
+  match branch:
+    case Inl{hd0}:
+      +hd: {d == 0n : Nat} = NatLib.nat_eq_sound(d, 0n, hd0)
+      %Equal.sym(Nat, d, 0n, hd) : {Nat.mul(_, shape_size(ds)) == 0n : Nat}
+      {==}
+    case Inr{hds}:
+      +hs: {shape_size(ds) == 0n : Nat} = ih(hds)
+      %Equal.sym(Nat, shape_size(ds), 0n, hs) : {Nat.mul(d, _) == 0n : Nat}
+      nat_mul_zero_r(d)
+
+def shape_has_zero_imp_size_zero(+dims: List<&2, Nat>,
+    h: {shape_has_zero(dims) == True{} : Bool}) ->
+    {shape_size(dims) == 0n : Nat}:
+  match dims:
+    case Nil{}: Logic.false_eq_true_absurd(h, {1n == 0n : Nat})
+    case d <> ds:
+      shape_has_zero_step(d, ds,
+        hds => shape_has_zero_imp_size_zero(ds, hds),
+        Logic.or_split(NatLib.nat_eq(d, 0n), shape_has_zero(ds), h))
+
+def mono_request_branch(+hit: Bool, +tbl: List<&2, Nat>, +key: Nat) -> List<&2, Nat>:
+  match hit:
+    case True{}: tbl
+    case False{}: key <> tbl
+
+def mono_request(+tbl: List<&2, Nat>, +key: Nat) -> List<&2, Nat>:
+  mono_request_branch(ListLib.mem_nat(key, tbl), tbl, key)
+
+def mono_request_if_nonempty_branch(+nonempty: Bool, +tbl: List<&2, Nat>, +key: Nat) -> List<&2, Nat>:
+  match nonempty:
+    case False{}: tbl
+    case True{}: mono_request(tbl, key)
+
+# [impl->req~behavioral-structural-compatibility~1]
+def mono_request_if_nonempty(+dims: List<&2, Nat>, +tbl: List<&2, Nat>, +key: Nat) -> List<&2, Nat>:
+  mono_request_if_nonempty_branch(NatLib.is_lt(0n, shape_size(dims)), tbl, key)
+
+# [proof->req~behavioral-structural-compatibility~1]
+def zero_dim_no_request(+dims: List<&2, Nat>, +tbl: List<&2, Nat>, +key: Nat,
+    h0: {shape_has_zero(dims) == True{} : Bool}) ->
+    {mono_request_if_nonempty(dims, tbl, key) == tbl : List<&2, Nat>}:
+  +hs: {shape_size(dims) == 0n : Nat} = shape_has_zero_imp_size_zero(dims, h0)
+  %Equal.sym(Nat, shape_size(dims), 0n, hs) :
+    {mono_request_if_nonempty_branch(NatLib.is_lt(0n, _), tbl, key) == tbl : List<&2, Nat>}
+  {==}
+
+# [impl->req~behavioral-structural-compatibility~1]
+def disjoint_from_names(+emitted: List<&2, Nat>, +scope: List<&2, Nat>) -> Bool:
+  match emitted:
+    case Nil{}: True{}
+    case nm <> rest:
+      Bool.and(Bool.not(ListLib.mem_nat(nm, scope)), disjoint_from_names(rest, scope))
+
+def is_hygienic(+emitted: List<&2, Nat>, +own: List<&2, Nat>, +sup: List<&2, Nat>) -> Bool:
+  Bool.and(
+    ListLib.nodup_nat(emitted),
+    Bool.and(disjoint_from_names(emitted, own), disjoint_from_names(emitted, sup)))
+
+def is_bidirectional_hygienic(+emitted: List<&2, Nat>, +own: List<&2, Nat>,
+    +sup: List<&2, Nat>, +sub: List<&2, Nat>) -> Bool:
+  Bool.and(
+    ListLib.nodup_nat(emitted),
+    Bool.and(
+      disjoint_from_names(emitted, own),
+      Bool.and(disjoint_from_names(emitted, sup), disjoint_from_names(emitted, sub))))
+
+def resolve_extended_branch(+hit: Bool, +existing_decl: Nat, +emitted_decl: Nat) -> Nat:
+  match hit:
+    case True{}: emitted_decl
+    case False{}: existing_decl
+
+def resolve_extended(+emitted: List<&2, Nat>, +nm: Nat,
+    +existing_decl: Nat, +emitted_decl: Nat) -> Nat:
+  resolve_extended_branch(ListLib.mem_nat(nm, emitted), existing_decl, emitted_decl)
+
+def disjoint_head_ne_go(+e: Nat, +nm: Nat, +scope: List<&2, Nat>,
+    +he_not: {ListLib.mem_nat(e, scope) == False{} : Bool},
+    +hnm_in: {ListLib.mem_nat(nm, scope) == True{} : Bool},
+    +eqb: Bool, heqb: {NatLib.nat_eq(nm, e) == eqb : Bool}) ->
+    {eqb == False{} : Bool}:
+  match eqb:
+    case False{}: {==}
+    case True{}:
+      +heq: {nm == e : Nat} = NatLib.nat_eq_sound(nm, e, heqb)
+      +h_e_true: {ListLib.mem_nat(e, scope) == True{} : Bool} =
+        %heq : {ListLib.mem_nat(_, scope) == True{} : Bool}
+        hnm_in
+      Logic.false_eq_true_absurd(
+        Equal.trans(Bool, False{}, ListLib.mem_nat(e, scope), True{},
+          Equal.sym(Bool, ListLib.mem_nat(e, scope), False{}, he_not),
+          h_e_true),
+        {True{} == False{} : Bool})
+
+def disjoint_from_names_not_mem(+emitted: List<&2, Nat>, +scope: List<&2, Nat>, +nm: Nat,
+    +hdisj: {disjoint_from_names(emitted, scope) == True{} : Bool},
+    +hin: {ListLib.mem_nat(nm, scope) == True{} : Bool}) ->
+    {ListLib.mem_nat(nm, emitted) == False{} : Bool}:
+  match emitted:
+    case Nil{}: {==}
+    case e <> rest:
+      +hnot: {Bool.not(ListLib.mem_nat(e, scope)) == True{} : Bool} =
+        Logic.and_left(Bool.not(ListLib.mem_nat(e, scope)), disjoint_from_names(rest, scope), hdisj)
+      +hrest: {disjoint_from_names(rest, scope) == True{} : Bool} =
+        Logic.and_right(Bool.not(ListLib.mem_nat(e, scope)), disjoint_from_names(rest, scope), hdisj)
+      +he_false: {ListLib.mem_nat(e, scope) == False{} : Bool} =
+        Logic.not_true_to_false(ListLib.mem_nat(e, scope), hnot)
+      +hne: {NatLib.nat_eq(nm, e) == False{} : Bool} =
+        disjoint_head_ne_go(e, nm, scope, he_false, hin, NatLib.nat_eq(nm, e), {==})
+      %Equal.sym(Bool, NatLib.nat_eq(nm, e), False{}, hne) :
+        {Bool.or(_, ListLib.mem_nat(nm, rest)) == False{} : Bool}
+      disjoint_from_names_not_mem(rest, scope, nm, hrest, hin)
+
+# [proof->req~behavioral-structural-compatibility~1]
+def bidirectional_hygiene_preserves_sub(+emitted: List<&2, Nat>, +own: List<&2, Nat>,
+    +sup: List<&2, Nat>, +sub: List<&2, Nat>, +nm: Nat,
+    +existing_decl: Nat, +emitted_decl: Nat,
+    +hhyg: {is_bidirectional_hygienic(emitted, own, sup, sub) == True{} : Bool},
+    +hsub: {ListLib.mem_nat(nm, sub) == True{} : Bool}) ->
+    {resolve_extended(emitted, nm, existing_decl, emitted_decl) == existing_decl : Nat}:
+  +hscopes: {Bool.and(disjoint_from_names(emitted, own),
+      Bool.and(disjoint_from_names(emitted, sup), disjoint_from_names(emitted, sub))) == True{} : Bool} =
+    Logic.and_right(ListLib.nodup_nat(emitted),
+      Bool.and(disjoint_from_names(emitted, own),
+        Bool.and(disjoint_from_names(emitted, sup), disjoint_from_names(emitted, sub))), hhyg)
+  +hsupsub: {Bool.and(disjoint_from_names(emitted, sup), disjoint_from_names(emitted, sub)) == True{} : Bool} =
+    Logic.and_right(disjoint_from_names(emitted, own),
+      Bool.and(disjoint_from_names(emitted, sup), disjoint_from_names(emitted, sub)), hscopes)
+  +hdsub: {disjoint_from_names(emitted, sub) == True{} : Bool} =
+    Logic.and_right(disjoint_from_names(emitted, sup), disjoint_from_names(emitted, sub), hsupsub)
+  +hnotmem: {ListLib.mem_nat(nm, emitted) == False{} : Bool} =
+    disjoint_from_names_not_mem(emitted, sub, nm, hdsub, hsub)
+  %Equal.sym(Bool, ListLib.mem_nat(nm, emitted), False{}, hnotmem) :
+    {resolve_extended_branch(_, existing_decl, emitted_decl) == existing_decl : Nat}
+  {==}
+
+# [impl->req~behavioral-integer-aggregates~1]
+def bool_mul_val(+b: Bool, +v: Nat) -> Nat:
+  match b:
+    case False{}: 1n
+    case True{}: v
+
+def mask_prod(+m: Mask6, +vs: Vals6) -> Nat:
+  match m vs:
+    case Mask6{b0, b1, b2, b3, b4, b5} Vals6{v0, v1, v2, v3, v4, v5}:
+      Nat.mul(
+        Nat.mul(Nat.mul(bool_mul_val(b0, v0), bool_mul_val(b1, v1)), bool_mul_val(b2, v2)),
+        Nat.mul(Nat.mul(bool_mul_val(b3, v3), bool_mul_val(b4, v4)), bool_mul_val(b5, v5)))
+
+def mask_prod_empty(+vs: Vals6) -> {mask_prod(mask_empty(), vs) == 1n : Nat}:
+  match vs:
+    case Vals6{_, _, _, _, _, _}: {==}
+
+# [proof->req~behavioral-integer-aggregates~1]
+def empty_slice_gt_fold_neutral(+slots: List<&2, Mask6>, +lo: Nat, +hi: Nat, +vs: Vals6,
+    h: NatLib.Lt(hi, lo)) ->
+    Logic.And(
+      {mask_sum(balanced_union(gather_masks(slots, for_range(lo, hi))), vs) == 0n : Nat},
+      {mask_prod(balanced_union(gather_masks(slots, for_range(lo, hi))), vs) == 1n : Nat}):
+  +hempty: {for_range(lo, hi) == Nil{} : List<&2, Nat>} = for_range_empty_of_gt(lo, hi, h)
+  %Equal.sym(List<&2, Nat>, for_range(lo, hi), Nil{}, hempty) :
+    Logic.And(
+      {mask_sum(balanced_union(gather_masks(slots, _)), vs) == 0n : Nat},
+      {mask_prod(balanced_union(gather_masks(slots, _)), vs) == 1n : Nat})
+  (mask_sum_empty(vs), mask_prod_empty(vs))
+
+def fold_union_gather_nil(+idxs: List<&2, Nat>) ->
+    {fold_union(gather_masks(Nil{}, idxs)) == mask_empty() : Mask6}:
+  match idxs:
+    case Nil{}: {==}
+    case _ <> rest:
+      Equal.trans(Mask6,
+        mask_union(mask_empty(), fold_union(gather_masks(Nil{}, rest))),
+        fold_union(gather_masks(Nil{}, rest)),
+        mask_empty(),
+        mask_union_empty_l(fold_union(gather_masks(Nil{}, rest))),
+        fold_union_gather_nil(rest))
+
+def balanced_union_gather_nil(+idxs: List<&2, Nat>) ->
+    {balanced_union(gather_masks(Nil{}, idxs)) == mask_empty() : Mask6}:
+  Equal.trans(Mask6,
+    balanced_union(gather_masks(Nil{}, idxs)),
+    fold_union(gather_masks(Nil{}, idxs)),
+    mask_empty(),
+    balanced_union_eq_fold_union(gather_masks(Nil{}, idxs)),
+    fold_union_gather_nil(idxs))
+
+# [proof->req~behavioral-integer-aggregates~1]
+def empty_slice_nil_fold_neutral(+lo: Nat, +hi: Nat, +vs: Vals6) ->
+    Logic.And(
+      {mask_sum(balanced_union(gather_masks(Nil{}, for_range(lo, hi))), vs) == 0n : Nat},
+      {mask_prod(balanced_union(gather_masks(Nil{}, for_range(lo, hi))), vs) == 1n : Nat}):
+  +hmask: {balanced_union(gather_masks(Nil{}, for_range(lo, hi))) == mask_empty() : Mask6} =
+    balanced_union_gather_nil(for_range(lo, hi))
+  %Equal.sym(Mask6, balanced_union(gather_masks(Nil{}, for_range(lo, hi))), mask_empty(), hmask) :
+    Logic.And(
+      {mask_sum(_, vs) == 0n : Nat},
+      {mask_prod(_, vs) == 1n : Nat})
+  (mask_sum_empty(vs), mask_prod_empty(vs))
+
+# Scoped and canonical specialization argument keys.
+# [impl->req~behavioral-structural-compatibility~1]
+type IdxExpr is Data:
+  ELit{+n: Nat}
+  EAdd{+a: IdxExpr, +b: IdxExpr}
+
+def eval_idx_expr(+e: IdxExpr) -> Nat:
+  match e:
+    case ELit{n}: n
+    case EAdd{a, b}: Nat.add(eval_idx_expr(a), eval_idx_expr(b))
+
+type CanonicalArgKey is Data:
+  CInt{+n: Nat}
+  CType{+scope_id: Nat, +local_id: Nat}
+  CIndexed{+base_id: Nat, +idx: Nat}
+
+def canonical_arg_eq(+a: CanonicalArgKey, +b: CanonicalArgKey) -> Bool:
+  match a b:
+    case CInt{x} CInt{y}: NatLib.nat_eq(x, y)
+    case CInt{_} CType{_, _}: False{}
+    case CInt{_} CIndexed{_, _}: False{}
+    case CType{_, _} CInt{_}: False{}
+    case CType{s1, l1} CType{s2, l2}: Bool.and(NatLib.nat_eq(s1, s2), NatLib.nat_eq(l1, l2))
+    case CType{_, _} CIndexed{_, _}: False{}
+    case CIndexed{_, _} CInt{_}: False{}
+    case CIndexed{_, _} CType{_, _}: False{}
+    case CIndexed{b1, i1} CIndexed{b2, i2}: Bool.and(NatLib.nat_eq(b1, b2), NatLib.nat_eq(i1, i2))

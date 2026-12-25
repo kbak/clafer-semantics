@@ -325,6 +325,21 @@ def staticIf {α : Type*} (c : Bool) (t e : α) : α :=
 @[simp] theorem staticIf_true {α : Type*} (t e : α) : staticIf true t e = t := rfl
 @[simp] theorem staticIf_false {α : Type*} (t e : α) : staticIf false t e = e := rfl
 
+/-- Guarded compile-time `for i in lo..hi { if c i then P i else True }`
+unrolls to universal quantification over active iterations with `c i = true`. -/
+theorem unrollConj_staticIf (lo hi : Nat) (c : Nat → Bool) (P : Nat → Prop) :
+    unrollConj lo hi (fun i => staticIf (c i) (P i) True) ↔
+      ∀ i, lo ≤ i ∧ i ≤ hi → c i = true → P i := by
+  rw [unrollConj_iff]
+  constructor
+  · intro h i hi hc
+    have := h i hi
+    simpa [staticIf, hc] using this
+  · intro h i hi
+    cases hc : c i with
+    | false => simp [staticIf]
+    | true => simpa [staticIf] using h i hi hc
+
 -- [impl->req~behavioral-structural-compatibility~1]
 /-- Subscript selector along a single dimension: exact index `a[i]`, inclusive
 range `a[lo..hi]`, or wildcard `a[*]`. -/
@@ -348,17 +363,35 @@ def selectDim (d : Nat) : DimSelector → Option (List Nat)
   | .wildcard => some (List.range d)
 
 -- [proof->req~behavioral-structural-compatibility~1]
-theorem selectDim_valid {d : Nat} {sel : DimSelector} {xs : List Nat}
-    (h : selectDim d sel = some xs) : ∀ i ∈ xs, i < d := by
+/-- Exact coordinate matching predicate for a single dimension selector `sel`
+within bound `d`. -/
+def DimSelector.Matches (d : Nat) (sel : DimSelector) (i : Nat) : Prop :=
+  match sel with
+  | .single j => i = j ∧ j < d
+  | .range lo hi => lo ≤ i ∧ i ≤ hi ∧ hi < d
+  | .wildcard => i < d
+
+theorem DimSelector.Matches.lt {d : Nat} {sel : DimSelector} {i : Nat}
+    (h : sel.Matches d i) : i < d := by
+  cases sel with
+  | single j => exact h.1 ▸ h.2
+  | range lo hi =>
+    dsimp [DimSelector.Matches] at h
+    omega
+  | wildcard => exact h
+
+/-- Exact membership characterization of `selectDim`: `selectDim d sel = some xs`
+contains every and only coordinate matching `sel` within `d`. -/
+theorem mem_selectDim {d : Nat} {sel : DimSelector} {xs : List Nat}
+    (h : selectDim d sel = some xs) {i : Nat} :
+    i ∈ xs ↔ sel.Matches d i := by
   cases sel with
   | single j =>
     simp only [selectDim] at h
     by_cases hj : j < d
     · simp only [hj, ↓reduceIte, Option.some.injEq] at h
       subst h
-      intro i hi
-      simp only [List.mem_singleton] at hi
-      exact hi ▸ hj
+      simp [DimSelector.Matches, hj]
     · simp [hj] at h
   | range lo hi =>
     simp only [selectDim] at h
@@ -366,19 +399,20 @@ theorem selectDim_valid {d : Nat} {sel : DimSelector} {xs : List Nat}
     · by_cases hlt : hi < d
       · simp only [hle, hlt, ↓reduceIte, Option.some.injEq] at h
         subst h
-        intro i hi'
-        have ⟨_, hihi⟩ := mem_forRange.mp hi'
-        omega
+        simp [mem_forRange, DimSelector.Matches, hlt]
       · simp [hle, hlt] at h
     · simp only [hle, ↓reduceIte, Option.some.injEq] at h
       subst h
-      intro i hi'
-      cases hi'
+      simp only [List.not_mem_nil, DimSelector.Matches, false_iff]
+      omega
   | wildcard =>
     simp only [selectDim, Option.some.injEq] at h
     subst h
-    intro i hi
-    exact List.mem_range.mp hi
+    simp [DimSelector.Matches]
+
+theorem selectDim_valid {d : Nat} {sel : DimSelector} {xs : List Nat}
+    (h : selectDim d sel = some xs) : ∀ i ∈ xs, i < d :=
+  fun _ hi => ((mem_selectDim h).mp hi).lt
 
 theorem selectDim_nodup {d : Nat} {sel : DimSelector} {xs : List Nat}
     (h : selectDim d sel = some xs) : xs.Nodup := by
@@ -442,35 +476,6 @@ def expandSlice (dims : Shape) (sels : List DimSelector) : Option (List (List Na
   | none => none
   | some full => expandAligned dims full
 
-private theorem expandAligned_valid :
-    ∀ {dims : Shape} {sels : List DimSelector} {ixs : List (List Nat)},
-      expandAligned dims sels = some ixs → ∀ ix ∈ ixs, ValidIndex dims ix
-  | [], [], _, h => by
-    simp only [expandAligned_nil_nil, Option.some.injEq] at h
-    subst h
-    intro ix hix
-    simp only [List.mem_singleton] at hix
-    subst hix
-    exact .nil
-  | [], _ :: _, _, h => by simp at h
-  | _ :: _, [], _, h => by simp at h
-  | d :: ds, sel :: sels, ixs, h => by
-    rw [expandAligned_cons_cons] at h
-    cases hsel : selectDim d sel with
-    | none => simp [hsel] at h
-    | some is =>
-      cases hrest : expandAligned ds sels with
-      | none => simp [hsel, hrest] at h
-      | some rest =>
-        simp only [hsel, hrest, Option.some.injEq] at h
-        subst h
-        intro ix hix
-        rw [List.mem_flatMap] at hix
-        obtain ⟨i, hi, hix'⟩ := hix
-        rw [List.mem_map] at hix'
-        obtain ⟨r, hr, rfl⟩ := hix'
-        exact .cons (selectDim_valid hsel i hi) (expandAligned_valid hrest r hr)
-
 private theorem nodup_flatMap_cons {is : List Nat} {rest : List (List Nat)}
     (his : is.Nodup) (hrest : rest.Nodup) :
     (is.flatMap (fun i => rest.map (i :: ·))).Nodup := by
@@ -513,15 +518,172 @@ private theorem expandAligned_nodup :
         subst h
         exact nodup_flatMap_cons (selectDim_nodup hsel) (expandAligned_nodup hrest)
 
+/-- Componentwise matching of a multi-dimensional index `ix` against aligned
+dimensions `dims` and selectors `sels`. -/
+inductive AlignedMatches : Shape → List DimSelector → List Nat → Prop where
+  | nil : AlignedMatches [] [] []
+  | cons {d : Nat} {ds : Shape} {sel : DimSelector} {sels : List DimSelector}
+      {i : Nat} {ix : List Nat} :
+      sel.Matches d i → AlignedMatches ds sels ix →
+      AlignedMatches (d :: ds) (sel :: sels) (i :: ix)
+
+theorem AlignedMatches.validIndex {dims : Shape} {sels : List DimSelector} {ix : List Nat}
+    (h : AlignedMatches dims sels ix) : ValidIndex dims ix := by
+  induction h with
+  | nil => exact .nil
+  | cons hm _ ih => exact .cons hm.lt ih
+
+theorem alignedMatches_wildcards_iff_validIndex :
+    ∀ {dims : Shape} {ix : List Nat},
+      AlignedMatches dims (List.replicate dims.length .wildcard) ix ↔ ValidIndex dims ix
+  | [], ix => by
+    constructor
+    · intro h; cases h; exact .nil
+    · intro h; cases h; exact .nil
+  | d :: ds, ix => by
+    simp only [List.length_cons, List.replicate_succ]
+    constructor
+    · intro h
+      cases h with
+      | cons hm hrest =>
+        exact .cons hm (alignedMatches_wildcards_iff_validIndex.mp hrest)
+    · intro h
+      cases h with
+      | cons hi hrest =>
+        exact .cons hi (alignedMatches_wildcards_iff_validIndex.mpr hrest)
+
+theorem alignedMatches_pad_iff :
+    ∀ {dims : Shape} {sels : List DimSelector} (_ : sels.length ≤ dims.length) {ix : List Nat},
+      AlignedMatches dims (sels ++ List.replicate (dims.length - sels.length) .wildcard) ix ↔
+        ValidIndex dims ix ∧ AlignedMatches (dims.take sels.length) sels (ix.take sels.length)
+  | dims, [], _, ix => by
+    simp [alignedMatches_wildcards_iff_validIndex, AlignedMatches.nil]
+  | [], _ :: _, hlen, _ => by simp at hlen
+  | d :: ds, sel :: sels, hlen, ix => by
+    have hlen' : sels.length ≤ ds.length := by simpa using hlen
+    have hsub : (d :: ds).length - (sel :: sels).length = ds.length - sels.length := by simp
+    rw [hsub, List.cons_append]
+    constructor
+    · intro h
+      cases h with
+      | @cons _ _ _ _ i ix' hm hrest =>
+        have ⟨hv, ht⟩ := (alignedMatches_pad_iff hlen').mp hrest
+        exact ⟨.cons hm.lt hv, .cons hm ht⟩
+    · rintro ⟨hv, ht⟩
+      cases hv with
+      | @cons _ _ i ix' _ hix' =>
+        simp only [List.length_cons, List.take_succ_cons] at ht
+        cases ht with
+        | cons hm ht' =>
+          exact .cons hm ((alignedMatches_pad_iff hlen').mpr ⟨hix', ht'⟩)
+
+/-- Exact membership characterization of `expandAligned`. -/
+theorem mem_expandAligned :
+    ∀ {dims : Shape} {sels : List DimSelector} {ixs : List (List Nat)},
+      expandAligned dims sels = some ixs →
+      ∀ {ix : List Nat}, ix ∈ ixs ↔ AlignedMatches dims sels ix
+  | [], [], _, h, ix => by
+    simp only [expandAligned_nil_nil, Option.some.injEq] at h
+    subst h
+    simp only [List.mem_singleton]
+    constructor
+    · rintro rfl; exact .nil
+    · intro hm; cases hm; rfl
+  | [], _ :: _, _, h, _ => by simp at h
+  | _ :: _, [], _, h, _ => by simp at h
+  | d :: ds, sel :: sels, ixs, h, ix => by
+    rw [expandAligned_cons_cons] at h
+    cases hsel : selectDim d sel with
+    | none => simp [hsel] at h
+    | some is =>
+      cases hrest : expandAligned ds sels with
+      | none => simp [hsel, hrest] at h
+      | some rest =>
+        simp only [hsel, hrest, Option.some.injEq] at h
+        subst h
+        simp only [List.mem_flatMap, List.mem_map]
+        constructor
+        · rintro ⟨i, hi, r, hr, rfl⟩
+          exact .cons ((mem_selectDim hsel).mp hi) ((mem_expandAligned hrest).mp hr)
+        · intro hm
+          cases hm with
+          | @cons _ _ _ _ i r hmi hmr =>
+            exact ⟨i, (mem_selectDim hsel).mpr hmi, r, (mem_expandAligned hrest).mpr hmr, rfl⟩
+
+/-- Exact membership characterization of `expandSlice`: `ix ∈ ixs` iff `ix` is a
+valid index for `dims` whose prefix coordinates match `sels` (with trailing
+dimensions unconstrained wildcards). -/
+theorem mem_expandSlice {dims : Shape} {sels : List DimSelector} {ixs : List (List Nat)}
+    (h : expandSlice dims sels = some ixs) {ix : List Nat} :
+    ix ∈ ixs ↔
+      ValidIndex dims ix ∧
+      AlignedMatches (dims.take sels.length) sels (ix.take sels.length) := by
+  unfold expandSlice at h
+  unfold padSelectors at h
+  by_cases hlen : sels.length ≤ dims.length
+  · simp only [hlen, ↓reduceIte] at h
+    rw [mem_expandAligned h, alignedMatches_pad_iff hlen]
+  · simp [hlen] at h
+
+private theorem flatMap_range_eq_map_div_mod {α : Type*} (d s : Nat) (f : Nat → Nat → α) :
+    (List.range d).flatMap (fun i => (List.range s).map (fun r => f i r)) =
+      (List.range (d * s)).map (fun k => f (k / s) (k % s)) := by
+  cases s with
+  | zero =>
+    simp
+  | succ s' =>
+    have hs : 0 < s' + 1 := Nat.succ_pos s'
+    induction d with
+    | zero => simp
+    | succ d ih =>
+      have hmul : (d + 1) * (s' + 1) = d * (s' + 1) + (s' + 1) := by
+        rw [Nat.add_mul, Nat.one_mul]
+      rw [List.range_succ (n := d), List.flatMap_append, List.flatMap_singleton, ih, hmul,
+        List.range_add (n := d * (s' + 1)) (m := s' + 1), List.map_append, List.map_map]
+      congr 1
+      refine List.map_congr_left fun r hr => ?_
+      have hlt : r < s' + 1 := List.mem_range.mp hr
+      have hdiv : (d * (s' + 1) + r) / (s' + 1) = d := by
+        rw [Nat.mul_comm d (s' + 1), Nat.mul_add_div hs, Nat.div_eq_of_lt hlt, Nat.add_zero]
+      have hmod : (d * (s' + 1) + r) % (s' + 1) = r := by
+        rw [Nat.mul_comm d (s' + 1), Nat.mul_add_mod, Nat.mod_eq_of_lt hlt]
+      simp [Function.comp, hdiv, hmod]
+
+/-- Expanding all-wildcard aligned selectors produces the exact row-major
+enumeration of every valid index in `0 .. Shape.size dims - 1`. -/
+theorem expandAligned_wildcards_rowMajor (dims : Shape) :
+    expandAligned dims (List.replicate dims.length .wildcard) =
+      some ((List.range (Shape.size dims)).map (ofRowMajorIndex dims)) := by
+  induction dims with
+  | nil =>
+    simp [Shape.size, ofRowMajorIndex]
+  | cons d ds ih =>
+    simp only [List.length_cons, List.replicate_succ, expandAligned_cons_cons, selectDim, ih,
+      Shape.size_cons]
+    congr 1
+    rw [List.flatMap_congr (fun i _ => List.map_map)]
+    have h := flatMap_range_eq_map_div_mod d (Shape.size ds) (fun i r => i :: ofRowMajorIndex ds r)
+    exact h
+
+/-- All-wildcard `expandSlice` always succeeds and produces the exact row-major
+enumeration of all valid indices of `dims`. -/
+theorem expandSlice_wildcards_rowMajor (dims : Shape) :
+    expandSlice dims (List.replicate dims.length .wildcard) =
+      some ((List.range (Shape.size dims)).map (ofRowMajorIndex dims)) := by
+  unfold expandSlice padSelectors
+  simp [expandAligned_wildcards_rowMajor]
+
+/-- Every `ValidIndex dims ix` appears in the all-wildcard row-major expansion,
+and conversely every element of that expansion is a `ValidIndex`. -/
+theorem mem_expandSlice_wildcards (dims : Shape) (ix : List Nat) :
+    ix ∈ (List.range (Shape.size dims)).map (ofRowMajorIndex dims) ↔ ValidIndex dims ix := by
+  rw [mem_expandAligned (expandAligned_wildcards_rowMajor dims),
+    alignedMatches_wildcards_iff_validIndex]
+
 -- [proof->req~behavioral-structural-compatibility~1]
 theorem expandSlice_valid {dims : Shape} {sels : List DimSelector} {ixs : List (List Nat)}
-    (h : expandSlice dims sels = some ixs) : ∀ ix ∈ ixs, ValidIndex dims ix := by
-  unfold expandSlice at h
-  cases hpad : padSelectors dims sels with
-  | none => simp [hpad] at h
-  | some full =>
-    simp only [hpad] at h
-    exact expandAligned_valid h
+    (h : expandSlice dims sels = some ixs) : ∀ ix ∈ ixs, ValidIndex dims ix :=
+  fun _ hmem => ((mem_expandSlice h).mp hmem).1
 
 theorem expandSlice_nodup {dims : Shape} {sels : List DimSelector} {ixs : List (List Nat)}
     (h : expandSlice dims sels = some ixs) : ixs.Nodup := by
@@ -615,6 +777,64 @@ def slice {U : Type u} {n : Nat} (E : Fin n → Set U) (lo hi : Nat) : List (Set
 @[simp] theorem slice_zero_dim {U : Type u} (E : Fin 0 → Set U) (lo hi : Nat) :
     slice E lo hi = [] := by
   simp [slice, sliceIndices_zero_dim]
+
+/-- 1D bridge connecting bounds-checked `selectDim n (.range lo hi)` with
+`sliceIndices n lo hi` whenever `lo ≤ hi → hi < n` (including empty `lo > hi`
+ranges). -/
+theorem selectDim_range_eq_sliceIndices {n lo hi : Nat} (h : lo ≤ hi → hi < n) :
+    selectDim n (.range lo hi) = some ((sliceIndices n lo hi).map Fin.val) := by
+  have hmap_filterMap : ∀ (xs : List Nat), (∀ i ∈ xs, i < n) →
+      (xs.filterMap (fun i => if hlt : i < n then some (⟨i, hlt⟩ : Fin n) else none)).map Fin.val = xs := by
+    intro xs
+    induction xs with
+    | nil => intro _; rfl
+    | cons a t ih =>
+      intro hlt
+      have ha : a < n := hlt a (List.mem_cons_self ..)
+      simp only [List.filterMap_cons, ha, ↓reduceDIte, List.map_cons]
+      exact congrArg (a :: ·) (ih (fun b hb => hlt b (List.mem_cons_of_mem _ hb)))
+  simp only [selectDim, sliceIndices]
+  by_cases hle : lo ≤ hi
+  · have hhi : hi < n := h hle
+    simp only [hle, hhi, ↓reduceIte, Option.some.injEq]
+    symm
+    exact hmap_filterMap (forRange lo hi) (fun i hi' => by
+      have ⟨_, hihi⟩ := mem_forRange.mp hi'
+      omega)
+  · have hgt : hi < lo := Nat.lt_of_not_ge hle
+    simp [hle, forRange_empty_of_gt hgt]
+
+/-- Multi-dimensional bridge: converts a validated `expandSlice dims sels = some ixs`
+into flat row-major slot indices `List (Fin (Shape.size dims))` via
+`rowMajorEquiv dims`. -/
+def expandSliceIndices {dims : Shape} {sels : List DimSelector} {ixs : List (List Nat)}
+    (h : expandSlice dims sels = some ixs) : List (Fin (Shape.size dims)) :=
+  ixs.attach.map (fun ⟨ix, hmem⟩ => rowMajorEquiv dims ⟨ix, expandSlice_valid h ix hmem⟩)
+
+theorem mem_expandSliceIndices {dims : Shape} {sels : List DimSelector} {ixs : List (List Nat)}
+    (h : expandSlice dims sels = some ixs) {k : Fin (Shape.size dims)} :
+    k ∈ expandSliceIndices h ↔ ofRowMajorIndex dims k.val ∈ ixs := by
+  unfold expandSliceIndices
+  simp only [List.mem_map, List.mem_attach, true_and, Subtype.exists]
+  constructor
+  · rintro ⟨ix, hmem, heq⟩
+    have hinv := congrArg (rowMajorEquiv dims).symm heq
+    rw [(rowMajorEquiv dims).symm_apply_apply] at hinv
+    have hval : ix = ofRowMajorIndex dims k.val := congrArg Subtype.val hinv
+    exact hval ▸ hmem
+  · intro hmem
+    refine ⟨ofRowMajorIndex dims k.val, hmem, ?_⟩
+    exact Fin.ext (ofRowMajor_roundtrip k.isLt)
+
+theorem expandSliceIndices_nodup {dims : Shape} {sels : List DimSelector} {ixs : List (List Nat)}
+    (h : expandSlice dims sels = some ixs) :
+    (expandSliceIndices h).Nodup := by
+  unfold expandSliceIndices
+  refine List.Nodup.map ?_ (List.nodup_attach.mpr (expandSlice_nodup h))
+  rintro ⟨ix₁, h₁⟩ ⟨ix₂, h₂⟩ heq
+  have hsub := (rowMajorEquiv dims).injective heq
+  have hval : ix₁ = ix₂ := congrArg Subtype.val hsub
+  exact Subtype.ext hval
 
 /-! ## 3. Balanced binary union (`balancedUnion`) and relational join distribution -/
 
@@ -743,6 +963,22 @@ theorem balancedUnion_slice_eq_iUnion {U : Type u} {n : Nat}
   simp only [slice, balancedUnion_eq_iUnion, Set.mem_iUnion, mem_sliceIndices,
     sliceFinset, Finset.mem_filter, Finset.mem_univ, true_and]
 
+/-- Guarded compile-time `staticIf c xs []` collapses under `balancedUnion` to
+`balancedUnion xs` when `c = true` and `∅` when `c = false`. -/
+theorem balancedUnion_staticIf_nil {U : Type u} (c : Bool) (xs : List (Set U)) :
+    balancedUnion (staticIf c xs []) = if c then balancedUnion xs else ∅ := by
+  cases c <;> simp [staticIf]
+
+/-- Multi-dimensional bridge: balanced binary union over a flattened
+`expandSlice` equals the indexed union over its row-major slot indices. -/
+theorem balancedUnion_expandSlice_eq_iUnion {U : Type u} {dims : Shape}
+    {sels : List DimSelector} {ixs : List (List Nat)}
+    (h : expandSlice dims sels = some ixs)
+    (E : Fin (Shape.size dims) → Set U) :
+    balancedUnion ((expandSliceIndices h).map E) =
+      ⋃ k ∈ expandSliceIndices h, E k :=
+  balancedUnion_eq_iUnion E (expandSliceIndices h)
+
 /-- Set-image distribution over `balancedUnion`: `f '' (balancedUnion xs) = balancedUnion (xs.map (f '' ·))`. -/
 theorem image_balancedUnion {U : Type u} {V : Type v} (f : U → V) (xs : List (Set U)) :
     f '' balancedUnion xs = balancedUnion (xs.map (f '' ·)) := by
@@ -850,21 +1086,32 @@ private theorem coe_finset_sum_enat {α : Type*} [DecidableEq α]
 /-- Exact `Nat` cardinality (`Set.ncard`) decomposition of a finite slice over
 pairwise-disjoint slots: `#(balancedUnion (slice E lo hi)) = ∑_{i ∈ [lo..hi]} #(E i)`. -/
 theorem ncard_balancedUnion_slice {U : Type u} {n : Nat}
-    (E : Fin n → Set U) (hdisj : PairwiseDisjoint E) (hfin : ∀ i, (E i).Finite)
-    (lo hi : Nat) :
+    (E : Fin n → Set U) (hdisj : PairwiseDisjoint E) (lo hi : Nat)
+    (hfin : ∀ i ∈ sliceFinset n lo hi, (E i).Finite) :
     (balancedUnion (slice E lo hi)).ncard = ∑ i ∈ sliceFinset n lo hi, (E i).ncard := by
   have hfinU : (balancedUnion (slice E lo hi)).Finite := by
     apply balancedUnion_finite
     intro S hS
     simp only [slice, List.mem_map] at hS
-    obtain ⟨i, _, rfl⟩ := hS
-    exact hfin i
+    obtain ⟨i, hi_mem, rfl⟩ := hS
+    exact hfin i (by rw [← sliceIndices_toFinset]; exact List.mem_toFinset.mpr hi_mem)
   have hcast : ((balancedUnion (slice E lo hi)).ncard : ENat) =
       ((∑ i ∈ sliceFinset n lo hi, (E i).ncard : Nat) : ENat) := by
     rw [hfinU.cast_ncard_eq, encard_balancedUnion_slice E hdisj lo hi, coe_finset_sum_enat]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    exact ((hfin i).cast_ncard_eq).symm
+    refine Finset.sum_congr rfl fun i hi_mem => ?_
+    exact ((hfin i hi_mem).cast_ncard_eq).symm
   exact Nat.cast_injective hcast
+
+/-- Multi-dimensional bridge: exact `ENat` cardinality decomposition of a
+flattened `expandSlice` over pairwise-disjoint slots. -/
+theorem encard_balancedUnion_expandSlice {U : Type u} {dims : Shape}
+    {sels : List DimSelector} {ixs : List (List Nat)}
+    (h : expandSlice dims sels = some ixs)
+    (E : Fin (Shape.size dims) → Set U) (hdisj : PairwiseDisjoint E) :
+    (balancedUnion ((expandSliceIndices h).map E)).encard =
+      ((expandSliceIndices h).map (fun k => (E k).encard)).sum :=
+  encard_balancedUnion_pairwiseDisjoint E hdisj (expandSliceIndices h)
+    (expandSliceIndices_nodup h)
 
 -- [impl->req~behavioral-integer-aggregates~1]
 /-- Monoid identity for `Aggregate.Fold`. -/
@@ -971,6 +1218,57 @@ theorem fold_balancedUnion_slice_eq_foldSlots {U : Type u} {n : Nat}
     (lo hi : Nat) (val : U → Option Int) :
     op.eval (balancedUnion (slice E lo hi)) val = foldSlots op (slice E lo hi) val :=
   fold_balancedUnion_eq_foldSlots op E hdisj val (sliceIndices n lo hi) (sliceIndices_nodup n lo hi)
+
+/-- Multi-dimensional bridge: exact occurrence-fold preservation over a
+flattened `expandSlice` of pairwise-disjoint slots. -/
+theorem fold_balancedUnion_expandSlice_eq_foldSlots {U : Type u} {dims : Shape}
+    {sels : List DimSelector} {ixs : List (List Nat)}
+    (h : expandSlice dims sels = some ixs)
+    (op : Aggregate.Fold) (E : Fin (Shape.size dims) → Set U)
+    (hdisj : PairwiseDisjoint E) (val : U → Option Int) :
+    op.eval (balancedUnion ((expandSliceIndices h).map E)) val =
+      foldSlots op ((expandSliceIndices h).map E) val :=
+  fold_balancedUnion_eq_foldSlots op E hdisj val (expandSliceIndices h)
+    (expandSliceIndices_nodup h)
+
+-- [proof->req~behavioral-integer-aggregates~1]
+/-- Empty-slice neutral aggregate law: whenever a slice is empty (`hi < lo` or
+`n = 0`), `balancedUnion (slice E lo hi)` collapses to the typed empty set `∅`,
+so `Aggregate.Fold.eval` returns the monoid identity (`Fold.sum.eval = some 0`,
+`Fold.product.eval = some 1`) unconditionally without requiring `val`
+definedness or slot finiteness. Empty slices must therefore retain typed empty
+semantics rather than lowering to untyped `noclafer` or failing typechecking. -/
+theorem empty_slice_fold_eq_identity {U : Type u} {n : Nat}
+    (op : Aggregate.Fold) (E : Fin n → Set U) (lo hi : Nat)
+    (hempty : hi < lo ∨ n = 0) (val : U → Option Int) :
+    op.eval (balancedUnion (slice E lo hi)) val = some (Fold.identity op) := by
+  rcases hempty with hgt | rfl
+  · rw [slice_empty_of_gt E hgt, balancedUnion_nil]
+    cases op <;> simp [Fold.identity]
+  · rw [slice_zero_dim E lo hi, balancedUnion_nil]
+    cases op <;> simp [Fold.identity]
+
+/-- Explicit empty-slice sum (`some 0`) and product (`some 1`) corollary. -/
+theorem empty_slice_sum_and_product {U : Type u} {n : Nat}
+    (E : Fin n → Set U) (lo hi : Nat)
+    (hempty : hi < lo ∨ n = 0) (val : U → Option Int) :
+    Fold.sum.eval (balancedUnion (slice E lo hi)) val = some 0 ∧
+    Fold.product.eval (balancedUnion (slice E lo hi)) val = some 1 :=
+  ⟨empty_slice_fold_eq_identity .sum E lo hi hempty val,
+   empty_slice_fold_eq_identity .product E lo hi hempty val⟩
+
+/-- Multi-dimensional zero-dimension empty-slice neutral aggregate law: when
+`0 ∈ dims`, any valid `expandSlice` collapses to `∅` and `Fold.eval` evaluates
+to the monoid identity (`0` for `sum`, `1` for `product`). -/
+theorem empty_expandSlice_fold_eq_identity {U : Type u} {dims : Shape}
+    {sels : List DimSelector} {ixs : List (List Nat)}
+    (h0 : 0 ∈ dims) (h : expandSlice dims sels = some ixs)
+    (op : Aggregate.Fold) (E : Fin (Shape.size dims) → Set U) (val : U → Option Int) :
+    op.eval (balancedUnion ((expandSliceIndices h).map E)) val = some (Fold.identity op) := by
+  have hnil : ixs = [] := expandSlice_zero_dim_empty h0 h
+  subst hnil
+  simp only [expandSliceIndices, List.attach_nil, List.map_nil, balancedUnion_nil]
+  cases op <;> simp [Fold.identity]
 
 /-- Explicit `Finset` sum formula for `Fold.sum.eval` over a finite defined slice
 of pairwise-disjoint slots. -/
@@ -1170,6 +1468,102 @@ theorem hygienic_expansion_distinct {Name Decl : Type}
    fun p hp hsup => hhyg.2 p hp (Or.inr hsup)⟩
 
 -- [impl->req~behavioral-structural-compatibility~1]
+/-- Bidirectional inheritance scope of an owner declaration, tracking:
+- `ownNames`: names declared directly in the owner,
+- `superNames`: names inherited from ancestors (`superScope`), and
+- `subNames`: names declared or already monomorphized in descendant subtypes
+  (`subScope`), which inherit every declaration emitted into the owner. -/
+structure BidirectionalScopeEnv (Name Decl : Type) extends ScopeEnv Name Decl where
+  subNames : Set Name
+
+/-- Full bidirectional reserved name set: `ownNames ∪ superNames ∪ subNames`. -/
+def BidirectionalScopeEnv.reservedNames {Name Decl : Type}
+    (env : BidirectionalScopeEnv Name Decl) : Set Name :=
+  env.ownNames ∪ env.superNames ∪ env.subNames
+
+/-- Bidirectional alpha-hygiene for static expansion and monomorphization:
+emitted fresh names must be pairwise distinct and disjoint from
+`ownNames ∪ superNames ∪ subNames`. Checking `subNames` prevents reverse-order
+monomorphization (where `Sub` allocates `Inner_2` before `Base` expands) from
+emitting a colliding `Base.Inner_2` that overwrites `Sub.Inner_2` on inheritance. -/
+def BidirectionalHygienicExpansion {Name Decl : Type}
+    (env : BidirectionalScopeEnv Name Decl) (emitted : List (Name × Decl)) : Prop :=
+  (emitted.map Prod.fst).Nodup ∧ ∀ p ∈ emitted, p.1 ∉ env.reservedNames
+
+-- [proof->req~behavioral-structural-compatibility~1]
+/-- Bidirectional hygiene strictly strengthens upward `HygienicExpansion`. -/
+theorem BidirectionalHygienicExpansion.toHygienic {Name Decl : Type}
+    {env : BidirectionalScopeEnv Name Decl} {emitted : List (Name × Decl)}
+    (hhyg : BidirectionalHygienicExpansion env emitted) :
+    HygienicExpansion env.toScopeEnv emitted :=
+  ⟨hhyg.1, fun p hp hvis => hhyg.2 p hp (Or.inl hvis)⟩
+
+/-- Bidirectional hygiene keeps emitted names pairwise distinct and disjoint
+from `ownNames`, `superNames`, AND `subNames`. -/
+theorem bidirectional_hygienic_expansion_distinct {Name Decl : Type}
+    (env : BidirectionalScopeEnv Name Decl) (emitted : List (Name × Decl))
+    (hhyg : BidirectionalHygienicExpansion env emitted) :
+    (emitted.map Prod.fst).Nodup ∧
+    (∀ p ∈ emitted, p.1 ∉ env.ownNames) ∧
+    (∀ p ∈ emitted, p.1 ∉ env.superNames) ∧
+    (∀ p ∈ emitted, p.1 ∉ env.subNames) :=
+  ⟨hhyg.1,
+   fun p hp hown => hhyg.2 p hp (Or.inl (Or.inl hown)),
+   fun p hp hsup => hhyg.2 p hp (Or.inl (Or.inr hsup)),
+   fun p hp hsub => hhyg.2 p hp (Or.inr hsub)⟩
+
+/-- Bidirectional hygiene preserves resolution of every visible name in the
+owner's own and inherited scope (`ownNames ∪ superNames`). -/
+theorem bidirectional_hygienic_preserves_existing {Name Decl : Type} [DecidableEq Name]
+    (env : BidirectionalScopeEnv Name Decl) (emitted : List (Name × Decl))
+    (hhyg : BidirectionalHygienicExpansion env emitted) {nm : Name}
+    (hvis : nm ∈ env.visibleNames) :
+    extendScope env.toScopeEnv emitted nm = env.resolve nm :=
+  hygienic_expansion_preserves_existing env.toScopeEnv emitted hhyg.toHygienic hvis
+
+/-- Bidirectional hygiene resolves every emitted declaration `(nm, d)` uniquely
+to `d` in the owner scope. -/
+theorem bidirectional_hygienic_resolves_emitted {Name Decl : Type} [DecidableEq Name]
+    (env : BidirectionalScopeEnv Name Decl) (emitted : List (Name × Decl))
+    (hhyg : BidirectionalHygienicExpansion env emitted) {nm : Name} {d : Decl}
+    (hmem : (nm, d) ∈ emitted) :
+    extendScope env.toScopeEnv emitted nm = some d :=
+  hygienic_expansion_resolves_emitted env.toScopeEnv emitted hhyg.toHygienic hmem
+
+/-- Downward inheritance hygiene: whenever `subEnv` is a descendant subtype
+whose visible names (`subEnv.ownNames ∪ subEnv.superNames`) are accounted for
+in `baseEnv.reservedNames`, bidirectional hygiene on `baseEnv` implies full
+`HygienicExpansion` when `baseEnv`'s emitted declarations are inherited by
+`subEnv`. -/
+theorem bidirectional_hygienic_to_subtype {Name Decl : Type}
+    (baseEnv : BidirectionalScopeEnv Name Decl) (subEnv : ScopeEnv Name Decl)
+    (hsub : subEnv.visibleNames ⊆ baseEnv.reservedNames)
+    (emitted : List (Name × Decl))
+    (hhyg : BidirectionalHygienicExpansion baseEnv emitted) :
+    HygienicExpansion subEnv emitted :=
+  ⟨hhyg.1, fun p hp hvis => hhyg.2 p hp (hsub hvis)⟩
+
+/-- Downward inheritance preservation: bidirectional hygiene on `baseEnv`
+preserves every own name of any subtype `subEnv` with
+`subEnv.ownNames ⊆ baseEnv.subNames` (preventing reverse-order monomorphization
+collisions where `Base` emits after `Sub` has already allocated a name). -/
+theorem bidirectional_hygienic_preserves_subtype {Name Decl : Type} [DecidableEq Name]
+    (baseEnv : BidirectionalScopeEnv Name Decl) (subEnv : ScopeEnv Name Decl)
+    (hsubOwn : subEnv.ownNames ⊆ baseEnv.subNames)
+    (emitted : List (Name × Decl))
+    (hhyg : BidirectionalHygienicExpansion baseEnv emitted) {nm : Name}
+    (hnm : nm ∈ subEnv.ownNames) :
+    extendScope subEnv emitted nm = subEnv.resolve nm := by
+  unfold extendScope
+  cases hfind : emitted.find? (fun p => p.1 == nm) with
+  | none => rfl
+  | some p =>
+    have hmem : p ∈ emitted := List.mem_of_find?_eq_some hfind
+    have hbeq := List.find?_some hfind
+    have hpeq : p.1 = nm := beq_iff_eq.mp hbeq
+    exact absurd (Or.inr (hsubOwn (hpeq ▸ hnm))) (hhyg.2 p hmem)
+
+-- [impl->req~behavioral-structural-compatibility~1]
 /-- Demand-driven monomorphization memoization table mapping specialization keys
 `(template, argKeys)` to mangled fresh names. -/
 structure MonoTable (Name ArgKey : Type) where
@@ -1208,6 +1602,28 @@ theorem MonoTable.request_hit {Name ArgKey : Type} [DecidableEq Name] [Decidable
     (key : SpecKey Name ArgKey) {nm : Name} (hlook : tbl.lookup key = some nm) :
     tbl.request mangle key = (tbl, nm) := by
   simp [MonoTable.request, hlook]
+
+/-- Requesting any specialization is monotonic with respect to prior memoized
+entries: every previously cached key continues to resolve to the same mangled
+name. -/
+theorem MonoTable.request_preserves_lookup {Name ArgKey : Type}
+    [DecidableEq Name] [DecidableEq ArgKey]
+    (mangle : SpecKey Name ArgKey → Name) (tbl : MonoTable Name ArgKey)
+    (key other : SpecKey Name ArgKey) {nm : Name}
+    (hlook : tbl.lookup other = some nm) :
+    (tbl.request mangle key).1.lookup other = some nm := by
+  unfold MonoTable.request
+  cases hkey : tbl.lookup key with
+  | some nm' =>
+    simpa using hlook
+  | none =>
+    have hne : key ≠ other := by
+      intro heq
+      subst heq
+      rw [hkey] at hlook
+      cases hlook
+    have hbeq : (key == other) = false := beq_eq_false_iff_ne.mpr hne
+    simpa [MonoTable.lookup, hbeq] using hlook
 
 /-- Requesting any specialization preserves table validity, memoizes the key
 for subsequent requests, and keeps all emitted mangled names pairwise distinct
@@ -1277,6 +1693,261 @@ theorem MonoTable.request_valid {Name ArgKey : Type} [DecidableEq Name] [Decidab
     have hlook' : tbl'.lookup key = some (mangle key) := by
       simp [tbl', MonoTable.lookup]
     exact ⟨hv', rfl, hlook', (hnames tbl' hv').1, (hnames tbl' hv').2⟩
+
+-- [impl->req~behavioral-structural-compatibility~1]
+/-- Demand-driven monomorphization request gated on a non-empty expanded array
+shape `dims`: calls `MonoTable.request` ONLY when `0 < Shape.size dims`
+(equivalently `0 ∉ dims`). When `0 ∈ dims`, no slots are emitted and no
+monomorph is requested, preserving satisfiability of models with `arr[0] : Word<0>`
+and terminating conditional recursion such as `child[if N > 0 then 2 else 0] : Tree<N - 1>`. -/
+def MonoTable.requestIfNonEmpty {Name ArgKey : Type} [DecidableEq Name] [DecidableEq ArgKey]
+    (mangle : SpecKey Name ArgKey → Name) (tbl : MonoTable Name ArgKey)
+    (dims : Shape) (key : SpecKey Name ArgKey) : MonoTable Name ArgKey × Option Name :=
+  if 0 < Shape.size dims then
+    let res := tbl.request mangle key
+    (res.1, some res.2)
+  else
+    (tbl, none)
+
+/-- Top-level alias for shape-gated demand-driven monomorphization request. -/
+def expandIndexedRequest {Name ArgKey : Type} [DecidableEq Name] [DecidableEq ArgKey]
+    (mangle : SpecKey Name ArgKey → Name) (tbl : MonoTable Name ArgKey)
+    (dims : Shape) (key : SpecKey Name ArgKey) : MonoTable Name ArgKey × Option Name :=
+  tbl.requestIfNonEmpty mangle dims key
+
+-- [proof->req~behavioral-structural-compatibility~1]
+/-- Zero-length array non-instantiation: whenever `0 ∈ dims` (so `Shape.size dims = 0`),
+`MonoTable.requestIfNonEmpty` leaves the monomorphization table completely
+unchanged and returns `none` without emitting any monomorph. -/
+theorem zero_dim_no_request {Name ArgKey : Type} [DecidableEq Name] [DecidableEq ArgKey]
+    (mangle : SpecKey Name ArgKey → Name) (tbl : MonoTable Name ArgKey)
+    {dims : Shape} (h0 : 0 ∈ dims) (key : SpecKey Name ArgKey) :
+    tbl.requestIfNonEmpty mangle dims key = (tbl, none) := by
+  have hsize : Shape.size dims = 0 := (Shape.size_eq_zero_iff dims).mpr h0
+  simp [MonoTable.requestIfNonEmpty, hsize]
+
+theorem expandIndexedRequest_zero_dim {Name ArgKey : Type} [DecidableEq Name] [DecidableEq ArgKey]
+    (mangle : SpecKey Name ArgKey → Name) (tbl : MonoTable Name ArgKey)
+    {dims : Shape} (h0 : 0 ∈ dims) (key : SpecKey Name ArgKey) :
+    expandIndexedRequest mangle tbl dims key = (tbl, none) :=
+  zero_dim_no_request mangle tbl h0 key
+
+/-- Non-empty shape branch: when `0 ∉ dims` (`0 < Shape.size dims`),
+`MonoTable.requestIfNonEmpty` delegates directly to `MonoTable.request`. -/
+theorem MonoTable.requestIfNonEmpty_pos {Name ArgKey : Type} [DecidableEq Name] [DecidableEq ArgKey]
+    (mangle : SpecKey Name ArgKey → Name) (tbl : MonoTable Name ArgKey)
+    {dims : Shape} (hpos : 0 ∉ dims) (key : SpecKey Name ArgKey) :
+    tbl.requestIfNonEmpty mangle dims key =
+      ((tbl.request mangle key).1, some (tbl.request mangle key).2) := by
+  have hlt : 0 < Shape.size dims := (Shape.size_pos_iff dims).mpr hpos
+  simp [MonoTable.requestIfNonEmpty, hlt]
+
+/-- Shape-gated monomorphization preserves `MonoTable.Valid` unconditionally:
+zero-sized shapes leave `tbl` unchanged (emitting no unreferenced monomorph),
+while positive-sized shapes allocate or reuse `mangle key` hygienically. -/
+theorem MonoTable.requestIfNonEmpty_valid {Name ArgKey : Type}
+    [DecidableEq Name] [DecidableEq ArgKey]
+    (mangle : SpecKey Name ArgKey → Name) (visible : Set Name)
+    (tbl : MonoTable Name ArgKey) (hv : tbl.Valid mangle visible)
+    (dims : Shape) (key : SpecKey Name ArgKey) :
+    let res := tbl.requestIfNonEmpty mangle dims key
+    res.1.Valid mangle visible ∧
+    (0 ∈ dims → res = (tbl, none)) ∧
+    (0 ∉ dims → res.2 = some (mangle key) ∧ res.1.lookup key = some (mangle key)) := by
+  by_cases h0 : 0 ∈ dims
+  · have heq := zero_dim_no_request mangle tbl h0 key
+    refine ⟨by simpa [heq] using hv, fun _ => heq, fun hnot => absurd h0 hnot⟩
+  · have hpos := MonoTable.requestIfNonEmpty_pos mangle tbl h0 key
+    have hreq := MonoTable.request_valid mangle visible tbl hv key
+    refine ⟨by simpa [hpos] using hreq.1, fun hmem => absurd hmem h0, fun _ => ?_⟩
+    exact ⟨by simp [hpos, hreq.2.1], by simpa [hpos] using hreq.2.2.1⟩
+
+/-- Conditional recursion termination boundary: for a gated recursive field
+`child[if N > 0 then stepDims else [0]] : Tree<N - 1>`, when `N = 0` the shape
+contains `0`, so `requestIfNonEmpty` emits no request for `Tree<N - 1>` and
+terminates with `tbl` unchanged. -/
+theorem zero_dim_conditional_recursion_stops {Name ArgKey : Type}
+    [DecidableEq Name] [DecidableEq ArgKey]
+    (mangle : SpecKey Name ArgKey → Name) (tbl : MonoTable Name ArgKey)
+    (stepDims : Shape) (key : SpecKey Name ArgKey) :
+    tbl.requestIfNonEmpty mangle (if (0 : Nat) > 0 then stepDims else [0]) key = (tbl, none) :=
+  zero_dim_no_request mangle tbl (by simp) key
+
+-- [impl->req~behavioral-structural-compatibility~1]
+/-- Compile-time constant index expression inside a specialization argument
+(e.g. `1 + 1` in `n[1 + 1]`). -/
+inductive ConstIdxExpr where
+  | lit (n : Nat)
+  | add (a b : ConstIdxExpr)
+  | sub (a b : ConstIdxExpr)
+  | mul (a b : ConstIdxExpr)
+
+/-- Structurally recursive Boolean equality on `ConstIdxExpr` (`noncomputable`
+to avoid Lean's unsafe codegen recursion wrapper). -/
+noncomputable def ConstIdxExpr.beq : ConstIdxExpr → ConstIdxExpr → Bool
+  | .lit n, .lit m => n == m
+  | .add a₁ b₁, .add a₂ b₂ => beq a₁ a₂ && beq b₁ b₂
+  | .sub a₁ b₁, .sub a₂ b₂ => beq a₁ a₂ && beq b₁ b₂
+  | .mul a₁ b₁, .mul a₂ b₂ => beq a₁ a₂ && beq b₁ b₂
+  | _, _ => false
+
+theorem ConstIdxExpr.beq_iff : ∀ a b : ConstIdxExpr, a.beq b = true ↔ a = b
+  | .lit n, .lit m => by simp [ConstIdxExpr.beq]
+  | .add a₁ b₁, .add a₂ b₂ => by
+    simp [ConstIdxExpr.beq, ConstIdxExpr.beq_iff a₁ a₂, ConstIdxExpr.beq_iff b₁ b₂]
+  | .sub a₁ b₁, .sub a₂ b₂ => by
+    simp [ConstIdxExpr.beq, ConstIdxExpr.beq_iff a₁ a₂, ConstIdxExpr.beq_iff b₁ b₂]
+  | .mul a₁ b₁, .mul a₂ b₂ => by
+    simp [ConstIdxExpr.beq, ConstIdxExpr.beq_iff a₁ a₂, ConstIdxExpr.beq_iff b₁ b₂]
+  | .lit _, .add _ _ | .lit _, .sub _ _ | .lit _, .mul _ _
+  | .add _ _, .lit _ | .add _ _, .sub _ _ | .add _ _, .mul _ _
+  | .sub _ _, .lit _ | .sub _ _, .add _ _ | .sub _ _, .mul _ _
+  | .mul _ _, .lit _ | .mul _ _, .add _ _ | .mul _ _, .sub _ _ => by
+    simp [ConstIdxExpr.beq]
+
+noncomputable instance instDecidableEqConstIdxExpr : DecidableEq ConstIdxExpr := fun a b =>
+  decidable_of_iff (a.beq b = true) (ConstIdxExpr.beq_iff a b)
+
+/-- Evaluates a compile-time constant index expression to its canonical `Nat`. -/
+noncomputable def ConstIdxExpr.eval : ConstIdxExpr → Nat
+  | .lit n => n
+  | .add a b => a.eval + b.eval
+  | .sub a b => a.eval - b.eval
+  | .mul a b => a.eval * b.eval
+
+/-- Scope-qualified declaration reference `(scope, localName)`, distinguishing
+identically named local types declared in different enclosing scopes
+(e.g. `C1.Local` vs. `C2.Local`). -/
+structure ScopedName (Name : Type) where
+  scope : List Name
+  localName : Name
+  deriving DecidableEq
+
+/-- Canonical specialization argument key for `MonoTable`:
+- `intVal z`: evaluated constant integer argument;
+- `typeRef q`: scope-qualified type reference `(scope, localName)`;
+- `indexedRef base idxs`: scope-qualified indexed reference with evaluated
+  canonical `Nat` indices (`n[1+1]` and `n[2]` both canonicalize to `(n, [2])`). -/
+inductive CanonicalArgKey (Name : Type) where
+  | intVal (z : Int)
+  | typeRef (q : ScopedName Name)
+  | indexedRef (base : ScopedName Name) (idxs : List Nat)
+  deriving DecidableEq
+
+/-- Uncanonicalized specialization argument containing unevaluated constant
+index expressions (`n[1 + 1]`). -/
+inductive RawArg (Name : Type) where
+  | intVal (z : Int)
+  | typeRef (q : ScopedName Name)
+  | indexedExpr (base : ScopedName Name) (idxExprs : List ConstIdxExpr)
+
+noncomputable instance instDecidableEqRawArg {Name : Type} [DecidableEq Name] :
+    DecidableEq (RawArg Name) := fun a b =>
+  match a, b with
+  | .intVal z₁, .intVal z₂ =>
+    match inferInstanceAs (Decidable (z₁ = z₂)) with
+    | isTrue h => isTrue (congrArg RawArg.intVal h)
+    | isFalse h => isFalse (fun heq => h (RawArg.intVal.inj heq))
+  | .typeRef q₁, .typeRef q₂ =>
+    match inferInstanceAs (Decidable (q₁ = q₂)) with
+    | isTrue h => isTrue (congrArg RawArg.typeRef h)
+    | isFalse h => isFalse (fun heq => h (RawArg.typeRef.inj heq))
+  | .indexedExpr b₁ e₁, .indexedExpr b₂ e₂ =>
+    match inferInstanceAs (Decidable (b₁ = b₂)), inferInstanceAs (Decidable (e₁ = e₂)) with
+    | isTrue hb, isTrue he => isTrue (congrArg₂ RawArg.indexedExpr hb he)
+    | isFalse hb, _ => isFalse (fun heq => hb (RawArg.indexedExpr.inj heq).1)
+    | _, isFalse he => isFalse (fun heq => he (RawArg.indexedExpr.inj heq).2)
+  | .intVal _, .typeRef _ | .intVal _, .indexedExpr _ _
+  | .typeRef _, .intVal _ | .typeRef _, .indexedExpr _ _
+  | .indexedExpr _ _, .intVal _ | .indexedExpr _ _, .typeRef _ =>
+    isFalse (fun h => by cases h)
+
+/-- Canonicalize a raw specialization argument by evaluating constant index
+expressions while retaining full scope qualification. -/
+noncomputable def RawArg.canonicalize {Name : Type} : RawArg Name → CanonicalArgKey Name
+  | .intVal z => .intVal z
+  | .typeRef q => .typeRef q
+  | .indexedExpr base exprs => .indexedRef base (exprs.map ConstIdxExpr.eval)
+
+/-- Build a canonical `SpecKey` from a template name and raw specialization arguments. -/
+noncomputable def RawArg.toSpecKey {Name : Type} (tmpl : Name) (args : List (RawArg Name)) :
+    SpecKey Name (CanonicalArgKey Name) :=
+  ⟨tmpl, args.map RawArg.canonicalize⟩
+
+-- [proof->req~behavioral-structural-compatibility~1]
+/-- Scoped type-argument hygiene: distinct enclosing scopes `s₁ ≠ s₂` with the
+same local type name `localName` produce strictly distinct `CanonicalArgKey`
+specialization keys (`C1.Local` vs. `C2.Local`). Requesting both in a valid
+`MonoTable` (where `k₂` is initially absent) allocates two distinct monomorphs
+and preserves both entries, avoiding the unsound aliasing that occurs when
+unqualified local names collapse to a single key. -/
+theorem scoped_type_arg_distinct_keys {Name : Type} [DecidableEq Name]
+    (mangle : SpecKey Name (CanonicalArgKey Name) → Name) (visible : Set Name)
+    (tbl : MonoTable Name (CanonicalArgKey Name)) (hv : tbl.Valid mangle visible)
+    (tmpl localName : Name) {s₁ s₂ : List Name} (hne : s₁ ≠ s₂)
+    (habs : tbl.lookup ⟨tmpl, [.typeRef ⟨s₂, localName⟩]⟩ = none) :
+    let k₁ : SpecKey Name (CanonicalArgKey Name) := ⟨tmpl, [.typeRef ⟨s₁, localName⟩]⟩
+    let k₂ : SpecKey Name (CanonicalArgKey Name) := ⟨tmpl, [.typeRef ⟨s₂, localName⟩]⟩
+    let r₁ := tbl.request mangle k₁
+    let r₂ := r₁.1.request mangle k₂
+    k₁ ≠ k₂ ∧
+    r₁.1.lookup k₂ = none ∧
+    r₁.2 ≠ r₂.2 ∧
+    r₂.1.Valid mangle visible ∧
+    r₂.1.lookup k₁ = some (mangle k₁) ∧
+    r₂.1.lookup k₂ = some (mangle k₂) := by
+  intro k₁ k₂ r₁ r₂
+  have hkne : k₁ ≠ k₂ := by
+    intro heq
+    have hargs : ([CanonicalArgKey.typeRef ⟨s₁, localName⟩] : List (CanonicalArgKey Name)) =
+        [.typeRef ⟨s₂, localName⟩] := congrArg SpecKey.argKeys heq
+    have hq : (ScopedName.mk s₁ localName) = ⟨s₂, localName⟩ :=
+      CanonicalArgKey.typeRef.inj (List.cons.inj hargs).1
+    exact hne (congrArg ScopedName.scope hq)
+  have hreq1 := MonoTable.request_valid mangle visible tbl hv k₁
+  have hreq2 := MonoTable.request_valid mangle visible r₁.1 hreq1.1 k₂
+  have hlook2_none : r₁.1.lookup k₂ = none := by
+    dsimp only [r₁, MonoTable.request]
+    cases h1 : tbl.lookup k₁ with
+    | some _ => exact habs
+    | none =>
+      have hbeq : (k₁ == k₂) = false := beq_eq_false_iff_ne.mpr hkne
+      simpa [MonoTable.lookup, hbeq] using habs
+  have hnm_ne : r₁.2 ≠ r₂.2 := by
+    rw [hreq1.2.1, hreq2.2.1]
+    intro heq
+    exact hkne (hv.mangle_inj heq)
+  have hpres1 : r₂.1.lookup k₁ = some (mangle k₁) :=
+    MonoTable.request_preserves_lookup mangle r₁.1 k₂ k₁ hreq1.2.2.1
+  exact ⟨hkne, hlook2_none, hnm_ne, hreq2.1, hpres1, hreq2.2.2.1⟩
+
+/-- Canonicalized constant-index `ArgKey` deduplication: whenever two raw
+indexed arguments refer to the same base and their constant index expressions
+evaluate to the same canonical `Nat` coordinates (e.g. `n[1+1]` and `n[2]`),
+their canonical `SpecKey`s coincide, so requesting the second after the first
+hits the `MonoTable` cache without duplicating monomorphs. -/
+theorem canonical_indexed_arg_key_dedup {Name : Type} [DecidableEq Name]
+    (mangle : SpecKey Name (CanonicalArgKey Name) → Name) (visible : Set Name)
+    (tbl : MonoTable Name (CanonicalArgKey Name)) (hv : tbl.Valid mangle visible)
+    (tmpl : Name) (base : ScopedName Name) (e₁ e₂ : List ConstIdxExpr)
+    (heval : e₁.map ConstIdxExpr.eval = e₂.map ConstIdxExpr.eval) :
+    let k₁ := RawArg.toSpecKey tmpl [.indexedExpr base e₁]
+    let k₂ := RawArg.toSpecKey tmpl [.indexedExpr base e₂]
+    let r₁ := tbl.request mangle k₁
+    let r₂ := r₁.1.request mangle k₂
+    k₁ = k₂ ∧
+    r₂ = (r₁.1, r₁.2) ∧
+    r₂.1.entries = r₁.1.entries ∧
+    r₂.1.Valid mangle visible := by
+  intro k₁ k₂ r₁ r₂
+  have hkeq : k₁ = k₂ := by
+    simp [k₁, k₂, RawArg.toSpecKey, RawArg.canonicalize, heval]
+  have hreq1 := MonoTable.request_valid mangle visible tbl hv k₁
+  have hlook : r₁.1.lookup k₂ = some r₁.2 := by
+    rw [← hkeq, hreq1.2.1]
+    exact hreq1.2.2.1
+  have hhit : r₂ = (r₁.1, r₁.2) := MonoTable.request_hit mangle r₁.1 k₂ hlook
+  exact ⟨hkeq, hhit, by simp [hhit], by simpa [hhit] using hreq1.1⟩
 
 /-! ## 6. Temporal preservation: `EverLive`, `WithinScope`, and per-slot modifiers -/
 
@@ -1348,6 +2019,12 @@ def sliceHeads {k n : Nat} {U : Type u} (m : Structural.Core k) (τ : Trace (Fin
 def sliceTargets {k n : Nat} {U : Type u} (m : Structural.Core k) (τ : Trace (Fin k) U)
     (slots : Fin n → Fin k) (lo hi : Nat) (p : U) (t : Nat) : Set U :=
   balancedUnion (slice (fun i => ReferenceObservation.targets (Structural.current m τ t) (slots i) p) lo hi)
+
+/-- Per-head slice dereference image at step `t`: targets reached from `x`
+through any slot in `lo..hi`. -/
+def sliceDeref {k n : Nat} {U : Type u} (m : Structural.Core k) (τ : Trace (Fin k) U)
+    (slots : Fin n → Fin k) (lo hi : Nat) (x : U) (t : Nat) : Set U :=
+  {y | ∃ i ∈ sliceFinset n lo hi, (Structural.current m τ t).deref (slots i) x y}
 
 -- [proof->req~behavioral-structural-compatibility~1]
 /-- Trace-wide `EverLive` of an indexed slice decomposes exactly into the
@@ -1472,16 +2149,101 @@ theorem slice_final_preserves_heads_and_targets {k n : Nat} {U : Type u}
    slice_finalTarget_stable m τ slots lo hi
      (fun i hi => Modifiers.final_implies_finalTarget m τ (slots i) (hfin i hi))⟩
 
-/-- Per-slot `finalref` propagation preserves reference stability for every head
-in any slot of the slice. -/
+theorem sliceDeref_eq_balancedUnion {k n : Nat} {U : Type u}
+    (m : Structural.Core k) (τ : Trace (Fin k) U) (slots : Fin n → Fin k)
+    (lo hi : Nat) (x : U) (t : Nat) :
+    sliceDeref m τ slots lo hi x t =
+      balancedUnion (slice (fun i => {y | (Structural.current m τ t).deref (slots i) x y}) lo hi) := by
+  ext y
+  simp [sliceDeref, balancedUnion_slice_eq_iUnion]
+
+-- [proof->req~behavioral-structural-compatibility~1]
+/-- Empty-slice `.dref` law: dereferencing through an empty slice (`hi < lo` or
+`n = 0`) yields the typed empty target set `∅` (agreeing with `balancedUnion []`),
+rather than lowering to untyped `noclafer` or failing typechecking. -/
+theorem empty_slice_dref_eq_empty {k n : Nat} {U : Type u}
+    (m : Structural.Core k) (τ : Trace (Fin k) U) (slots : Fin n → Fin k)
+    (lo hi : Nat) (hempty : hi < lo ∨ n = 0) (x : U) (t : Nat) :
+    sliceDeref m τ slots lo hi x t = ∅ := by
+  rw [sliceDeref_eq_balancedUnion]
+  rcases hempty with hgt | rfl
+  · rw [slice_empty_of_gt _ hgt, balancedUnion_nil]
+  · rw [slice_zero_dim _ lo hi, balancedUnion_nil]
+
+/-- Under `DisjointSubtypes`, the slice-level dereference of a head `x` owned by
+slot `i ∈ sliceFinset n lo hi` collapses to slot `i`'s own dereference view. -/
+theorem sliceDeref_eq_slot {k n : Nat} {U : Type u}
+    (m : Structural.Core k) (τ : Trace (Fin k) U) (slots : Fin n → Fin k)
+    (hdisj : DisjointSubtypes m.toEffectiveCore slots)
+    (lo hi : Nat) {i : Fin n} (hi_mem : i ∈ sliceFinset n lo hi)
+    {x : U} (hx : m.toEffectiveCore.Ancestor (τ.identities.directType x) (slots i))
+    (t : Nat) :
+    sliceDeref m τ slots lo hi x t = {y | (Structural.current m τ t).deref (slots i) x y} := by
+  ext y
+  constructor
+  · rintro ⟨j, _, hderef⟩
+    have hj : m.toEffectiveCore.Ancestor (τ.identities.directType x) (slots j) :=
+      hderef.choose_spec.2.1.2
+    have hji : j = i := by
+      by_contra hne
+      exact hdisj j i hne (τ.identities.directType x) ⟨hj, hx⟩
+    subst hji
+    exact hderef
+  · intro hderef
+    exact ⟨i, hi_mem, hderef⟩
+
+theorem sliceDeref_eq_balancedUnion_view {k n : Nat} {U : Type u}
+    (m : Structural.Core k) (τ : Trace (Fin k) U) (hv : Structural.Valid m τ)
+    (slots : Fin n → Fin k) (lo hi : Nat) (x : U) (t : Nat) :
+    sliceDeref m τ slots lo hi x t =
+      balancedUnion (slice (fun i => (Modifiers.View.reference (slots i)).value m τ x t) lo hi) := by
+  rw [sliceDeref_eq_balancedUnion]
+  congr 1
+  simp only [slice]
+  refine List.map_congr_left fun i _ => ?_
+  exact (Modifiers.reference_value m τ hv (slots i) x t).symm
+
+theorem sliceDeref_subsingleton {k n : Nat} {U : Type u}
+    (m : Structural.Core k) (τ : Trace (Fin k) U) (hv : Structural.Valid m τ)
+    (slots : Fin n → Fin k) (lo hi : Nat) (x : U) (t : Nat) :
+    (sliceDeref m τ slots lo hi x t).Subsingleton := by
+  rintro y ⟨i, _, hy⟩ z ⟨j, _, hz⟩
+  exact hv.refined_reference_agrees hy hz
+
+/-- Per-slot `finalref` propagation preserves genuine slice-level dereference
+stability (`sliceDeref`) for every head `x` owned by a slot `i ∈ sliceFinset n lo hi`
+under `DisjointSubtypes`. -/
 theorem slice_finalRef_stable {k n : Nat} {U : Type u}
     (m : Structural.Core k) (τ : Trace (Fin k) U) (slots : Fin n → Fin k)
-    (lo hi : Nat) (hfr : ∀ i ∈ sliceFinset n lo hi, Modifiers.FinalRef m τ (slots i)) :
-    ∀ i ∈ sliceFinset n lo hi, ∀ x,
-      m.toEffectiveCore.Ancestor (τ.identities.directType x) (slots i) →
-      Modifiers.Stable (fun t => x ∈ τ.live t)
-        (fun t => {y | (Structural.current m τ t).deref (slots i) x y}) :=
-  fun i hi => hfr i hi
+    (hdisj : DisjointSubtypes m.toEffectiveCore slots)
+    (lo hi : Nat) (hfr : ∀ i ∈ sliceFinset n lo hi, Modifiers.FinalRef m τ (slots i))
+    {i : Fin n} (hi_mem : i ∈ sliceFinset n lo hi)
+    {x : U} (hx : m.toEffectiveCore.Ancestor (τ.identities.directType x) (slots i)) :
+    Modifiers.Stable (fun t => x ∈ τ.live t) (sliceDeref m τ slots lo hi x) := by
+  have heq : sliceDeref m τ slots lo hi x =
+      fun t => {y | (Structural.current m τ t).deref (slots i) x y} :=
+    funext (sliceDeref_eq_slot m τ slots hdisj lo hi hi_mem hx)
+  rw [heq]
+  exact hfr i hi_mem x hx
+
+/-- Under `Structural.Valid`, per-slot `finalref` preserves stability of the
+`Modifiers.View.reference` balanced-union view and single-valuedness of
+`sliceDeref`. -/
+theorem slice_finalRef_view_stable {k n : Nat} {U : Type u}
+    (m : Structural.Core k) (τ : Trace (Fin k) U) (hv : Structural.Valid m τ)
+    (slots : Fin n → Fin k) (hdisj : DisjointSubtypes m.toEffectiveCore slots)
+    (lo hi : Nat) (hfr : ∀ i ∈ sliceFinset n lo hi, Modifiers.FinalRef m τ (slots i))
+    {i : Fin n} (hi_mem : i ∈ sliceFinset n lo hi)
+    {x : U} (hx : m.toEffectiveCore.Ancestor (τ.identities.directType x) (slots i)) :
+    Modifiers.Stable (fun t => x ∈ τ.live t)
+      (fun t => balancedUnion (slice (fun j => (Modifiers.View.reference (slots j)).value m τ x t) lo hi)) ∧
+    (∀ t, (sliceDeref m τ slots lo hi x t).Subsingleton) := by
+  have hview : (fun t => balancedUnion (slice (fun j => (Modifiers.View.reference (slots j)).value m τ x t) lo hi)) =
+      sliceDeref m τ slots lo hi x :=
+    funext fun t => (sliceDeref_eq_balancedUnion_view m τ hv slots lo hi x t).symm
+  rw [hview]
+  exact ⟨slice_finalRef_stable m τ slots hdisj lo hi hfr hi_mem hx,
+    sliceDeref_subsingleton m τ hv slots lo hi x⟩
 
 /-- Per-slot `initial` propagation guarantees at every parent birth `τ.Starts t p`
 that every slice slot is inhabited (hence a nonempty slice is inhabited, and

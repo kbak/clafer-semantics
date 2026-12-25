@@ -19,4 +19,9 @@ def main() -> List<&2, Nat>:
     bit(Ex.obs_full_super_scope_hygienic()),
     bit(Ex.obs_monomorph_mult_boundary()),
     bit(Ex.obs_temporal_slice_ever_live_and_final()),
-    bit(Candidate.obs_candidate_for_range_and_slice()) ]
+    bit(Candidate.obs_candidate_for_range_and_slice()),
+    bit(Ex.obs_zero_dim_gated_and_eager_unsat()),
+    bit(Ex.obs_reverse_order_naive_bidirectional()),
+    bit(Ex.obs_reverse_order_full_bidirectional()),
+    bit(Ex.obs_scoped_and_canonical_arg_keys()),
+    bit(Ex.obs_empty_slice_neutral_and_dref()) ]
