@@ -37,6 +37,10 @@ run_cmd do
 #check Clafer.Behavioral.Arithmetic.defined_iff
 #check Clafer.Behavioral.Aggregate.fold_defined_iff
 #check Clafer.Behavioral.Aggregate.select_singleton
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_defined_iff
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_eq_guarded_sum
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_eq_strictIte_of_total
+#check Clafer.Behavioral.FilteredAggregate.foldFiltered_eq_inverse_setRef
 #check Clafer.Behavioral.BitVector.Realization.extract_empty_contrasts_integer_coerce
 #check Clafer.Behavioral.BitVector.Binary.defined_iff
 #check Clafer.Behavioral.BitVector.udiv_vs_smtUDiv
