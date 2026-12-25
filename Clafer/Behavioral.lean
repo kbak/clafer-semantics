@@ -11,6 +11,7 @@ public import Clafer.Behavioral.InheritedReference
 public import Clafer.Behavioral.IntegerObservation
 public import Clafer.Behavioral.Arithmetic
 public import Clafer.Behavioral.Aggregate
+public import Clafer.Behavioral.FilteredAggregate
 public import Clafer.Behavioral.StructuralBinding
 public import Clafer.Behavioral.StructuralSnapshot
 public import Clafer.Behavioral.StaticObservation
