@@ -1,0 +1,77 @@
+module
+
+import Clafer.Behavioral.QuantifierPruningExamples
+
+/-! Regression checks for D3 strict-definedness quantifier dead-pair pruning,
+static singleton inequality soundness, symmetric-pair folding, and its three
+soundness boundaries (#445). -/
+
+-- [utest->req~behavioral-reference-atoms~1]
+-- [utest->req~behavioral-formula-denotation~1]
+#check Clafer.Behavioral.QuantifierPruning.implies_defined_iff
+#check Clafer.Behavioral.QuantifierPruning.and_defined_iff
+#check Clafer.Behavioral.QuantifierPruning.or_defined_iff
+#check Clafer.Behavioral.QuantifierPruning.implies_shortCircuit_denote
+#check Clafer.Behavioral.QuantifierPruning.and_shortCircuit_denote
+#check Clafer.Behavioral.QuantifierPruning.or_shortCircuit_denote
+#check Clafer.Behavioral.QuantifierPruning.implies_shortCircuit_satisfies_iff_defined
+#check Clafer.Behavioral.QuantifierPruning.and_shortCircuit_satisfies_iff_defined
+#check Clafer.Behavioral.QuantifierPruning.or_shortCircuit_satisfies_iff_defined
+#check Clafer.Behavioral.QuantifierPruning.implies_atom_false_shortCircuit_satisfies_iff_defined
+#check Clafer.Behavioral.QuantifierPruning.and_atom_false_shortCircuit_satisfies_iff_defined
+#check Clafer.Behavioral.QuantifierPruning.or_atom_true_shortCircuit_satisfies_iff_defined
+#check Clafer.Behavioral.QuantifierPruning.quant_all_prune_dead_satisfies
+#check Clafer.Behavioral.QuantifierPruning.quant_all_prune_dead_implies_atom_false
+#check Clafer.Behavioral.QuantifierPruning.quant_all_prune_dead_implies_one_way
+#check Clafer.Behavioral.QuantifierPruning.quant_all_prune_dead_undef_fails_both_signs
+#check Clafer.Behavioral.QuantifierPruning.quant_some_prune_dead_satisfies
+#check Clafer.Behavioral.QuantifierPruning.quant_no_prune_dead_satisfies
+
+#check Clafer.Behavioral.QuantifierPruning.static_disjoint_eq_iff_both_empty
+#check Clafer.Behavioral.QuantifierPruning.static_disjoint_ne
+#check Clafer.Behavioral.QuantifierPruning.static_singleton_eq_iff_both_empty
+#check Clafer.Behavioral.QuantifierPruning.static_singleton_ne
+#check Clafer.Behavioral.QuantifierPruning.static_singleton_optional_both_empty_eq
+#check Clafer.Behavioral.QuantifierPruning.prim_equal_false_of_singleton_nonempty
+#check Clafer.Behavioral.QuantifierPruning.prim_equal_true_of_both_empty
+#check Clafer.Behavioral.QuantifierPruning.prim_equal_implies_shortCircuit_satisfies_iff_defined
+
+#check Clafer.Behavioral.QuantifierPruning.disj_all_symm_iff_lt
+#check Clafer.Behavioral.QuantifierPruning.nonDisj_all_symm_iff_le
+#check Clafer.Behavioral.QuantifierPruning.disj_some_symm_iff_lt
+#check Clafer.Behavioral.QuantifierPruning.nonDisj_some_symm_iff_le
+#check Clafer.Behavioral.QuantifierPruning.disj_no_symm_iff_lt
+#check Clafer.Behavioral.QuantifierPruning.nonDisj_no_symm_iff_le
+#check Clafer.Behavioral.QuantifierPruning.quant2_disj_defined_symm_fold_iff
+#check Clafer.Behavioral.QuantifierPruning.quant2_nonDisj_defined_symm_fold_iff
+#check Clafer.Behavioral.QuantifierPruning.quant_all_disj_symm_fold_satisfies
+#check Clafer.Behavioral.QuantifierPruning.quant_all_nonDisj_symm_fold_satisfies
+#check Clafer.Behavioral.QuantifierPruning.quant_some_disj_symm_fold_satisfies
+#check Clafer.Behavioral.QuantifierPruning.quant_some_nonDisj_symm_fold_satisfies
+#check Clafer.Behavioral.QuantifierPruning.quant_no_disj_symm_fold_satisfies
+#check Clafer.Behavioral.QuantifierPruning.quant_no_nonDisj_symm_fold_satisfies
+#check Clafer.Behavioral.QuantifierPruning.quant_all_disj_guard_vs_domain_satisfies
+#check Clafer.Behavioral.QuantifierPruning.quant_all_disj_symm_fold_and_prune_satisfies
+
+#check Clafer.Behavioral.QuantifierPruning.one_disj_symm_always_false
+#check Clafer.Behavioral.QuantifierPruning.lone_disj_symm_iff_no
+#check Clafer.Behavioral.QuantifierPruning.one_and_lone_disj_pair_fold_unsound
+#check Clafer.Behavioral.QuantifierPruning.formula_one_and_lone_disj_fold_unsound
+#check Clafer.Behavioral.QuantifierPruning.truth_symm_defined_asymm_fold_unsound
+#check Clafer.Behavioral.QuantifierPruning.comm_assoc_swap_symm
+#check Clafer.Behavioral.QuantifierPruning.roundMul10_comm
+#check Clafer.Behavioral.QuantifierPruning.roundMul10_not_assoc
+#check Clafer.Behavioral.QuantifierPruning.roundMul10_swap_asymm
+#check Clafer.Behavioral.QuantifierPruning.roundMul10_disj_fold_unsound
+
+#check Clafer.Behavioral.QuantifierPruningExamples.pruningTrace_admissible
+#check Clafer.Behavioral.QuantifierPruningExamples.dead_implies_defined_vs_undef
+#check Clafer.Behavioral.QuantifierPruningExamples.dead_and_defined_vs_undef
+#check Clafer.Behavioral.QuantifierPruningExamples.dead_or_defined_vs_undef
+#check Clafer.Behavioral.QuantifierPruningExamples.static_singleton_and_optional_empty_boundary
+#check Clafer.Behavioral.QuantifierPruningExamples.symm_fold_all_some_no_agrees
+#check Clafer.Behavioral.QuantifierPruningExamples.symm_fold_and_prune_agrees
+#check Clafer.Behavioral.QuantifierPruningExamples.one_and_lone_disj_fold_boundary
+#check Clafer.Behavioral.QuantifierPruningExamples.defined_asymm_fold_boundary
+#check Clafer.Behavioral.QuantifierPruningExamples.roundMul10_primitive_fold_boundary
+#check Clafer.Behavioral.QuantifierPruningExamples.disj_guard_diagonal_definedness_boundary

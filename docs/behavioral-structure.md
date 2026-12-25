@@ -24,6 +24,8 @@ T8/T10/T11 denote temporal errata.
 | Resolved navigation; B06/B08 | `StructuralBinding.Resolution.ofRoles` derives endpoint typing from declaration roles and valid states. Every support vertex/map occurrence is retained. `coherent` compares full links for repeated identities. | C6 inserts implicit dref once and supplies endpoint roles; unresolved name-search order remains separate. |
 | Captured variables, this and quantification; B07–B08 | `Structural.observed` supplies inherited current relations to the accepted D1 set evaluator. `CapturedStatic.agrees` covers every static constructor on singleton-compatible environments with live this. Quantifiers evaluate their domain before pushing singleton identities. | C6 supplies resolved lexical metadata and runtime typing. Stored sets/absent identities are not automatically static-admissible. |
 | Primitive observations; B31 | `PrimitiveExpression` composes strict extraction, finite-set coercion, cardinality, scalar operations, extrema and indexed folds. `finite_reference_operand` derives definedness from finite captured heads and target-domain typing. | C8 proves bounded-backend correspondence with nonzero divisors and sufficient ranges for every intermediate value. |
+| Fixed-width bitvectors (`bv<w>`, `w ≥ 1`) | [`BitVector`](../Clafer/Behavioral/BitVector.lean) supplies `Realization w U`, strict exact-singleton extraction (matching [D3](behavioral-profile.md#decisions-requiring-contract-review) strict partiality and historical `IntegerRealization.extract`, without behavioral integer-set empty-to-0 coercion adopted under [D3](behavioral-profile.md#decisions-requiring-contract-review)/[S11](#source-dispositions-and-downstream-obligations)), modular wrapping arithmetic, bitwise/shift/rotate operators, [D3](behavioral-profile.md#decisions-requiring-contract-review) strict partial div/rem at zero, unsigned/signed comparisons, width-guarded `sliceChecked`/`zextChecked`/`sextChecked` and strict `Option` evaluation helpers alongside `slice`/`concat`/`zext`/`sext`, integer conversions (`literalFits`), wrapping folds (`Fold.evalBV`) and unsigned extrema (`Extreme.selectBV`). | Backends (`chocosolver/z3` `BitVec`, `NumericEncoding`, `ExpressionEncoder`) must guard zero divisors explicitly rather than exposing SMT-LIB2 total `bvudiv`/`bvurem`/`bvsdiv`/`bvsrem`, enforce `ValidSlice`/`ValidExtend` width bounds, and preserve exact-singleton extraction and modulo-`w` unsigned rotate semantics. |
+| Finite-domain set-intersection lowering, clique covers and monotonic lookups; B31 | `FiniteSetIntersection` proves exact PB indicator lowering for `#(A ∩ B) op k` and `no`/`some`/`lone`/`one` under domain coverage, [D3](behavioral-profile.md#decisions-requiring-contract-review) strict `Option` definedness, exact disjoint clique-cover bounds (`∑ c_i ≤ |D|`, exact partition at `=`), and strictly monotonic/antitone lookup comparison rewrites vs. non-strict plateau obstructions. | Backend encoders must establish finite domain coverage (`allTermsInDomain`), operand definedness, pairwise disjointness and strict (not weak) table monotonicity before applying these rules. |
 | Partial temporal atoms; B08/B31 | `PartialObservation`, `Formula.Defined` and `Satisfies` keep strict definedness separate from signed truth. `StaticObservation` embeds typed static expressions; the primitive adapter embeds the new arithmetic grammar. | Lasso/encoding tasks must preserve the original formula's definedness as well as signed truth. |
 | Declaration initializers; B32 | The [initializer contract](behavioral-initializers.md) supplies every-live aggregate `=` and classified hard `:=`, preserving original RHS environments and independent declaration guards. | C6/C7 retain resolved provenance, admission certificates and static-first temporal classification; unsupported forms have explicit diagnostics. |
 
@@ -240,6 +242,275 @@ operands can therefore contribute repeatedly. Agreement with a deduplicated unio
 requires disjointness, or the frontend must retain separate operand occurrences.
 Neither the selector nor the fold makes the whole primitive domain finite.
 
+### Filtered comprehension aggregates and lowering boundaries
+
+[`FilteredAggregate`](../Clafer/Behavioral/FilteredAggregate.lean) extends
+occurrence-indexed folds with filtered comprehension aggregates
+`sum v : D where P(v) | e(v)` and `product v : D where P(v) | e(v)` via
+`Aggregate.Fold.evalFiltered` without altering existing `IntegerExpr` inductives.
+The [filtered-aggregate formalization issue](https://github.com/kbak/clafer-semantics/issues/441)
+and the [ChocoSolver filtered-comprehension design](https://github.com/gsdlab/chocosolver/issues/198)
+motivate these exact [D3](#captured-static-atoms-and-partial-temporal-composition)
+definedness and lowering boundaries:
+
+- **Domain and filter strictness:** `foldFiltered_defined_iff` requires a finite
+  domain `S` (`S.Finite`) and a defined filter `pred x` on every `x ∈ S`
+  ([D3](#captured-static-atoms-and-partial-temporal-composition) strict filter
+  definedness). `filter_missing_invalidates_fold` shows that an undefined filter
+  on any domain element invalidates the entire aggregate even when every body
+  value is `some 0`; `foldFiltered_infinite` rejects an infinite domain even
+  when the filter selects a finite subset.
+- **Non-strict body on unselected elements:** body definedness `(value x).isSome`
+  is required only on selected members (`pred x = some True`). Empty selected
+  sets evaluate to `Fold.identity` (`0` for `sum`, `1` for `product`) via
+  `foldFiltered_empty_selected`, even when unselected members have missing bodies.
+- **Exact guarded-term lowering:** `foldFiltered_eq_guarded_sum` proves
+  unconditional equality with `Fold.eval S (fun x => guardedTerm op (pred x) (value x))`
+  across both `sum` and `product`, finite and infinite domains, undefined filters,
+  and missing unselected bodies. `guardedTerm` is strict in the filter predicate
+  and short-circuits to `some op.identity` without evaluating `v` when `¬ P`.
+- **Naive [D3](#captured-static-atoms-and-partial-temporal-composition)-strict `ite` boundary:**
+  `strictIteTerm` models lowering to Clafer's
+  [D3](#captured-static-atoms-and-partial-temporal-composition)-strict conditional
+  `if P then v else identity`, which requires both `P` and `v` defined.
+  `foldFiltered_eq_strictIte_of_total` proves exact agreement when `value` is
+  total on `S`; `strictIte_missing_of_any_none` and the VM-packing counterexample
+  `strictIte_unsound_on_unselected_missing` in
+  [`FilteredAggregateExamples`](../Clafer/Behavioral/FilteredAggregateExamples.lean)
+  prove naive strict-`ite` lowering unsound whenever an unselected element's body
+  yields `none`—for example, an absent optional attribute under strict singleton
+  extraction (`IntegerExpr.extract`, as opposed to
+  [D3](#captured-static-atoms-and-partial-temporal-composition) empty-to-zero
+  `IntegerExpr.coerce`) or a partial expression such as division by zero.
+- **Inverted set-reference equivalence:** `foldFiltered_eq_inverse_setRef` and
+  `foldFiltered_eq_inverse_setRef_heads` prove exact equivalence with folding over
+  an inverted set-reference `hosted -> VM *` whenever the target map is injective
+  on the parent's head fiber (`Set.InjOn`) and covers `{v ∈ VM | host v = s}`.
+  `structural_setRef_heads_injOn` derives injectivity directly from `Structural.Keys`
+  for `.referenceSet`; `bag_reference_double_counts_witness` demonstrates why
+  dropping set uniqueness (bag references `->>`) double-counts repeated targets.
+- **Temporal `PrimitiveExpression` bridge and raw value-barrier filters:**
+  `evalComprehension` lifts `Fold.evalFiltered` over `CollectionExpr` domains,
+  `Formula` filters (via completion-independent `formulaObservation`), and
+  `IntegerExpr` bodies at any trace state `t`. Comprehension filters evaluate raw
+  value-barrier truth (`Formula.raw`) guarded by strict `Formula.Defined`,
+  matching `Initializers.Transport.condition` and `one`/`lone` counting barriers:
+  `formulaObservation_raw_not`, `foldFiltered_partition_add`, and
+  `evalComprehension_partition_add` preserve classical filter complementation and
+  partition additivity even under
+  [T2 parent-lifetime cancellation](behavioral-formulas.md#attachment-and-cancellation),
+  while `formulaObservation_temporalFree_satisfies_iff` recovers positive signed
+  `Formula.Satisfies` on temporal-free filters. The bridge proves
+  `evalComprehension_defined_iff`, `evalComprehension_eq_guarded_fold`,
+  `evalComprehension_extension_agrees`, `evalComprehension_structural_finite_ref`,
+  and `evalComprehension_structural_inverse_setRef`, alongside admitted-trace
+  division-by-zero and cancellation-complementation witnesses in
+  [`FilteredAggregateExamples`](../Clafer/Behavioral/FilteredAggregateExamples.lean).
+
+### Set-reference indicator sums, functional-partition duality and optional-parent guarding
+
+[`SetSumPartition`](../Clafer/Behavioral/SetSumPartition.lean) bridges D3
+occurrence-indexed folds and structural reference keys to weighted target-indicator
+sums, bin-packing functional-partition duals and optional-parent constraint guards:
+
+- **Set-reference weighted indicator sum (`sum s.r.attr`):**
+  `structural_keys_injOn_heads` derives target injectivity on each parent's head
+  fiber from `Structural.Keys` for `.referenceSet` (`->`). Under injectivity and
+  finite target superset `T`, `set_ref_fold_sum_eq_weightedIndicatorSum` and
+  `structural_set_ref_primitive_fold_eq_weightedIndicatorSum` establish exact
+  `Option Int` equality between occurrence-indexed `Fold.sum.eval` / `PrimitiveExpression`
+  sums and `weightedIndicatorSum T (target '' H) attr`. Strict D3 definedness
+  requires `attr t` to be defined only on selected targets `target '' H`;
+  `weightedIndicatorSum_congr_on_selected` shows unselected `none` entries never
+  invalidate the sum. For bag references (`->>`), `fold_sum_eq_multiplicity_weighted`
+  decomposes the fold into fiber multiplicities `fiberCard H target t`, and
+  `bag_duplicate_head_strictly_greater` proves that dropping multiplicity weights
+  strictly undercounts whenever two distinct heads share a positive-weight target.
+- **Functional-partition duality (`one`/`lone` and bin packing):**
+  `inheritedTargets_relationScoped` scopes a `Structural.Valid` inherited-target
+  relation to live parent and target heads, while `totalPartitionEquiv` /
+  `scopedTotalPartitionEquiv` biject `FunctionalPartitionTotal`
+  (`all v : T | one s : P | v in s.r.dref`) with total assignments `owner : T → P`
+  (and `partialPartitionEquiv` / `scopedPartialPartitionEquiv` biject
+  `FunctionalPartitionPartial` (`lone`) with partial `owner : T → Option P`, where
+  `none` models an unassigned/`Unused` bin). `formula_all_one_iff_functionalPartitionTotal`
+  and `formula_all_lone_iff_functionalPartitionPartial` tie these predicates directly
+  to positive `Formula.denote`. Under live-scoped `owner`, `binLoad_eq_weightedIndicatorSum`
+  matches each bin's indicator sum to `binLoad`, `binLoad_and_card_absent_parent`
+  forces zero load and cardinality for absent parents, `binPacking_partial_load_conservation`
+  and `binPacking_total_load_conservation` prove global load conservation (with and
+  without `unusedLoad`), `binPacking_cardinality_conservation` and
+  `binCard_inRange_of_setRef_multiplicity` preserve cardinality conservation and
+  per-bin multiplicity bounds, and `nonPartition_shared_item_breaks_conservation`
+  proves that violating `lone` with a shared positive-weight item breaks load conservation.
+- **Optional-parent guarding boundary:**
+  `nested_constraint_vacuous_when_absent` proves that `Properties.Constraint.nested`
+  holds vacuously whenever the owning declaration has no live instances, while
+  `absent_parent_ref_sum_zero` proves an absent parent's child reference fiber is
+  empty with sum `some 0`. `optional_parent_guarded_sat_vs_unguarded_unsat` proves
+  that dropping the parent-liveness guard and asserting an unsatisfiable-when-live
+  negation unconditionally at root turns a satisfiable model (with the optional
+  parent absent) into false UNSAT.
+
+The admitted [set-sum and partition witnesses](../Clafer/Behavioral/SetSumPartitionExamples.lean)
+instantiate all three boundaries on `Structural.Admissible` traces: set-reference
+`sum this.r.w = some 8` with unselected `none` tolerance, selected-target `none`
+propagation and signed negative weights (`-3 + 5 = 2`, `2 + (-7) = -5`),
+bag-reference duplicate heads (`some 10` vs unweighted indicator `some 5`,
+multiplicity-weighted `2 * 5 = 10` via `targetOf`, and `Structural.Keys` rejection
+under `.referenceSet`), `one` (`totalSetTrace`, `8 + 7 = 15`) and `lone`
+(`partialSetTrace`, `3 + 5 = 8`, `8 + 7 = 15`) `Formula.denote` bin-packing
+witnesses vs a `Structural.Admissible` shared-item counterexample (`sharedSetTrace`,
+`20 > 15`), and an optional parent (`Opt 0..1`) with mandatory `Item 1..1` showing
+guarded SAT with `Opt` absent versus false UNSAT when the parent guard is dropped.
+
+## Fixed-width bitvectors
+
+The [fixed-width bitvector extension](https://github.com/kbak/clafer-semantics/issues/442)
+formalizes fixed-width bitvectors (`bv<w>`, `ValidWidth w := 1 ≤ w`) in
+[`BitVector.lean`](../Clafer/Behavioral/BitVector.lean) alongside the existing
+unbounded mathematical integer semantics (which remains unchanged). Every bitvector
+carrier `BitVec w` is canonically finite via `equivFin : BitVec w ≃ Fin (2 ^ w)`
+(`instFintypeBitVec`, `card_bitVec : Fintype.card (BitVec w) = 2 ^ w`), and every
+realized domain `Realization.domain` is automatically finite (`domain_finite`).
+
+- **Strict exact-singleton scalar extraction (contrasting with behavioral integer-set coercion):**
+  Matching [D3](behavioral-profile.md#decisions-requiring-contract-review)
+  strict partiality and historical `IntegerRealization.extract`,
+  `Realization.extract` returns `some bv` iff `S = {R.encode bv}` (`extract_eq_some_iff`),
+  and `none` on empty `∅`, multi-element collections, or off-domain objects
+  (`extract_empty`, `extract_multiple`, `extract_wrong_domain`). Unlike
+  behavioral integer-set coercion (`IntegerObservation.coerce`) adopted for
+  mathematical integers under
+  [D3](behavioral-profile.md#decisions-requiring-contract-review)/[S11](#source-dispositions-and-downstream-obligations),
+  bitvectors have **no** empty-to-zero coercion and no multi-element sum
+  coercion (`extract_empty_contrasts_integer_coerce`,
+  `extract_pair_contrasts_integer_coerce`).
+- **Modular wrapping arithmetic, bitwise ops, shifts, and rotates:**
+  `Binary.apply` and `Unary.apply` define same-width wrapping `+`, `-`, `*`,
+  unary `-`, bitwise `~`, `&`, `|`, `^`, total SMT-LIB2 shifts `shl`, `lshr`,
+  `ashr` (where `w ≤ y.toNat` yields `0#w` for `shl`/`lshr` and `0#w` or
+  `~~~(0#w)` according to `x.msb` for `ashr`: `shl_ge_width`, `lshr_ge_width`,
+  `ashr_ge_width`, and `ashr_msb`/`ashr_apply_msb` preserve `x.msb` for every
+  shift count), and modulo-`w` rotates `rotl`/`rotr` (`rotlNat_mod`,
+  `rotrNat_rotlNat`, `rotlNat_rotrNat`, `rotrNat_eq_rotlNat_sub`).
+  - **Non-power-of-2 negative-count rotate boundary:** because `rotl`/`rotr`
+    reduce the unsigned count `y.toNat` modulo `w`, `rotl x (-1#w) = rotr x 1#w`
+    holds whenever `w ≥ 2` divides `2 ^ w` (all power-of-2 widths `2, 4, 8, 16, 32, 64, ...`,
+    proved in `rotl_negOne_eq_rotr_one_of_dvd`), yet **fails** on non-power-of-2
+    widths: on `bv6`, `(-1#6).toNat = 63` and `63 mod 6 = 3 ≠ 5`, so
+    `rotl 0b100001#6 (-1#6) = some 0b001100#6 ≠ some 0b110000#6 = rotr 0b100001#6 1#6`
+    (`rotl_negOne_bv6_boundary`).
+- **[D3](behavioral-profile.md#decisions-requiring-contract-review) strict division and remainder at zero divisor (contrasting with SMT-LIB2):**
+  `Binary.defined_iff` characterizes definedness: `udiv`, `urem`, `sdiv`, and
+  `srem` return `none` whenever `y = 0#w` (`udiv_zero`, `urem_zero`, `sdiv_zero`,
+  `srem_zero`) and propagate missing operands strictly (`Binary.missing_left`,
+  `Binary.missing_right`). This deliberately departs from SMT-LIB2 total
+  `bvudiv` (`allOnes w` at `0#w`), `bvsdiv` (`1#w` or `allOnes w` at `0#w`),
+  and `bvurem`/`bvsrem` (`x` at `0#w`), while agreeing on all nonzero divisors
+  (`udiv_vs_smtUDiv`, `sdiv_vs_smtSDiv`, `urem_vs_smtURem`, `srem_vs_smtSRem`,
+  `udiv_urem_identity`, `sdiv_srem_identity`, `sdiv_eq_ofInt_tdiv`,
+  `sdiv_toInt`, `srem_toInt`). Signed division `INT_MIN / -1` is **defined**
+  for every `w ≥ 1` and wraps to `INT_MIN` with remainder `0#w`
+  (`sdiv_intMin_negOne`).
+- **Comparisons, width-changing operations, and integer conversions:**
+  `Compare` provides strict partial unsigned (`ult`/`ule`/`ugt`/`uge`) and signed
+  (`slt`/`sle`/`sgt`/`sge`) comparisons agreeing with `toNat` and `toInt`
+  (`Compare.defined_iff`, `Compare.ult_iff`, `Compare.slt_iff`).
+  `slice`, `concat`, `zext`, `sext`, `toUInt`, `toSInt`, `ofInt`, and
+  `literalFits` (`-(2 ^ (w - 1)) ≤ v ∧ v < 2 ^ w`) are accompanied by width
+  guards `ValidSlice` (`lo ≤ hi < w`) and `ValidExtend` (`1 ≤ w ≤ w'`),
+  checked wrappers `sliceChecked`, `zextChecked`, `sextChecked`, and strict
+  `Option`-lifted helpers `sliceEval`, `concatEval`, `zextEval`, `sextEval`,
+  `toUIntEval`, `toSIntEval`, `ofIntEval` (`sliceChecked_defined_iff`,
+  `zextChecked_defined_iff`, `sextChecked_defined_iff`, `sliceEval_defined_iff`,
+  `concatEval_defined_iff`, `zextEval_defined_iff`, `sextEval_defined_iff`,
+  `toUIntEval_defined_iff`, `toSIntEval_defined_iff`, `ofIntEval_defined_iff`).
+  They satisfy bit-exact extraction and split/recombine laws (`slice_getElem`,
+  `toUInt_concat`, `slice_concat_low`, `slice_concat_high`, `concat_slice_split`),
+  extension preservation (`zext_toUInt`, `sext_toSInt`), and exact biconditional
+  round-trip / wrapping laws (`ofInt_toUInt`, `ofInt_toSInt`,
+  `toUInt_ofInt_of_lt`, `toSInt_ofInt_of_range`, `literalFits_exact`,
+  `ofInt_wrap`).
+- **Wrapping aggregates and unsigned extrema:**
+  `Fold.evalBV` evaluates wrapping occurrence-indexed `sum` (identity `0#w`) and
+  `product` (identity `1#w`) over finite index sets with strict definedness on
+  every element (`foldBV_defined_iff`, `finsetSum_eq_ofNat_sum`,
+  `finsetProd_eq_ofNat_prod`). `Extreme.selectBV` selects the unique unsigned
+  minimum or maximum object on any nonempty subset of `R.domain`
+  (`selectBV_defined_iff`, `selectBV_singleton`) and returns `some ∅` on empty
+  sets, whose strict exact-singleton bitvector extraction yields `none`
+  (`empty_extremeBV_operand`) rather than behavioral integer-set coercion's `0`.
+
+The kernel-checked witnesses in [`BitVectorExamples.lean`](../Clafer/Behavioral/BitVectorExamples.lean)
+and [`tests/behavioral_bitvector.lean`](../tests/behavioral_bitvector.lean), together
+with the Bend 2 companion slice documented in [`bend/README.md`](../bend/README.md),
+exercise every boundary above. The finite-state `l2s` verification bridge for
+bitvector registers lives separately in
+[`BitVectorVerification.lean`](../Clafer/Behavioral/BitVectorVerification.lean)
+(see the [k-induction contract](behavioral-k-induction.md#finite-state-l2s-for-fixed-width-bitvectors))
+so `Clafer.Behavioral` stays free of verification imports.
+
+## Finite-domain set-intersection lowering, clique covers and monotonic lookups
+
+[`FiniteSetIntersection`](../Clafer/Behavioral/FiniteSetIntersection.lean) formalizes
+three finite-domain lowering and search-pruning rules for set-intersection
+cardinalities, disjoint set cliques and monotonic lookup tables, tracked in the
+[finite-domain set-intersection formalization issue](https://github.com/kbak/clafer-semantics/issues/447)
+for the [Choco solver finite-set encoding](https://github.com/gsdlab/chocosolver/issues/194):
+
+- **Finite-domain set-intersection PB indicator lowering:** Given a finite domain
+  `D : Finset U` covering `A ∩ B` (in particular `BothCoveredBy D A B`, i.e.,
+  `A ⊆ D ∧ B ⊆ D`), Boolean membership indicators `inA`, `inB`, `both := inA && inB`
+  (`IndicatorModel`) and their pseudo-Boolean sum `pbCount D (inInter A B)` equal
+  `(A ∩ B).ncard`, `(A ∩ B).encard`, `Finset.card` and `Clafer.Constraints.finiteCard (A ∩ B)`.
+  `cardOp_inter_iff_pbCount` and `cardOp_inter_iff_indicatorSum` prove exact agreement for
+  all six operators `{≤, <, ≥, >, =, ≠}` across arbitrary `Int` thresholds `k` (including
+  `k < 0`, `k = 0` and `k > D.card`). `no_inter_iff_pb` / `no_inter_iff_twoSat` lower
+  `no (A ∩ B)` to 2-SAT exclusion clauses `!inA[i] ∨ !inB[i]`; under domain coverage,
+  `some_inter_iff_pb` / `some_inter_iff_pbCount_ge_one`,
+  `subsingleton_inter_iff_pbCount_le_one` (via domain-restricted `lone_inter_iff_pb`) and
+  `unique_inter_iff_pbCount_eq_one` (via domain-restricted `one_inter_iff_pb`) lower
+  `some`, `lone` and `one` to `pbCount ≥ 1`, pairwise at-most-one (`pbCount ≤ 1`) and
+  unique membership (`pbCount = 1`).
+  Lifting to `Option (Set U)` via `partialInterCard` and `guardedPbInterCard` preserves
+  adopted [D3](behavioral-profile.md#decisions-requiring-contract-review) strict
+  definedness (`partialInterCard_eq_guardedPb_of_covered`, bridged directly
+  to `PartialObservation.primitives` by `prim_inter_le_satisfies_iff_pbCount` and
+  `prim_inter_le_undefined_neither`): an undefined operand stays `none` (failing
+  `Formula.Satisfies` in both polarities rather than yielding `True`), and for finite
+  `A ∩ B` (whereas infinite `A ∩ B` leaves `finiteCard` undefined), any uncovered
+  element `x₀ ∈ A ∩ B` with `x₀ ∉ D` strictly undercounts `#(A ∩ B)`
+  (`pbCount_undercounts_of_uncovered`).
+- **Exact disjoint clique-cover bounds:** For pairwise-disjoint finite subsets
+  `S : Fin m → Finset U` inside `D` with exact cardinalities `c i` (or lower bounds
+  `lo i ≤ (S i).card`), `disjoint_clique_sum_le_card` and
+  `disjoint_clique_lower_sum_le_card` derive `∑ i, c i ≤ D.card` (making `∑ i, c i > D.card`
+  unsatisfiable by `disjoint_clique_unsat_of_sum_gt`). At exact saturation
+  `∑ i, c i = D.card`, `disjoint_clique_biUnion_eq_domain`, `disjoint_clique_exact_cover`
+  and `disjoint_clique_exact_unique_cover` prove that every element of `D` belongs to a
+  unique `S i`; under lower bounds `∑ i, lo i = D.card`, `disjoint_clique_lower_exact_tight`
+  additionally pins every `(S i).card = lo i`. `pairwise_disjoint_of_pbCount_zero` bridges
+  pairwise `no (S i ∩ S j)` PB clauses directly to the `Pairwise Disjoint` hypothesis.
+- **Strictly monotonic lookup comparison rewrites:** On any linearly ordered key domain,
+  `strictMonoOn_cardOp_iff` preserves all six comparisons `{<, ≤, =, ≠, >, ≥}` under
+  `StrictMonoOn f D`, and `strictAntiOn_cardOp_iff` flips `< ↔ >` and `≤ ↔ ≥` while
+  preserving `=` and `≠` under `StrictAntiOn f D`, with [D3](behavioral-profile.md#decisions-requiring-contract-review) partial lifting
+  (`partial_strictMonoOn_cardOp_eq`, `partial_strictAntiOn_cardOp_eq`) and an exact
+  adjacent-entry criterion on finite tables `Fin n → β` (`strictMono_fin_iff_adjacent`,
+  `strictAnti_fin_iff_adjacent`). By contrast, `plateau_breaks_all_cardOps` proves that any
+  plateau `a < b` with `f a = f b` inside a merely `MonotoneOn` table breaks all six
+  comparison bi-implications.
+
+The [finite-set-intersection witnesses](../Clafer/Behavioral/FiniteSetIntersectionExamples.lean)
+and parallel [Bend 2 companion slice](../bend/README.md) check covered PB thresholds,
+2-SAT `no`/`some`/`lone`/`one`, missing-coverage undercounting, [D3](behavioral-profile.md#decisions-requiring-contract-review) undefined `1 / 0`
+operands, disjoint clique slack/exact-cover/over-capacity-UNSAT/overlapping-boundary
+cases, strictly increasing/decreasing tables, and the non-strict monotonic plateau
+counterexample `![5, 5, 10]`. Backend encoding soundness still requires discharging
+domain coverage, operand definedness, clique disjointness and strict table monotonicity
+on the concrete translated IR.
+
 ## Candidate initializer equations
 
 The [presence-guard decision](https://github.com/kbak/clafer-semantics/issues/169)
@@ -296,6 +567,115 @@ full temporal value conditions retain their separate stability requirements.
 Neither the candidate equations nor production semantic elaboration establish a
 frontend name-resolution or Haskell/Alloy preservation theorem.
 
+## Indexed finite sequences and demand-driven monomorphization
+
+Compile-time static expansion lowers multi-dimensional indexed declarations
+(`cell[d₀][d₁]...[d_{r-1}]`), compile-time indexing/slicing/wildcards
+(`a[i]`, `a[lo..hi]`, `a[*]`, and partial trailing dimensions), static
+`for i in lo..hi` loops, static `if/else`, and demand-driven parameterized
+abstraction monomorphization (`abstract Word<N>`) into plain Clafer syntax
+before symbol resolution and scope analysis.
+
+[`IndexedSequence`](../Clafer/Behavioral/IndexedSequence.lean) establishes the
+semantic invariants preserved by this pre-resolution lowering without modifying
+`Clafer.Behavioral`, historical static meanings, or `Structural.Core`:
+
+- **Shape, slice completeness, and row-major flattening:** `rowMajorIndex` /
+  `ofRowMajorIndex` form an exact bijection (`rowMajorEquiv`,
+  `rowMajor_roundtrip`, `ofRowMajor_roundtrip`, `validIndex_card_eq_size`)
+  between valid multi-dimensional indices and `Fin dims.size`, with any
+  `0`-sized dimension collapsing the expanded slot count to `0`
+  (`zero_dim_empty`, `expandSlice_zero_dim_empty`). `mem_selectDim`,
+  `mem_expandAligned`, `mem_expandSlice`, and `expandSlice_wildcards_rowMajor`
+  characterize exact selector membership and row-major completeness;
+  `selectDim_range_eq_sliceIndices` and `expandSliceIndices` bridge 1D and
+  multi-dimensional slice expansion directly into flat `Nodup` slot indices
+  (`balancedUnion_expandSlice_eq_iUnion`, `encard_balancedUnion_expandSlice`,
+  `fold_balancedUnion_expandSlice_eq_foldSlots`).
+- **Balanced binary union and relational join distribution:** `balancedUnion`
+  (splitting at `length / 2`, collapsing `[]` to `∅` and `[x]` to `x`) agrees
+  exactly with flat indexed union (`balancedUnion_eq_iUnion`,
+  `balancedUnion_slice_eq_iUnion`) and distributes over relational image and
+  behavioral navigation steps (`image_balancedUnion`, `relImage_balancedUnion`,
+  `relationalImage_balancedUnion`, `stepImage_balancedUnion`).
+- **Cardinality, occurrence-indexed folds, and empty-slice neutral laws:** Over
+  pairwise-disjoint finite slot extents, `balancedUnion` preserves both
+  cardinality (`encard_balancedUnion_slice`, `ncard_balancedUnion_slice`) and
+  `Aggregate.Fold.eval` (`fold_balancedUnion_slice_eq_foldSlots`,
+  `sum_balancedUnion_slice`, `product_balancedUnion_slice`), unconditionally
+  propagating undefined or infinite slots. When two slice positions alias the
+  same slot, set union deduplicates whereas per-slot summation double-counts
+  (`aliasing_discrepancy`). Whenever a slice is empty (`hi < lo` or `n = 0`, or
+  `0 ∈ dims` in `expandSlice`), `balancedUnion` retains typed empty semantics
+  (`∅`), yielding neutral aggregate identities (`Fold.sum.eval = some 0`,
+  `Fold.product.eval = some 1` via `empty_slice_fold_eq_identity`,
+  `empty_slice_sum_and_product`, `empty_expandSlice_fold_eq_identity`) and
+  empty dereference (`empty_slice_dref_eq_empty`) rather than lowering to
+  untyped `noclafer` or failing typechecking.
+- **Static `for`-loop / `staticIf` unrolling, zero-length non-instantiation,
+  scoped/canonical `ArgKey` memoization, and bidirectional inheritance hygiene:**
+  `forRange` implements inclusive `lo..hi` unrolling (`forRange_conj_unroll`,
+  `unrollConj_iff`, `unrollConj_staticIf`), yielding `0` iterations when
+  `lo > hi`. `MonoTable.request` memoizes demand-driven specializations by
+  `(template, argKeys)` monotonically (`MonoTable.request_hit`,
+  `MonoTable.request_preserves_lookup`, `MonoTable.request_valid`).
+  Shape-gated `MonoTable.requestIfNonEmpty` / `expandIndexedRequest` invokes
+  `MonoTable.request` ONLY when `0 < Shape.size dims` (`0 ∉ dims`), leaving the
+  table unchanged whenever `0 ∈ dims` (`zero_dim_no_request`,
+  `MonoTable.requestIfNonEmpty_valid`, `zero_dim_conditional_recursion_stops`),
+  which prevents unreferenced zero-length monomorphs and terminates conditional
+  recursion (`child[if N > 0 then 2 else 0] : Tree<N - 1>`).
+  `CanonicalArgKey` / `RawArg.canonicalize` retain scope-qualified type keys
+  separating `C1.Local` from `C2.Local` (`scoped_type_arg_distinct_keys`) while
+  canonicalizing constant index expressions (`n[1+1] = n[2]`) so equivalent
+  requests hit the `MonoTable` cache without duplicating monomorphs
+  (`canonical_indexed_arg_key_dedup`).
+  Alpha-hygiene requires emitted fresh names to be pairwise distinct and
+  disjoint from immediate `ownNames`, inherited `superNames`
+  (`HygienicExpansion`, `hygienic_expansion_preserves_existing`,
+  `hygienic_expansion_resolves_emitted`), AND descendant subtype `subNames`
+  (`BidirectionalScopeEnv`, `BidirectionalHygienicExpansion`,
+  `bidirectional_hygienic_to_subtype`, `bidirectional_hygienic_preserves_subtype`)
+  so reverse-order monomorphization (`Sub` allocating before `Base`) cannot
+  collide.
+- **Temporal preservation:** For subtype-disjoint concrete slots (`SlotLeaf`,
+  `DisjointSubtypes`), trace-wide `EverLive` and `WithinScope` decompose
+  additively across expanded slots (`everLive_slice_eq_balancedUnion`,
+  `everLive_slice_encard_eq_sum`, `withinScope_slice_bound`,
+  `withinScope_array_uniform_bound`), and per-slot `initial`, `final`,
+  `finalref`, and `finaltarget` modifiers preserve slice-level head, target,
+  and `sliceDeref` reference stability, empty-slice `.dref = ∅`
+  (`empty_slice_dref_eq_empty`), birth inhabitation, and static-parent
+  collapse (`slice_finalHeads_stable`, `slice_finalTarget_stable`,
+  `slice_final_preserves_heads_and_targets`, `slice_finalRef_stable`,
+  `slice_finalRef_view_stable`, `slice_initial_at_birth`,
+  `slice_final_staticParent_everLiveUnder_eq_zero`).
+
+The kernel-checked [indexed-sequence witnesses](../Clafer/Behavioral/IndexedSequenceExamples.lean)
+cover `[2, 3]` flattening and partial trailing wildcards, `[2, 0, 3]`
+zero-dimension collapse, disjoint cardinality/sum/product folds, empty-slice
+neutral aggregates (`sum = 0`, `product = 1`) and `.dref = ∅`
+(`empty_slice_neutral_and_dref_witness`), the overlapping aliasing
+counterexample, the upward `superScope` name-collision counterexample, the
+reverse-order subtype monomorphization collision boundary
+(`reverse_order_subtype_monomorph_collision`) proving why checking only
+`ownNames ∪ superNames` fails when `Base` allocates after `Sub`, demand-driven
+memoization with scope-qualified type keys (`scoped_type_arg_witness`) and
+canonicalized constant-index deduplication (`canonical_indexed_arg_witness`),
+the two-way `AbstractMultiplicity.Valid` boundary separating independent
+per-monomorph abstract multiplicities (`Word_8 1..2`, `Word_16 1..2`) from a
+single shared multiplicity (`2+2` vs. `2+0`), the zero-length array
+non-instantiation UNSAT boundary (`zero_dim_eager_monomorph_unsat_boundary`,
+showing `arr[0] : Word<0>` stays SAT when gated whereas eagerly emitting an
+unreferenced `abstract Word_0 1..2` with 0 subtypes leaves 0 admissible traces
+across every carrier), and a full temporal slice witness. The companion Bend 2
+slice in [bend/Clafer/Behavioral/IndexedSequence](../bend/README.md) mirrors
+the executable 2D bijection, balanced union, inclusive range, disjointness,
+zero-dim gated request (`zero_dim_no_request`), bidirectional subtype hygiene
+(`bidirectional_hygiene_preserves_sub`), and empty-slice neutral fold theorems
+under BendTT proofs, an inclusive-vs-exclusive mutation gate, and a direct
+canonical Lean oracle comparison.
+
 ## Source dispositions and downstream obligations
 
 | Source item | Disposition |
@@ -307,7 +687,7 @@ frontend name-resolution or Haskell/Alloy preservation theorem.
 | S7 | Root is a permanent source identity. Parent navigation follows fixed actual parents, including parentless abstract views. Pinned static backend restrictions on root expressions/mixed abstract variables stay explicit in C6 comparison. |
 | S8/S9 | Frontends resolve names and insert implicit dref exactly once. Typed support maps and ambient current observations implement the resulting head/target views; name-search order remains with the separate resolution decision. |
 | S10 | Keep source-permitted concrete supers. Do not import the pinned compiler's abstract-super-only restriction into source validity. |
-| S11 | Use the adopted mathematical integer and partial arithmetic rules above. Other numeric types are outside the accepted profile; finite encoding ranges remain compiler obligations. |
+| S11 | Use the adopted mathematical integer and partial arithmetic rules above, together with the [fixed-width bitvector extension](#fixed-width-bitvectors) (`bv<w>`, `w ≥ 1`). Other numeric types (`Decimal`, `Real`, `Double`) remain outside the accepted profile; finite encoding ranges for unbounded integers remain compiler obligations. |
 | T8 | Supply inherited heads, assignments and target images; S5 owns final/finalref/finaltarget predicates. |
 | B32/D4 | Adopt classified hard `:=` and every-live `=` with declaration-level presence guards; retain the strict historical API in `Legacy`. |
 
@@ -331,3 +711,4 @@ Covers:
 - `req~behavioral-structural-boundary~1`
 - `req~behavioral-structural-compatibility~1`
 - `req~behavioral-reference-atoms~1`
+- `req~behavioral-integer-aggregates~1`
