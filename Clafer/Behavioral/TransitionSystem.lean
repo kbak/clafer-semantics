@@ -1033,6 +1033,395 @@ theorem finite_l2sSystem_kInduction_proves_fair_safety [Fintype O] {obs : S → 
   ts.finite_l2sSystem_proves_fair_safety
     ((ts.l2sSystem obs fair viol).kInduction_obs_sound (ts.l2sSystem_obsCongruence hcong) hbase hstep)
 
+/-! ## Invariant and lemma strengthening for generalized Büchi `l2s` -/
+
+-- [impl->req~behavioral-k-induction~1]
+/-- Restrict a transition system `ts` to states satisfying an invariant or lemma `L`
+(for example, a Houdini 1-inductive invariant, CHC/Spacer invariant, or previously proved
+state-local safety assertion). -/
+def restrict (L : S → Prop) : System S where
+  init s := ts.init s ∧ L s
+  trans s s' := ts.trans s s' ∧ L s ∧ L s'
+
+/-- Fair-run invariance: `L` holds on every state of every fair infinite run of `ts`.
+Subsumes `ReachInvariant L`, `Invariant L`, and previously proved fair-safety assertions. -/
+def FairInvariant {m : Nat} (fair : Fin m → S → Prop) (L : S → Prop) : Prop :=
+  ∀ σ, ts.IsFairRun fair σ → ∀ t, L (σ t)
+
+/-- Saved-state strengthening invariant for `L2SState`: whenever a loop-entry snapshot
+`savedObs = some o` is frozen, `o` is the observation of a state satisfying `L`.
+When `L` respects `obs`, this constrains both current states (via `ts.restrict L`) and
+saved loop-entry states throughout k-induction steps (`l2sSavedOk_imp_of_obs`). -/
+def l2sSavedOk (obs : S → O) (L : S → Prop) {m : Nat} (st : L2SState S O m) : Prop :=
+  ∀ o, st.savedObs = some o → ∃ s, obs s = o ∧ L s
+
+/-- Lemma-strengthened Biere `l2s` product: restricts base states via `ts.restrict L`
+and constrains frozen loop-entry snapshots via `l2sSavedOk obs L`. -/
+def l2sSystemStrengthened (obs : S → O) {m : Nat}
+    (fair : Fin m → S → Prop) (viol : S → Prop) (L : S → Prop) :
+    System (L2SState S O m) :=
+  ((ts.restrict L).l2sSystem obs fair viol).restrict (l2sSavedOk obs L)
+
+-- [proof->req~behavioral-k-induction~1]
+theorem fairInvariant_of_invariant {m : Nat} {fair : Fin m → S → Prop} {L : S → Prop}
+    (h : ts.Invariant L) : ts.FairInvariant fair L :=
+  fun σ hσ t => h σ hσ.1 t
+
+theorem fairInvariant_of_reachInvariant {m : Nat} {fair : Fin m → S → Prop} {L : S → Prop}
+    (h : ts.ReachInvariant L) : ts.FairInvariant fair L :=
+  ts.fairInvariant_of_invariant (ts.invariant_of_reachInvariant h)
+
+theorem fairInvariant_conj {m : Nat} {fair : Fin m → S → Prop} {L₁ L₂ : S → Prop}
+    (h₁ : ts.FairInvariant fair L₁) (h₂ : ts.FairInvariant fair L₂) :
+    ts.FairInvariant fair (fun s => L₁ s ∧ L₂ s) :=
+  fun σ hσ t => ⟨h₁ σ hσ t, h₂ σ hσ t⟩
+
+/-- Compositional chaining: any previously proved finite-quotient `l2s` fair-safety
+property immediately yields a `FairInvariant` lemma for strengthening subsequent checks. -/
+theorem fairInvariant_of_finite_l2s [Fintype O] {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {viol₁ : S → Prop}
+    (hinv : (ts.l2sSystem obs fair viol₁).ReachInvariant (fun st => ¬ l2sBad obs st)) :
+    ts.FairInvariant fair (fun s => ¬ viol₁ s) :=
+  ts.finite_l2sSystem_proves_fair_safety hinv
+
+theorem restrict_refines (L : S → Prop) : Refines (ts.restrict L) ts :=
+  ⟨fun _ h => h.1, fun _ _ h => h.1⟩
+
+theorem restrict_isInitPath_imp {L : S → Prop} {k : Nat} {p : Nat → S}
+    (hp : (ts.restrict L).IsInitPath k p) :
+    ts.IsInitPath k p ∧ ∀ i, i ≤ k → L (p i) :=
+  ⟨⟨hp.1.1, fun i hi => (hp.2 i hi).1⟩, fun i hi => by
+    cases i with
+    | zero => exact hp.1.2
+    | succ j => exact (hp.2 j (by omega)).2.2⟩
+
+theorem restrict_reachable_iff_of_reachInvariant {L : S → Prop}
+    (hL : ts.ReachInvariant L) {s : S} :
+    (ts.restrict L).Reachable s ↔ ts.Reachable s := by
+  constructor
+  · rintro ⟨n, p, hp, rfl⟩
+    exact ⟨n, p, (ts.restrict_isInitPath_imp hp).1, rfl⟩
+  · rintro ⟨n, p, hp, rfl⟩
+    refine ⟨n, p, ⟨⟨hp.1, hL _ ⟨0, p, ⟨hp.1, fun _ hi => (Nat.not_lt_zero _ hi).elim⟩, rfl⟩⟩,
+      fun i hi => ⟨hp.2 i hi,
+        hL _ ⟨i, p, ⟨hp.1, fun j hj => hp.2 j (by omega)⟩, rfl⟩,
+        hL _ ⟨i + 1, p, ⟨hp.1, fun j hj => hp.2 j (by omega)⟩, rfl⟩⟩⟩, rfl⟩
+
+theorem restrict_isRun_iff {L : S → Prop} (hL : ts.Invariant L) {σ : Nat → S} :
+    (ts.restrict L).IsRun σ ↔ ts.IsRun σ :=
+  ⟨(ts.restrict_refines L).isRun,
+    fun hσ => ⟨⟨hσ.1, hL σ hσ 0⟩, fun t => ⟨hσ.2 t, hL σ hσ t, hL σ hσ (t + 1)⟩⟩⟩
+
+/-- Restricting `ts` by any fair-run invariant `L` (including `ReachInvariant L`,
+`Invariant L`, or a previously proved fair-safety assertion) preserves fair runs exactly. -/
+theorem restrict_isFairRun_iff {m : Nat} {fair : Fin m → S → Prop} {L : S → Prop}
+    (hL : ts.FairInvariant fair L) {σ : Nat → S} :
+    (ts.restrict L).IsFairRun fair σ ↔ ts.IsFairRun fair σ :=
+  ⟨fun h => ⟨(ts.restrict_refines L).isRun h.1, h.2⟩,
+    fun h => ⟨⟨⟨h.1.1, hL σ h 0⟩, fun t => ⟨h.1.2 t, hL σ h t, hL σ h (t + 1)⟩⟩, h.2⟩⟩
+
+theorem restrict_obsCongruence {P L : S → Prop} {obs : S → O}
+    (hcong : ts.ObsCongruence P obs)
+    (hL : ∀ s₁ s₂, obs s₁ = obs s₂ → (L s₁ ↔ L s₂)) :
+    (ts.restrict L).ObsCongruence P obs where
+  pred := hcong.pred
+  trans s₁ s₂ s' heq :=
+    and_congr (hcong.trans s₁ s₂ s' heq) (and_congr (hL s₁ s₂ heq) Iff.rfl)
+
+/-- When `L` respects the observational quotient `obs`, restricting `ts` by `L`
+preserves `FairObsCongruence`. (See `L2SStrengtheningExamples` for a countermodel
+showing this fails when `L` depends on hidden unobservable state.) -/
+theorem restrict_fairObsCongruence {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {viol L : S → Prop}
+    (hcong : ts.FairObsCongruence obs fair viol)
+    (hL : ∀ s₁ s₂, obs s₁ = obs s₂ → (L s₁ ↔ L s₂)) :
+    (ts.restrict L).FairObsCongruence obs fair viol where
+  trans s₁ s₂ s' heq :=
+    and_congr (hcong.trans s₁ s₂ s' heq) (and_congr (hL s₁ s₂ heq) Iff.rfl)
+  viol := hcong.viol
+  fair := hcong.fair
+
+theorem l2sSavedOk_imp_of_obs {obs : S → O} {L : S → Prop} {m : Nat}
+    (hL : ∀ s₁ s₂, obs s₁ = obs s₂ → (L s₁ ↔ L s₂))
+    {st : L2SState S O m} (hok : l2sSavedOk obs L st)
+    {s : S} (hs : st.savedObs = some (obs s)) : L s := by
+  obtain ⟨s', heq, hL'⟩ := hok (obs s) hs
+  exact (hL s' s heq).mp hL'
+
+/-- `l2sSavedOk obs L` is a 1-inductive reachability invariant of `(ts.restrict L).l2sSystem`. -/
+theorem l2sSavedOk_reachInvariant {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {viol L : S → Prop} :
+    ((ts.restrict L).l2sSystem obs fair viol).ReachInvariant (l2sSavedOk obs L) := by
+  refine ((ts.restrict L).l2sSystem obs fair viol).kInduction_sound (k := 1) ?_ ?_
+  · intro p k hk hp
+    have hk0 : k = 0 := by omega
+    subst hk0
+    intro o ho
+    rw [hp.1.2.2.1] at ho
+    cases ho
+  · intro p hp hprev o ho
+    have hstep := hp 0 (by omega)
+    have hprev0 : l2sSavedOk obs L (p 0) := hprev 0 (by omega)
+    cases hs0 : (p 0).saved
+    · cases hs1 : (p 1).saved
+      · have hnone := (hstep.2.2.2.1 hs1).1
+        rw [hnone] at ho
+        cases ho
+      · have hsnap := (hstep.2.2.2.2.1 hs0 hs1).1
+        rw [hsnap] at ho
+        exact ⟨(p 0).cur, Option.some.inj ho, hstep.1.2.1⟩
+    · have hhold := (hstep.2.2.2.2.2 hs0).1
+      rw [hhold] at ho
+      exact hprev0 o ho
+
+/-- Adding `l2sSavedOk obs L` preserves the exact reachable set of `(ts.restrict L).l2sSystem`. -/
+theorem l2sSystemStrengthened_reachable_iff {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {viol L : S → Prop} {st : L2SState S O m} :
+    (ts.l2sSystemStrengthened obs fair viol L).Reachable st ↔
+    ((ts.restrict L).l2sSystem obs fair viol).Reachable st :=
+  ((ts.restrict L).l2sSystem obs fair viol).restrict_reachable_iff_of_reachInvariant
+    (ts.l2sSavedOk_reachInvariant)
+
+/-- Observational congruence on `l2sSystemStrengthened` when `ts` satisfies
+`FairObsCongruence` and `L` respects `obs`, justifying `SimpleStepObs` pruning in
+strengthened `l2s` k-induction. -/
+theorem l2sSystemStrengthened_obsCongruence {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {viol L : S → Prop}
+    (hcong : ts.FairObsCongruence obs fair viol)
+    (hL : ∀ s₁ s₂, obs s₁ = obs s₂ → (L s₁ ↔ L s₂)) :
+    (ts.l2sSystemStrengthened obs fair viol L).ObsCongruence
+      (fun st => ¬ l2sBad obs st) (l2sObs obs) :=
+  ((ts.restrict L).l2sSystem obs fair viol).restrict_obsCongruence
+    ((ts.restrict L).l2sSystem_obsCongruence (ts.restrict_fairObsCongruence hcong hL))
+    (fun st₁ st₂ heq => by
+      change (obs st₁.cur, st₁.saved, st₁.savedObs, st₁.seenViol, st₁.seenFair) =
+        (obs st₂.cur, st₂.saved, st₂.savedObs, st₂.seenViol, st₂.seenFair) at heq
+      have hso : st₁.savedObs = st₂.savedObs :=
+        (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj heq).2).2).1
+      simp [l2sSavedOk, hso])
+
+/-- Finite-quotient proof soundness for restricted `l2s`: if `L` holds on all fair runs
+of `ts` and `¬ l2sBad` is reach-invariant on `(ts.restrict L).l2sSystem`, then no fair
+run of `ts` visits `viol`. -/
+theorem finite_l2sSystem_restrict_proves_fair_safety [Fintype O] {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {viol L : S → Prop}
+    (hL : ts.FairInvariant fair L)
+    (hinv : ((ts.restrict L).l2sSystem obs fair viol).ReachInvariant (fun st => ¬ l2sBad obs st)) :
+    ∀ σ, ts.IsFairRun fair σ → ∀ t, ¬ viol (σ t) :=
+  fun σ hσ t => (ts.restrict L).finite_l2sSystem_proves_fair_safety hinv σ
+    ((ts.restrict_isFairRun_iff hL).mpr hσ) t
+
+/-- Finite-quotient proof soundness for lemma-strengthened `l2s` (`l2sSystemStrengthened`,
+constraining both current states via `ts.restrict L` and saved snapshots via `l2sSavedOk`). -/
+theorem finite_l2sSystem_strengthened_proves_fair_safety [Fintype O] {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {viol L : S → Prop}
+    (hL : ts.FairInvariant fair L)
+    (hinv : (ts.l2sSystemStrengthened obs fair viol L).ReachInvariant (fun st => ¬ l2sBad obs st)) :
+    ∀ σ, ts.IsFairRun fair σ → ∀ t, ¬ viol (σ t) :=
+  ts.finite_l2sSystem_restrict_proves_fair_safety hL
+    (fun st hreach => hinv st ((ts.l2sSystemStrengthened_reachable_iff).mpr hreach))
+
+/-- Direct k-induction soundness on `l2sSystemStrengthened` over a finite observable quotient `O`. -/
+theorem finite_l2sSystem_strengthened_kInduction_proves_fair_safety [Fintype O]
+    {obs : S → O} {m : Nat} {fair : Fin m → S → Prop} {viol L : S → Prop}
+    (hcong : ts.FairObsCongruence obs fair viol)
+    (hL_obs : ∀ s₁ s₂, obs s₁ = obs s₂ → (L s₁ ↔ L s₂))
+    (hL : ts.FairInvariant fair L) {k : Nat}
+    (hbase : (ts.l2sSystemStrengthened obs fair viol L).BaseHolds (fun st => ¬ l2sBad obs st) k)
+    (hstep : (ts.l2sSystemStrengthened obs fair viol L).SimpleStepObs (l2sObs obs)
+      (fun st => ¬ l2sBad obs st) k) :
+    ∀ σ, ts.IsFairRun fair σ → ∀ t, ¬ viol (σ t) :=
+  ts.finite_l2sSystem_strengthened_proves_fair_safety hL
+    ((ts.l2sSystemStrengthened obs fair viol L).kInduction_obs_sound
+      (ts.l2sSystemStrengthened_obsCongruence hcong hL_obs) hbase hstep)
+
+theorem restrict_hasFairViolatingLasso_mono {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {viol L : S → Prop}
+    (hlasso : (ts.restrict L).HasFairViolatingLasso obs fair viol) :
+    ts.HasFairViolatingLasso obs fair viol := by
+  obtain ⟨pref, cyc, p, hpath, hclose, hviol, hfair⟩ := hlasso
+  exact ⟨pref, cyc, p, (ts.restrict_isInitPath_imp hpath).1, hclose, hviol, hfair⟩
+
+/-- Refutation soundness on restricted `l2s` (arbitrary, possibly infinite state spaces,
+without assuming `L` is an invariant): restricting transitions only shrinks paths, so any
+reachable `l2sBad` still certifies a genuine fair counterexample of `ts`. -/
+theorem l2sSystem_restrict_bad_certifies_fair_counterexample {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {viol L : S → Prop}
+    (hcong : ts.FairObsCongruence obs fair viol)
+    {st : L2SState S O m}
+    (hreach : ((ts.restrict L).l2sSystem obs fair viol).Reachable st)
+    (hbad : l2sBad obs st) :
+    ∃ σ, ts.IsFairRun fair σ ∧ ∃ t, viol (σ t) :=
+  ts.fair_lasso_certifies_fair_counterexample hcong
+    (ts.restrict_hasFairViolatingLasso_mono
+      (((ts.restrict L).l2sSystem_reachable_bad_iff_fairLasso).mp ⟨st, hreach, hbad⟩))
+
+/-- Refutation soundness on `l2sSystemStrengthened` (arbitrary, possibly infinite state
+spaces, without assuming `L` is an invariant): any reachable `l2sBad` certifies a genuine
+fair counterexample of `ts`. -/
+theorem l2sSystem_strengthened_bad_certifies_fair_counterexample {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {viol L : S → Prop}
+    (hcong : ts.FairObsCongruence obs fair viol)
+    {st : L2SState S O m}
+    (hreach : (ts.l2sSystemStrengthened obs fair viol L).Reachable st)
+    (hbad : l2sBad obs st) :
+    ∃ σ, ts.IsFairRun fair σ ∧ ∃ t, viol (σ t) :=
+  ts.l2sSystem_restrict_bad_certifies_fair_counterexample hcong
+    ((ts.l2sSystemStrengthened_reachable_iff).mp hreach) hbad
+
+/-- When `L` additionally respects `obs`, any reachable `l2sBad` in `l2sSystemStrengthened`
+unrolls into a fair counterexample whose loop-closure back-edge remains inside `ts.restrict L`,
+certifying `∀ t, L (σ t)` along the entire counterexample run. -/
+theorem l2sSystem_strengthened_bad_certifies_restricted_fair_counterexample {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {viol L : S → Prop}
+    (hcong : ts.FairObsCongruence obs fair viol)
+    (hL_obs : ∀ s₁ s₂, obs s₁ = obs s₂ → (L s₁ ↔ L s₂))
+    {st : L2SState S O m}
+    (hreach : (ts.l2sSystemStrengthened obs fair viol L).Reachable st)
+    (hbad : l2sBad obs st) :
+    ∃ σ, (ts.restrict L).IsFairRun fair σ ∧ ts.IsFairRun fair σ ∧ (∀ t, L (σ t)) ∧ ∃ t, viol (σ t) := by
+  have hreach' := (ts.l2sSystemStrengthened_reachable_iff).mp hreach
+  obtain ⟨σ, hfair, hviol⟩ :=
+    (ts.restrict L).l2sSystem_bad_certifies_fair_counterexample
+      (ts.restrict_fairObsCongruence hcong hL_obs) hreach' hbad
+  refine ⟨σ, hfair, ⟨(ts.restrict_refines L).isRun hfair.1, hfair.2⟩, fun t => ?_, hviol⟩
+  cases t with
+  | zero => exact hfair.1.1.2
+  | succ t => exact (hfair.1.2 t).2.2
+
+/-! ## Unbounded fair-run feasibility and `l2s` emptiness -/
+
+-- [impl->req~behavioral-k-induction~1]
+/-- Existence of at least one fair infinite run satisfying every Büchi fairness condition `fair r`. -/
+def HasFairRun {m : Nat} (fair : Fin m → S → Prop) : Prop :=
+  ∃ σ, ts.IsFairRun fair σ
+
+/-- Existence of an observationally closed fair lasso (emptiness / feasibility witness). -/
+def HasFairLasso (obs : S → O) {m : Nat} (fair : Fin m → S → Prop) : Prop :=
+  ∃ (prefixLen cycleLen : Nat) (p : Nat → S),
+    ts.IsInitPath (prefixLen + cycleLen + 1) p ∧
+    obs (p (prefixLen + cycleLen + 1)) = obs (p prefixLen) ∧
+    ∀ r : Fin m, ∃ t, prefixLen ≤ t ∧ t ≤ prefixLen + cycleLen ∧ fair r (p t)
+
+-- [proof->req~behavioral-k-induction~1]
+theorem hasFairLasso_iff_hasFairViolatingLasso_true {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} :
+    ts.HasFairLasso obs fair ↔ ts.HasFairViolatingLasso obs fair (fun _ => True) := by
+  constructor
+  · rintro ⟨pref, cyc, p, hpath, hclose, hfair⟩
+    exact ⟨pref, cyc, p, hpath, hclose, ⟨0, Nat.zero_le _, trivial⟩, hfair⟩
+  · rintro ⟨pref, cyc, p, hpath, hclose, _, hfair⟩
+    exact ⟨pref, cyc, p, hpath, hclose, hfair⟩
+
+theorem fairObsCongruence_true {obs : S → O} {m : Nat} {fair : Fin m → S → Prop}
+    (htrans : ∀ s₁ s₂ s', obs s₁ = obs s₂ → (ts.trans s₁ s' ↔ ts.trans s₂ s'))
+    (hfair : ∀ r s₁ s₂, obs s₁ = obs s₂ → (fair r s₁ ↔ fair r s₂)) :
+    ts.FairObsCongruence obs fair (fun _ => True) where
+  trans := htrans
+  viol _ _ _ := Iff.rfl
+  fair := hfair
+
+/-- Exact characterization of `l2s` emptiness (`viol := fun _ => True`, matching
+`assertion == null` / `assert [ 1 = 0 ]`): `l2sBad` is reachable iff `ts` admits a
+fair violating lasso with `viol = True`. -/
+theorem l2sSystem_emptiness_reachable_bad_iff {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} :
+    (∃ st, (ts.l2sSystem obs fair (fun _ => True)).Reachable st ∧ l2sBad obs st) ↔
+    ts.HasFairViolatingLasso obs fair (fun _ => True) :=
+  ts.l2sSystem_reachable_bad_iff_fairLasso
+
+theorem l2sSystem_emptiness_reachable_bad_iff_hasFairLasso {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} :
+    (∃ st, (ts.l2sSystem obs fair (fun _ => True)).Reachable st ∧ l2sBad obs st) ↔
+    ts.HasFairLasso obs fair :=
+  ts.l2sSystem_emptiness_reachable_bad_iff.trans ts.hasFairLasso_iff_hasFairViolatingLasso_true.symm
+
+/-- Whenever `viol` holds on every reachable state (for example, `assert [ !true ]` or
+`assert [ 1 = 0 ]` on a model where root is always live), `l2sBad` reachability is
+equivalent to `l2s` emptiness (`viol := fun _ => True`). -/
+theorem l2sSystem_reachable_bad_iff_emptiness_of_always_viol {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {viol : S → Prop}
+    (hviol : ts.ReachInvariant viol) :
+    (∃ st, (ts.l2sSystem obs fair viol).Reachable st ∧ l2sBad obs st) ↔
+    (∃ st, (ts.l2sSystem obs fair (fun _ => True)).Reachable st ∧ l2sBad obs st) := by
+  rw [ts.l2sSystem_reachable_bad_iff_fairLasso, ts.l2sSystem_emptiness_reachable_bad_iff]
+  constructor
+  · rintro ⟨pref, cyc, p, hpath, hclose, _, hfair⟩
+    exact ⟨pref, cyc, p, hpath, hclose, ⟨0, Nat.zero_le _, trivial⟩, hfair⟩
+  · rintro ⟨pref, cyc, p, hpath, hclose, _, hfair⟩
+    refine ⟨pref, cyc, p, hpath, hclose, ⟨0, Nat.zero_le _, ?_⟩, hfair⟩
+    exact hviol (p 0) ⟨0, p, ⟨hpath.1, fun _ hi => (Nat.not_lt_zero _ hi).elim⟩, rfl⟩
+
+/-- `HAS_RUN` certification soundness (valid on arbitrary, possibly infinite state spaces):
+any reachable `l2sBad` on `l2sSystem obs fair (fun _ => True)` certifies `ts.HasFairRun fair`. -/
+theorem l2sSystem_emptiness_certifies_hasFairRun {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop}
+    (hcong : ts.FairObsCongruence obs fair (fun _ => True))
+    {st : L2SState S O m}
+    (hreach : (ts.l2sSystem obs fair (fun _ => True)).Reachable st)
+    (hbad : l2sBad obs st) :
+    ts.HasFairRun fair := by
+  obtain ⟨σ, hfair, _⟩ := ts.l2sSystem_bad_certifies_fair_counterexample hcong hreach hbad
+  exact ⟨σ, hfair⟩
+
+/-- Strengthened `HAS_RUN` certification (valid on arbitrary state spaces without assuming
+`L` is an invariant): any reachable `l2sBad` on `l2sSystemStrengthened obs fair (fun _ => True) L`
+certifies `ts.HasFairRun fair`. -/
+theorem l2sSystem_strengthened_emptiness_certifies_hasFairRun {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {L : S → Prop}
+    (hcong : ts.FairObsCongruence obs fair (fun _ => True))
+    {st : L2SState S O m}
+    (hreach : (ts.l2sSystemStrengthened obs fair (fun _ => True) L).Reachable st)
+    (hbad : l2sBad obs st) :
+    ts.HasFairRun fair := by
+  obtain ⟨σ, hfair, _⟩ :=
+    ts.l2sSystem_strengthened_bad_certifies_fair_counterexample hcong hreach hbad
+  exact ⟨σ, hfair⟩
+
+/-- `NO_RUN` finite-state emptiness soundness: on a finite observable quotient `[Fintype O]`,
+proving `ReachInvariant (fun st => ¬ l2sBad obs st)` on `l2sSystem obs fair (fun _ => True)`
+proves `¬ ts.HasFairRun fair`. (Unsound on infinite state spaces: see `counterTS` in
+`L2SStrengtheningExamples`.) -/
+theorem finite_l2sSystem_emptiness_proves_noFairRun [Fintype O] {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop}
+    (hinv : (ts.l2sSystem obs fair (fun _ => True)).ReachInvariant (fun st => ¬ l2sBad obs st)) :
+    ¬ ts.HasFairRun fair := by
+  rintro ⟨σ, hfair⟩
+  exact ts.finite_l2sSystem_proves_fair_safety hinv σ hfair 0 trivial
+
+/-- Direct k-induction emptiness proof (`NO_RUN`) on a finite observable quotient `O`. -/
+theorem finite_l2sSystem_emptiness_kInduction_proves_noFairRun [Fintype O] {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop}
+    (hcong : ts.FairObsCongruence obs fair (fun _ => True)) {k : Nat}
+    (hbase : (ts.l2sSystem obs fair (fun _ => True)).BaseHolds (fun st => ¬ l2sBad obs st) k)
+    (hstep : (ts.l2sSystem obs fair (fun _ => True)).SimpleStepObs (l2sObs obs)
+      (fun st => ¬ l2sBad obs st) k) :
+    ¬ ts.HasFairRun fair :=
+  ts.finite_l2sSystem_emptiness_proves_noFairRun
+    ((ts.l2sSystem obs fair (fun _ => True)).kInduction_obs_sound
+      (ts.l2sSystem_obsCongruence hcong) hbase hstep)
+
+/-- Strengthened finite-state `NO_RUN` emptiness proof using a fair-run invariant `L`. -/
+theorem finite_l2sSystem_strengthened_emptiness_proves_noFairRun [Fintype O] {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop} {L : S → Prop}
+    (hL : ts.FairInvariant fair L)
+    (hinv : (ts.l2sSystemStrengthened obs fair (fun _ => True) L).ReachInvariant
+      (fun st => ¬ l2sBad obs st)) :
+    ¬ ts.HasFairRun fair := by
+  rintro ⟨σ, hfair⟩
+  exact ts.finite_l2sSystem_strengthened_proves_fair_safety hL hinv σ hfair 0 trivial
+
+/-- Exact equivalence on finite observable quotients `[Fintype O]` with `FairObsCongruence`:
+`l2s` emptiness (`ReachInvariant (¬ l2sBad obs)` with `viol = True`) holds if and only if
+`¬ ts.HasFairRun fair`. -/
+theorem finite_l2sSystem_emptiness_iff_noFairRun [Fintype O] {obs : S → O} {m : Nat}
+    {fair : Fin m → S → Prop}
+    (hcong : ts.FairObsCongruence obs fair (fun _ => True)) :
+    (ts.l2sSystem obs fair (fun _ => True)).ReachInvariant (fun st => ¬ l2sBad obs st) ↔
+    ¬ ts.HasFairRun fair :=
+  ⟨ts.finite_l2sSystem_emptiness_proves_noFairRun,
+    fun hno _ hreach hbad => hno (ts.l2sSystem_emptiness_certifies_hasFairRun hcong hreach hbad)⟩
+
 /-! ## Captured-`previous` 1-step Markov history extension -/
 
 -- [impl->req~behavioral-k-induction~1]
