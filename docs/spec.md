@@ -506,6 +506,28 @@ elaboration agreement and derive original-context transport from resolved
 ownership and capture-avoiding frames. Frontend provenance and backend
 preservation remain independent downstream obligations.
 
+Formalize the pre-resolution lowering contract for compile-time indexed finite
+sequences (`T[N]`, multi-dimensional shapes, inclusive slices `a[lo..hi]`,
+wildcards `a[*]`, partial trailing subscripts, static `for` loops and `if/else`)
+and demand-driven parameterized abstraction monomorphization
+([indexed-sequence contract](behavioral-structure.md#indexed-finite-sequences-and-demand-driven-monomorphization)):
+prove the row-major flattening bijection, zero-dimension collapse, and
+zero-length array non-instantiation (`MonoTable.requestIfNonEmpty` /
+`zero_dim_no_request`, with an eager-monomorph UNSAT boundary witness showing
+that emitting an unreferenced `abstract Word_0 1..2` with 0 subtypes leaves 0
+admissible traces), exact agreement of `balancedUnion` with indexed unions,
+relational join distribution, and empty-slice typed `.dref = ∅` semantics,
+inclusive `forRange` unrolling, scope-qualified and canonicalized `ArgKey`
+memoization (`C1.Local` vs. `C2.Local` separation and `n[1+1] = n[2]`
+deduplication), bidirectional alpha-hygiene against immediate `ownNames`,
+inherited `superNames`, AND descendant `subNames` (with both upward
+`superScope` and reverse-order subtype collision counterexamples), the two-way
+`AbstractMultiplicity.Valid` boundary between independent per-monomorph
+multiplicities and a single shared abstract multiplicity, and temporal
+preservation of additive T1 `EverLive`/`WithinScope` decomposition and per-slot
+`initial`/`final`/`finalref`/`finaltarget` modifiers, with a parallel Bend 2
+companion slice and mutation gate.
+
 Covers:
 - `intent~formalization-foundation~1`
 - `intent~parallel-bend-formalization~1`
@@ -785,6 +807,12 @@ empty product is one. Require every contributing value defined, and reject an
 infinite occurrence collection even if its values coincide or contain zero.
 Frontend expansion of aggregate operands must preserve the intended occurrences;
 a syntactic union split into separate aggregates is not a deduplicated head union.
+For compile-time indexed sequence slices lowered via `balancedUnion`, prove exact
+cardinality and `Fold.eval` additivity across pairwise-disjoint slots alongside
+an explicit aliasing counterexample showing the deduplication discrepancy when
+indices overlap, plus empty-slice neutral fold laws (`hi < lo` or `n = 0` gives
+`Fold.sum.eval = some 0`, `Fold.product.eval = some 1`) preserving typed empty
+semantics.
 
 Provide filtered comprehension aggregates (`sum`/`product` with `where` filter
 predicates) with
