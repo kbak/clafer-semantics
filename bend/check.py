@@ -965,6 +965,54 @@ def check_behavioral_k_induction(command, environment, out):
     run_slice(BEHAVIORAL_K_INDUCTION_SPEC, command, environment, out)
 
 
+BEHAVIORAL_FILTERED_AGGREGATE_SPEC = SliceSpec(
+    name='behavioral_filtered_aggregate',
+    label='Clafer/Behavioral/FilteredAggregate filtered comprehension aggregates, guarded-term lowering, D3 strict-ite boundary and VM-packing inverse set-reference equivalence',
+    directory='Clafer/Behavioral/FilteredAggregate',
+    modules=(
+        'FilteredAggregate.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+        'LAWS.bend',
+        'PROOF.bend',
+    ),
+    laws=(
+        'eval_filtered_empty',
+        'eval_filtered_eq_guarded',
+        'strict_ite_agrees_when_total',
+        'strict_ite_fails_on_unselected_none',
+        'strict_ite_fails_on_vm_packing_witness',
+        'filter_none_fails',
+        'vm_packing_inverse_agrees',
+        'candidate_lower_term_sound',
+        'candidate_lower_eq_filtered',
+        'observations',
+    ),
+    expected=[1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1],
+    mutated=[1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0],
+    mutation_file='Clafer/Behavioral/FilteredAggregate/Candidate.bend',
+    mutation_before='  FA.guarded_term(op, p, v)',
+    mutation_after='  FA.strict_ite_term(op, p, v)',
+    mutation_location='candidate_lower_term_sound',
+    lean_oracle='tests/bend_behavioral_filtered_aggregate_comparison.lean',
+    mutant_files=(
+        'FilteredAggregate.bend',
+        'Examples.bend',
+        'Candidate.bend',
+        'Comparison.bend',
+    ),
+    correspondence='Clafer/Behavioral/{FilteredAggregate,FilteredAggregateExamples}',
+)
+
+
+# [utest->req~behavioral-integer-aggregates~1]
+# [itest->req~clafer-finite-checker~1]
+# [itest->req~clafer-checker-witnesses~1]
+def check_behavioral_filtered_aggregate(command, environment, out):
+    run_slice(BEHAVIORAL_FILTERED_AGGREGATE_SPEC, command, environment, out)
+
+
 BEHAVIORAL_INDEXED_SEQUENCE_SPEC = SliceSpec(
     name='behavioral_indexed_sequence',
     label='Clafer/Behavioral/IndexedSequence compile-time indexed sequences, balanced unions, inclusive ranges and monomorphization hygiene',
@@ -1042,6 +1090,7 @@ SLICES = (
     check_behavioral_guarded_safety,
     check_behavioral_capacity_bounds,
     check_behavioral_k_induction,
+    check_behavioral_filtered_aggregate,
     check_behavioral_indexed_sequence,
 )
 
