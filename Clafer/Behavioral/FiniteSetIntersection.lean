@@ -12,7 +12,7 @@ public import Mathlib.Data.Set.Finite.Basic
 
 Formalizes the three finite-domain optimization and lowering rules arising in
 `FiniteSetEncoding` (`gsdlab/chocosolver#194`, PR #222; tracked in
-`kbak/clafer-semantics#447`):
+`gsdlab/clafer-semantics#447`):
 
 1. **Finite-domain set-intersection cardinality PB lowering:**
    Given a finite domain `D : Finset U` covering `A ∩ B` (in particular

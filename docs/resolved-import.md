@@ -3,7 +3,7 @@
 The importer checks resolved compiler JSON inside
 `Clafer/Verification/`, with external capture/protocol code under
 `scripts/verification/`, as specified in the
-[resolved-import issue](https://github.com/kbak/clafer-semantics/issues/51). It targets the accepted S fragment in the
+[resolved-import issue](https://github.com/gsdlab/clafer-semantics/issues/51). It targets the accepted S fragment in the
 [comparison contract](resolved-ir-comparison.md), using the
 [effective core and finite checker](structural-checker.md). The [bounded comparison
 harness](bounded-comparison.md) supplies candidate pinning, scoped solver execution,
@@ -132,8 +132,8 @@ its separate output files cannot establish a generation receipt.
 
 ## Candidate build qualification
 
-The [release adoption](https://github.com/kbak/clafer-semantics/issues/185)
-uses the [qualified build route](https://github.com/kbak/clafer-semantics/issues/167)
+The [release adoption](https://github.com/gsdlab/clafer-semantics/issues/185)
+uses the [qualified build route](https://github.com/gsdlab/clafer-semantics/issues/167)
 for the selected 0.5.8 release in default import and bounded comparison. The
 original `0.5.8-candidate` selector remains a build alias for the
 same immutable identity; its name grants no additional source admission. The
@@ -243,16 +243,16 @@ Other revisions, including the earlier 0.5.8 prerelease
 are rejected. The version string alone does not identify an admitted producer.
 Historical evidence keeps its original compiler, adapter and runtime identities. To import
 or replay a historical bundle, use the repository revision and matching tools
-recorded with that evidence; the [pre-upgrade adapter](https://github.com/kbak/clafer-semantics/tree/c183c1c2e4cc22cc9f41ea78733a20fc3610b50b/scripts/verification)
+recorded with that evidence; the [pre-upgrade adapter](https://github.com/gsdlab/clafer-semantics/tree/c183c1c2e4cc22cc9f41ea78733a20fc3610b50b/scripts/verification)
 retains the 0.5.4 implementation. Do not relabel old captures as current evidence.
 The last 0.5.8 prerelease adapter is retained at
-[the prerelease adoption](https://github.com/kbak/clafer-semantics/tree/e96284c98b103fe0871c00eb96210a40e5c1ea67).
-The last 0.5.7 adapter is retained at [the pre-upgrade revision](https://github.com/kbak/clafer-semantics/tree/a18890612e38872f3fb5842ed323042aea34e1ed);
+[the prerelease adoption](https://github.com/gsdlab/clafer-semantics/tree/e96284c98b103fe0871c00eb96210a40e5c1ea67).
+The last 0.5.7 adapter is retained at [the pre-upgrade revision](https://github.com/gsdlab/clafer-semantics/tree/a18890612e38872f3fb5842ed323042aea34e1ed);
 replay additionally requires the exact original source snapshot recorded with
 each bundle, which may predate that revision. Current regression tests execute fresh 0.5.8 captures and
 reject legacy identities; paired producer checks keep the historical exporter
 bytes unchanged. The downstream compiler adopts this immutable semantics API and
-its comparison tools under [compiler issue #128](https://github.com/kbak/clafer-compiler-lean/issues/128),
+its comparison tools under [compiler issue #128](https://github.com/gsdlab/clafer-compiler-lean/issues/128),
 with initializer/absence qualification remaining separately owned.
 The capture manifest hashes raw bytes of `input.cfr`, `analyzed.json`, `model.als`, `generation.json`
 and `build.json`, and carries explicit bounds. It does not hash itself.

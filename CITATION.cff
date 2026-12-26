@@ -7,8 +7,8 @@ title: 'Clafer Semantics: formal semantics of Clafer in Lean 4'
 authors:
   - family-names: Bąk
     given-names: Kacper
-repository-code: 'https://github.com/kbak/clafer-semantics'
-url: 'https://github.com/kbak/clafer-semantics'
+repository-code: 'https://github.com/gsdlab/clafer-semantics'
+url: 'https://github.com/gsdlab/clafer-semantics'
 license: MIT
 abstract: >-
   A research formalization of Clafer modeling semantics with reusable DP-graph

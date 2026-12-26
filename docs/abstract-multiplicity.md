@@ -4,7 +4,7 @@ The **abstract-multiplicity/v1** extension gives authored bounds on abstract
 clafers an aggregate meaning. It composes with the behavioral profile through
 `Clafer.Behavioral.AbstractMultiplicity`; the historical static checker, importer
 and `Structural.Core` APIs retain their recorded meanings. The
-[accepted decision](https://github.com/kbak/clafer-semantics/issues/193) and
+[accepted decision](https://github.com/gsdlab/clafer-semantics/issues/193) and
 [source disposition](sources.md#aggregate-abstract-multiplicity) distinguish this
 language extension from the papers and the pinned Haskell comparison profile.
 

@@ -6,7 +6,7 @@ import ../../../Common/Int.bend as IntLib
 # Clafer/Behavioral/FilteredAggregate: clean Data-first Bend 2 companion for
 # filtered comprehension aggregates (`sum/product v : D where P(v) | e(v)`),
 # non-strict guarded-term lowering, D3-strict `ite` totality boundary, and
-# inverted set-reference equivalence (issue kbak/clafer-semantics#441 /
+# inverted set-reference equivalence (issue gsdlab/clafer-semantics#441 /
 # gsdlab/chocosolver#198).
 #
 # Canonical Lean references:

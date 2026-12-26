@@ -4,7 +4,7 @@
 
 The [behavioral profile](behavioral-profile.md) uses the independent richer
 structural and expression interfaces below. They implement the S4 bridge owned
-by [structural atom compatibility](https://github.com/kbak/clafer-semantics/issues/126),
+by [structural atom compatibility](https://github.com/gsdlab/clafer-semantics/issues/126),
 while preserving the guarded [trace foundation](behavioral-traces.md) and all
 historical static meanings. The [source ledger](sources.md#behavioral-profile-sources)
 fixes the compiler candidate and document hashes. S1–S11 denote static errata;
@@ -130,7 +130,7 @@ specialized resolution. Absence does not rebind stored values; standalone this
 is live-filtered, while direct this-parent navigation starts at the retained
 identity and requires only a live fixed parent.
 
-The [reviewed partial-domain rule](https://github.com/kbak/clafer-semantics/issues/126#issuecomment-6687520296)
+The [reviewed partial-domain rule](https://github.com/gsdlab/clafer-semantics/issues/126#issuecomment-6687520296)
 extends the accepted mathematical arithmetic. `PartialObservation` returns
 `Option Prop` and `Option (Set U)`. `Formula.Defined` requires:
 
@@ -161,7 +161,7 @@ reappearance, absent attachments, inactive anchors and undefined arithmetic.
 
 ## Integer-set conversion
 
-The [reviewed D3 conversion](https://github.com/kbak/clafer-semantics/issues/126#issuecomment-6685233729)
+The [reviewed D3 conversion](https://github.com/gsdlab/clafer-semantics/issues/126#issuecomment-6685233729)
 uses the sum of a finite observed integer set for an arithmetic operand. An absent
 optional numeric clafer contributes zero in arithmetic. Presence and relational
 equality still operate on the original collection: the empty set is not `{0}`.
@@ -189,7 +189,7 @@ the guarded temporal adapter.
 
 ## Mathematical arithmetic
 
-The [reviewed scalar rule](https://github.com/kbak/clafer-semantics/issues/126#issuecomment-6685442865)
+The [reviewed scalar rule](https://github.com/gsdlab/clafer-semantics/issues/126#issuecomment-6685442865)
 uses mathematical integers, division truncating toward zero, and the corresponding
 signed remainder. Both division and remainder are undefined at a zero divisor,
 including `0/0` and `0%0`. Undefined operands propagate. Thus an absent optional
@@ -205,7 +205,7 @@ The [witnesses](../Clafer/Behavioral/ArithmeticExamples.lean) cover signed divis
 and remainder, all zero-divisor cases, absence in either operand position,
 propagation through multiplication by zero, and values beyond 32-bit range.
 
-The [backend audit](https://github.com/kbak/clafer-semantics/issues/126#issuecomment-6685412556)
+The [backend audit](https://github.com/gsdlab/clafer-semantics/issues/126#issuecomment-6685412556)
 shows why these are explicit source choices. Alloy 6.2.0 admits bitvector
 wraparound and total zero-divisor results by default; its `--nooverflow` mode
 rejects the tested zero-divisor and overflowing witnesses. The pinned Choco
@@ -219,7 +219,7 @@ backend-correctness proof. Pins and source hashes are in the [source ledger](sou
 
 ## Aggregates and extrema
 
-The [reviewed empty-extrema rule](https://github.com/kbak/clafer-semantics/issues/126#issuecomment-6685652746)
+The [reviewed empty-extrema rule](https://github.com/gsdlab/clafer-semantics/issues/126#issuecomment-6685652746)
 preserves a defined empty result for `min`/`max` of an empty integer collection.
 Applying arithmetic conversion to that result gives zero; relational equality
 with `{0}` remains false. A finite nonempty integer observation selects its unique
@@ -248,7 +248,7 @@ Neither the selector nor the fold makes the whole primitive domain finite.
 occurrence-indexed folds with filtered comprehension aggregates
 `sum v : D where P(v) | e(v)` and `product v : D where P(v) | e(v)` via
 `Aggregate.Fold.evalFiltered` without altering existing `IntegerExpr` inductives.
-The [filtered-aggregate formalization issue](https://github.com/kbak/clafer-semantics/issues/441)
+The [filtered-aggregate formalization issue](https://github.com/gsdlab/clafer-semantics/issues/441)
 and the [ChocoSolver filtered-comprehension design](https://github.com/gsdlab/chocosolver/issues/198)
 motivate these exact [D3](#captured-static-atoms-and-partial-temporal-composition)
 definedness and lowering boundaries:
@@ -378,7 +378,7 @@ guarded SAT with `Opt` absent versus false UNSAT when the parent guard is droppe
 
 ## Fixed-width bitvectors
 
-The [fixed-width bitvector extension](https://github.com/kbak/clafer-semantics/issues/442)
+The [fixed-width bitvector extension](https://github.com/gsdlab/clafer-semantics/issues/442)
 formalizes fixed-width bitvectors (`bv<w>`, `ValidWidth w := 1 ≤ w`) in
 [`BitVector.lean`](../Clafer/Behavioral/BitVector.lean) alongside the existing
 unbounded mathematical integer semantics (which remains unchanged). Every bitvector
@@ -468,7 +468,7 @@ so `Clafer.Behavioral` stays free of verification imports.
 [`FiniteSetIntersection`](../Clafer/Behavioral/FiniteSetIntersection.lean) formalizes
 three finite-domain lowering and search-pruning rules for set-intersection
 cardinalities, disjoint set cliques and monotonic lookup tables, tracked in the
-[finite-domain set-intersection formalization issue](https://github.com/kbak/clafer-semantics/issues/447)
+[finite-domain set-intersection formalization issue](https://github.com/gsdlab/clafer-semantics/issues/447)
 for the [Choco solver finite-set encoding](https://github.com/gsdlab/chocosolver/issues/194):
 
 - **Finite-domain set-intersection PB indicator lowering:** Given a finite domain
@@ -525,8 +525,8 @@ on the concrete translated IR.
 
 ## Candidate initializer equations
 
-The [presence-guard decision](https://github.com/kbak/clafer-semantics/issues/169)
-and [collection extension](https://github.com/kbak/clafer-semantics/issues/170)
+The [presence-guard decision](https://github.com/gsdlab/clafer-semantics/issues/169)
+and [collection extension](https://github.com/gsdlab/clafer-semantics/issues/170)
 require an initializer RHS only when its head collection is nonempty. This
 applies to the static equations for both `=` and `:=`, and to temporal collection
 `:=` at each parent birth. Per-instance `:=` checks each reference head's own
@@ -715,7 +715,7 @@ canonical Lean oracle comparison.
 | T8 | Supply inherited heads, assignments and target images; S5 owns final/finalref/finaltarget predicates. |
 | B32/D4 | Adopt classified hard `:=` and every-live `=` with declaration-level presence guards; retain the strict historical API in `Legacy`. |
 
-The [original initializer disposition](https://github.com/kbak/clafer-semantics/issues/126#issuecomment-6687520296)
+The [original initializer disposition](https://github.com/gsdlab/clafer-semantics/issues/126#issuecomment-6687520296)
 is retained in `Initializers.Legacy`, including its strict Boolean implication
 and rejection of `:=`. The [current contract](behavioral-initializers.md) adopts
 the later reviewed guard and initialization rules. General Boolean implication

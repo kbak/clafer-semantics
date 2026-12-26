@@ -37,8 +37,8 @@ The [accepted initializer contract](behavioral-initializers.md#guard-collection-
 and [candidate equations](behavioral-structure.md#candidate-initializer-equations)
 own the rule `H.Nonempty → rhs = some T`. General Boolean implication remains
 strict; this declaration guard is outside that evaluation. The partial guard
-is the adopted [#169](https://github.com/kbak/clafer-semantics/issues/169)/
-[#170](https://github.com/kbak/clafer-semantics/issues/170) extension, not a theorem
+is the adopted [#169](https://github.com/gsdlab/clafer-semantics/issues/169)/
+[#170](https://github.com/gsdlab/clafer-semantics/issues/170) extension, not a theorem
 derived from the paper. Behavioral §5 Definitions 3–5 and §6.1 supply its context.
 The [D3 arithmetic source decision](sources.md#behavioral-arithmetic-comparison)
 owns coercion and partial division. Source name/type validity, multiplicities,

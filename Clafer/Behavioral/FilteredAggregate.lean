@@ -5,7 +5,7 @@ public import Clafer.Behavioral.PartialCompatibility
 /-!
 # Filtered comprehension aggregates and D3 guarded-sum lowering boundaries
 
-Issue kbak/clafer-semantics#441 (related to gsdlab/chocosolver#198). Formalizes
+Issue gsdlab/clafer-semantics#441 (related to gsdlab/chocosolver#198). Formalizes
 filtered integer comprehension aggregates `sum v : D where P(v) | e(v)` and
 `product v : D where P(v) | e(v)` over the existing `Aggregate.Fold` and
 `PrimitiveExpression` / `PartialObservation` behavioral semantics without

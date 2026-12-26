@@ -2,8 +2,8 @@
 
 <!-- [impl->req~public-foundation~1] -->
 
-[![CI](https://github.com/kbak/clafer-semantics/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kbak/clafer-semantics/actions/workflows/ci.yml)
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/kbak/clafer-semantics)
+[![CI](https://github.com/gsdlab/clafer-semantics/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gsdlab/clafer-semantics/actions/workflows/ci.yml)
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/gsdlab/clafer-semantics)
 
 **A [Lean 4](https://lean-lang.org/) formalization of Clafer's modeling semantics,
 with a parallel [Bend 2](bend/README.md) companion formalization.**
@@ -66,7 +66,7 @@ it does not establish universal compiler correctness. See the [current scope](do
 Install Git and [Lean via elan](https://lean-lang.org/install/), then:
 
 ```sh
-git clone https://github.com/kbak/clafer-semantics.git
+git clone https://github.com/gsdlab/clafer-semantics.git
 cd clafer-semantics
 lake exe cache get
 lake build
@@ -99,7 +99,7 @@ building these Lean examples does not require Java, Haskell or Alloy.
 ## Contribute
 
 Questions, bug reports, documentation improvements, and small proof contributions
-are welcome. Start with the [issues](https://github.com/kbak/clafer-semantics/issues)
+are welcome. Start with the [issues](https://github.com/gsdlab/clafer-semantics/issues)
 and [contribution guide](CONTRIBUTING.md). Discuss semantic changes in an issue
 before implementation, identifying the relevant paper sections and acceptance criteria.
 
