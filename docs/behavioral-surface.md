@@ -18,7 +18,7 @@ Covers:
 
 ## Reviewed source choices
 
-The [review summary in #127](https://github.com/kbak/clafer-semantics/issues/127)
+The [review summary in #127](https://github.com/gsdlab/clafer-semantics/issues/127)
 collects these decisions for Clafer developers. The distinguishing historical
 comparison below uses `gsdlab/clafer@af858ec0fe3ce2ceacb7fd120947c058233086d6`.
 The [current 0.5.8 profile](sources.md#qualified-058-source-and-comparison-profile)
@@ -30,8 +30,8 @@ includes the later pattern/modifier corrections without rewriting these witnesse
 | Precedence after q | Start at the first q; a later q cannot erase an earlier violation. | Reject q@0, p@1, q@2, s@3. The pinned expansion can choose q@2. |
 | Reference modifiers | `finalref` fixes each live head's reference; `finaltarget` fixes its parent's target image; `final` fixes heads and references. | Two heads swapping targets preserve `finaltarget` and violate `finalref`. The pinned compiler uses per-head equality for both. |
 
-The [response/modifier decision](https://github.com/kbak/clafer-semantics/issues/127#issuecomment-6689325093)
-and [first-opener decision](https://github.com/kbak/clafer-semantics/issues/127#issuecomment-6689399331)
+The [response/modifier decision](https://github.com/gsdlab/clafer-semantics/issues/127#issuecomment-6689325093)
+and [first-opener decision](https://github.com/gsdlab/clafer-semantics/issues/127#issuecomment-6689399331)
 authorize these interpretations. The behavioral paper §§6.1–6.2, p.2:32 defines
 `final` child-set stability and nested lifetime limits; it does **not** define
 `finalref` or `finaltarget`. Their precise distinction is an explicit completion

@@ -5,7 +5,7 @@ signed evaluation, normalization and lowering to ordinary infinite-time temporal
 logic. The [trace foundation](behavioral-traces.md) supplies identities, presence,
 structural validity and lifetime boundaries. This contract implements the signed
 temporal part of the [behavioral profile](behavioral-profile.md), with the
-[approved identity-observation decision](https://github.com/kbak/clafer-semantics/issues/125#issuecomment-6684850305).
+[approved identity-observation decision](https://github.com/gsdlab/clafer-semantics/issues/125#issuecomment-6684850305).
 Structural atom integration and surface reductions retain their separate owners.
 The [finite verification contract](behavioral-verification.md) provides lasso
 evaluation and its agreement with this independent meaning. No compiler, finite
@@ -367,7 +367,7 @@ retains that history explicitly.
 ## Absent references and value obligations
 
 An absent instance has no reference tuples, including when it never appears.
-The [accepted reading and A–F cases](https://github.com/kbak/clafer-semantics/issues/168#issuecomment-6812362878)
+The [accepted reading and A–F cases](https://github.com/gsdlab/clafer-semantics/issues/168#issuecomment-6812362878)
 follow the existing live-endpoint and parent-lifetime definitions. No new
 reference representation or temporal cancellation rule is needed.
 [AbsentReference](../Clafer/Behavioral/AbsentReference.lean) exports their

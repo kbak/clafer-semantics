@@ -9,7 +9,7 @@ Qualification composes those meanings and records their exact correspondence
 with finite checking. Source meaning remains independent of the finite evaluator,
 compiler frontend and Alloy backend. This document describes the accepted profile's
 mathematical contract; acceptance and source-matched execution evidence belong
-to the [qualification issue](https://github.com/kbak/clafer-semantics/issues/129)
+to the [qualification issue](https://github.com/gsdlab/clafer-semantics/issues/129)
 and its PR.
 
 Covers:
@@ -210,7 +210,7 @@ the inspected two-commit delta through `8cfa0f3`. It preserves the primary sourc
 identity and makes no claim of final-release qualification.
 
 The historical immutable prerelease profile with D1–D5 was accepted; its qualification
-evidence and acceptance record remain on the [qualification issue](https://github.com/kbak/clafer-semantics/issues/129).
+evidence and acceptance record remain on the [qualification issue](https://github.com/gsdlab/clafer-semantics/issues/129).
 A later source-profile change still requires explicit delta review and acceptance.
 Main integration requires the concrete candidate's full validation, independent
 review and merge authorization under the [ordered release gates](behavioral-profile.md#integration-and-acceptance).

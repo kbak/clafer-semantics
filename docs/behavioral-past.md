@@ -11,7 +11,7 @@ This extends the behavioral paper §5 Definitions 3–5 / §6.1, following the
 [selected source and lifetime decision](sources.md#past-time-extension).
 Independent interval laws, source formulas, signed normalization, strict partial
 domains and initializer lowering are exposed through `Clafer.Behavioral`. The
-[formula/core integration](https://github.com/kbak/clafer-semantics/issues/188)
+[formula/core integration](https://github.com/gsdlab/clafer-semantics/issues/188)
 adds exact finite evaluation through history-carrying machines. Downstream parser
 and backend adoption and Haskell comparison qualification remain separate.
 

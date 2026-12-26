@@ -17,10 +17,10 @@ The [bounded comparison harness](bounded-comparison.md) supplies candidate pinni
 decoding, enumeration and replay under `scripts/verification/` using the solver
 profile specified below.
 
-The [compatibility-audit issue](https://github.com/kbak/clafer-semantics/issues/49) and
-[contract review PR](https://github.com/kbak/clafer-semantics/pull/55) record acceptance
-within the [bounded comparison project issue](https://github.com/kbak/clafer-semantics/issues/48).
-The [finite structural semantics issue](https://github.com/kbak/clafer-semantics/issues/50)
+The [compatibility-audit issue](https://github.com/gsdlab/clafer-semantics/issues/49) and
+[contract review PR](https://github.com/gsdlab/clafer-semantics/pull/55) record acceptance
+within the [bounded comparison project issue](https://github.com/gsdlab/clafer-semantics/issues/48).
+The [finite structural semantics issue](https://github.com/gsdlab/clafer-semantics/issues/50)
 records the checker and representation obligations derived from this contract.
 
 The [decision table](#decisions-accepted-locations-and-dependency-boundaries)
@@ -54,9 +54,9 @@ Later revisions require a new matrix audit, even if a version string is unchange
 
 ### Compiler 0.5.4 compatibility
 
-The historical executable [import profile](https://github.com/kbak/clafer-semantics/blob/c183c1c2e4cc22cc9f41ea78733a20fc3610b50b/docs/resolved-import.md) used
+The historical executable [import profile](https://github.com/gsdlab/clafer-semantics/blob/c183c1c2e4cc22cc9f41ea78733a20fc3610b50b/docs/resolved-import.md) used
 [0.5.4 at `6750e6f591b2131549122c13dee94d3d2257eaea`](https://github.com/gsdlab/clafer/tree/6750e6f591b2131549122c13dee94d3d2257eaea),
-as requested in [the dependency update](https://github.com/kbak/clafer-semantics/issues/115).
+as requested in [the dependency update](https://github.com/gsdlab/clafer-semantics/issues/115).
 The original matrix and its immutable 0.5.3 locators remain historical evidence;
 this assessment records the affected entries for that profile. The MIT
 license, source archive, resolver and build identities are checked independently.
@@ -83,7 +83,7 @@ their original source and tools; current validation exercises the selected
 
 The historical 0.5.7 structural profile pins the merged
 [PR #113 revision `f6ca5b887d7bacc09915c6fc0278064c8371beac`](https://github.com/gsdlab/clafer/tree/f6ca5b887d7bacc09915c6fc0278064c8371beac),
-package 0.5.7, as selected for [the adapter update](https://github.com/kbak/clafer-semantics/issues/148).
+package 0.5.7, as selected for [the adapter update](https://github.com/gsdlab/clafer-semantics/issues/148).
 This audit compares the full 0.5.4-to-merge pipeline, including earlier release
 branch changes. It does not replace the separate behavioral source profiles.
 The exact archive/schema identities are owned by the [import guide](resolved-import.md).

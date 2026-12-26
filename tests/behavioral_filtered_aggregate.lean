@@ -3,7 +3,7 @@ module
 import Clafer.Behavioral.FilteredAggregateExamples
 
 /-! Regression checks for filtered comprehension aggregates and D3 guarded-sum
-lowering boundaries (issue kbak/clafer-semantics#441). -/
+lowering boundaries (issue gsdlab/clafer-semantics#441). -/
 
 -- [utest->req~behavioral-integer-aggregates~1]
 #check Clafer.Behavioral.Aggregate.Fold.identity

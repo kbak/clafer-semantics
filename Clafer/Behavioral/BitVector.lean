@@ -24,7 +24,7 @@ and unsigned extrema (`Extreme.selectBV`).
 
 Target semantics correspond to `gsdlab/chocosolver#196` (`BitVec.java`,
 `NumericEncoding.java`, `ExpressionEncoder.java`, `L2SChecker.java`) and
-`kbak/clafer-semantics#442`. This module stays pure behavioral source semantics
+`gsdlab/clafer-semantics#442`. This module stays pure behavioral source semantics
 and imports no transition-system or verification modules.
 -/
 

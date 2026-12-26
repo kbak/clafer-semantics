@@ -7,7 +7,7 @@ inputs, not additions to the supported structural importer or its default compar
 suite. The [source disposition](../../../docs/sources.md#temporal-let-substitution)
 and [formula contract](../../../docs/behavioral-formulas.md#let-capture-and-substitution)
 own the meaning and limits. Executed comparison evidence belongs to
-[issue #174](https://github.com/kbak/clafer-semantics/issues/174) and its PR.
+[issue #174](https://github.com/gsdlab/clafer-semantics/issues/174) and its PR.
 
 For replay, compile the inputs with the exact candidate to explicit Clafer,
 JSON and Alloy. Inspect the resolved explicit bodies before solving. Use Alloy

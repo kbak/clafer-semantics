@@ -2,9 +2,9 @@
 
 `impl~behavioral-profile-contract~1`
 
-This is the contract accepted through [profile adoption (S1)](https://github.com/kbak/clafer-semantics/issues/123).
+This is the contract accepted through [profile adoption (S1)](https://github.com/gsdlab/clafer-semantics/issues/123).
 The decision register below records the adopted meanings and their source departures.
-The [accepted research direction](https://github.com/kbak/clafer-semantics/issues/112#issuecomment-6673473063)
+The [accepted research direction](https://github.com/gsdlab/clafer-semantics/issues/112#issuecomment-6673473063)
 selects independent source semantics; later feature acceptance supplies the
 delivered definitions. This document specifies the complete intended behavioral surface,
 its owners and verification obligations.
@@ -34,7 +34,7 @@ The reviewed **hard-initializers/v1** extension updates B32/D4 according to the
 [initializer contract](behavioral-initializers.md) and accepted #169–#172 decisions.
 The separately composed **abstract-multiplicity/v1** extension adopts
 [authored aggregate abstract bounds](abstract-multiplicity.md) under the
-accepted [issue #193 decision](https://github.com/kbak/clafer-semantics/issues/193).
+accepted [issue #193 decision](https://github.com/gsdlab/clafer-semantics/issues/193).
 Its source API composes every-state counts with structural/modifier/constraint
 meaning; it does not requalify the 0.5.8 Haskell comparison boundary.
 The **initializer-clocks/v1** extension adds explicit per-instance/per-collection
@@ -302,7 +302,7 @@ semantics for the new Alloy 6.2.0 backend.
 
 ## Decisions requiring contract review
 
-The [public contract questions](https://github.com/kbak/clafer-semantics/issues/123#issuecomment-6673807549)
+The [public contract questions](https://github.com/gsdlab/clafer-semantics/issues/123#issuecomment-6673807549)
 record the concrete source conflicts below. No unresolved row authorizes a dependent
 interpretation. Record its disposition
 publicly on [profile adoption][S1] and the owning ticket before adding a definition;
@@ -313,11 +313,11 @@ features cannot disappear through an unsupported-input guard.
 
 | Decision | Evidence / conflict | Required resolution and owners |
 | --- | --- | --- |
-| D1: observations of stored identities — adopted | P §5 pp. 2:26–28 attaches snapshots to environment values; pinned `AlloyLtl.genPExp'` emits bound variables as stable identities and current-state navigation. `thisAlive` filters standalone `this`, whereas direct `this` navigation starts at the identity even after its disappearance. | [Approved disposition](https://github.com/kbak/clafer-semantics/issues/123#issuecomment-6684849831): capture identities/sets and use current relations, retaining standalone-this versus direct-navigation distinction. The [formula contract](behavioral-formulas.md#captured-values-and-current-navigation) and its witnesses give exact rules. [S4]/[C4] must preserve them in adapters; no full agreement with the paper's snapshot-pair evaluator is claimed. |
-| D2: independent scoped patterns — adopted | The paper lacks all 30 equations. The historical `af858ec` response-between tests p only at q; precedence-after can skip the first q. | [Response disposition](https://github.com/kbak/clafer-semantics/issues/127#issuecomment-6689325093) requires every p before r to receive s before r. [First-opener disposition](https://github.com/kbak/clafer-semantics/issues/127#issuecomment-6689399331) starts after at the first q. [S5] supplies the complete signed interval table, general expansion proofs and regression traces in the [surface contract](behavioral-surface.md). [C7]/[C8] preserve these corrections, not the erroneous historical expansions. The [revision comparison](sources.md#pr113-modifier-and-pattern-revisions) records the `b2875f3` corrections. |
-| D3: arithmetic and partial temporal domain — adopted | The [accepted behavioral conversion](https://github.com/kbak/clafer-semantics/issues/126#issuecomment-6685233729) sums finite integer sets, including empty-to-zero, while preserving relational presence/equality and strict extraction. The [accepted scalar rule](https://github.com/kbak/clafer-semantics/issues/126#issuecomment-6685442865) uses mathematical Int, truncation toward zero, matching remainder and undefined division/remainder at zero. The [extrema disposition](https://github.com/kbak/clafer-semantics/issues/126#issuecomment-6685652746) keeps empty selectors empty; explicit folds retain occurrences, with empty sum 0/product 1. Backend overflow does not change source meaning. The [strict temporal-domain disposition](https://github.com/kbak/clafer-semantics/issues/126#issuecomment-6687520296) requires every operand/member and every active temporal observation defined. | [S4] supplies the [resolved expression and partial-domain interfaces](behavioral-structure.md#captured-static-atoms-and-partial-temporal-composition), finite-observation and agreement proofs. [C6]/[C8] preserve those rules during elaboration/encoding and establish sufficient intermediate ranges. Undefined expressions and wrong-domain/infinite observations must not silently become zero, false or true. |
+| D1: observations of stored identities — adopted | P §5 pp. 2:26–28 attaches snapshots to environment values; pinned `AlloyLtl.genPExp'` emits bound variables as stable identities and current-state navigation. `thisAlive` filters standalone `this`, whereas direct `this` navigation starts at the identity even after its disappearance. | [Approved disposition](https://github.com/gsdlab/clafer-semantics/issues/123#issuecomment-6684849831): capture identities/sets and use current relations, retaining standalone-this versus direct-navigation distinction. The [formula contract](behavioral-formulas.md#captured-values-and-current-navigation) and its witnesses give exact rules. [S4]/[C4] must preserve them in adapters; no full agreement with the paper's snapshot-pair evaluator is claimed. |
+| D2: independent scoped patterns — adopted | The paper lacks all 30 equations. The historical `af858ec` response-between tests p only at q; precedence-after can skip the first q. | [Response disposition](https://github.com/gsdlab/clafer-semantics/issues/127#issuecomment-6689325093) requires every p before r to receive s before r. [First-opener disposition](https://github.com/gsdlab/clafer-semantics/issues/127#issuecomment-6689399331) starts after at the first q. [S5] supplies the complete signed interval table, general expansion proofs and regression traces in the [surface contract](behavioral-surface.md). [C7]/[C8] preserve these corrections, not the erroneous historical expansions. The [revision comparison](sources.md#pr113-modifier-and-pattern-revisions) records the `b2875f3` corrections. |
+| D3: arithmetic and partial temporal domain — adopted | The [accepted behavioral conversion](https://github.com/gsdlab/clafer-semantics/issues/126#issuecomment-6685233729) sums finite integer sets, including empty-to-zero, while preserving relational presence/equality and strict extraction. The [accepted scalar rule](https://github.com/gsdlab/clafer-semantics/issues/126#issuecomment-6685442865) uses mathematical Int, truncation toward zero, matching remainder and undefined division/remainder at zero. The [extrema disposition](https://github.com/gsdlab/clafer-semantics/issues/126#issuecomment-6685652746) keeps empty selectors empty; explicit folds retain occurrences, with empty sum 0/product 1. Backend overflow does not change source meaning. The [strict temporal-domain disposition](https://github.com/gsdlab/clafer-semantics/issues/126#issuecomment-6687520296) requires every operand/member and every active temporal observation defined. | [S4] supplies the [resolved expression and partial-domain interfaces](behavioral-structure.md#captured-static-atoms-and-partial-temporal-composition), finite-observation and agreement proofs. [C6]/[C8] preserve those rules during elaboration/encoding and establish sufficient intermediate ranges. Undefined expressions and wrong-domain/infinite observations must not silently become zero, false or true. |
 | D4: defaults and structural prerequisites — adopted | The [initializer extension](behavioral-initializers.md) adopts hard `:=` with classified clocks and declaration-level guards for both forms. `=` retains every-live aggregate equality; `Legacy` preserves the original strict disposition. S6 nested abstracts/refined parents and S9 inherited references use the richer independent structural core. S10 concrete supers remain source-permitted. | [S4] supplies admission, common-fragment equivalence, full bindings and initializer transport/preservation APIs. [C6]/[C7] preserve authored provenance, effective defaults, source classification and resolved views, and diagnose unsupported forms. [S5] owns surface modifiers; per-instance `:=` is checked at each birth. |
-| D5: reference modifiers — adopted completion | P §§6.1–6.2 p.2:32 defines final child-set stability and nested lifetime limits, but does not name finalref/finaltarget. T8/CheatSheet distinguish them; the historical `af858ec` generator uses per-head equality for both. | The [reviewed completion](https://github.com/kbak/clafer-semantics/issues/127#issuecomment-6689325093) fixes per-head references for finalref, parent target images for finaltarget, and heads plus references for final. Each rule resets at its relevant lifetime gap and includes inherited references. [S5] proves these independent meanings; [C7]/[C8] must retain their distinction. The [revision comparison](sources.md#pr113-modifier-and-pattern-revisions) records parent-image correction in `b2875f3` and retention of all modifiers in `8a12ae7`; neither changes the historical pin. |
+| D5: reference modifiers — adopted completion | P §§6.1–6.2 p.2:32 defines final child-set stability and nested lifetime limits, but does not name finalref/finaltarget. T8/CheatSheet distinguish them; the historical `af858ec` generator uses per-head equality for both. | The [reviewed completion](https://github.com/gsdlab/clafer-semantics/issues/127#issuecomment-6689325093) fixes per-head references for finalref, parent target images for finaltarget, and heads plus references for final. Each rule resets at its relevant lifetime gap and includes inherited references. [S5] proves these independent meanings; [C7]/[C8] must retain their distinction. The [revision comparison](sources.md#pr113-modifier-and-pattern-revisions) records parent-image correction in `b2875f3` and retention of all modifiers in `8a12ae7`; neither changes the historical pin. |
 
 The [temporal-let comparison disposition](sources.md#temporal-let-substitution)
 preserves D1 evaluated-set capture and D3 strict RHS definedness. The 0.5.8
@@ -331,8 +331,8 @@ The accepted profile excludes the following broader nonbehavioral features:
 decimal/double/real and string computation,
 optimization goals, backend escapes, alternative solvers, inferred-scope correctness,
 and production parser/tooling in this repository. Inheritance from concrete types
-is unimplemented by the pinned compiler (S10); the accepted [Ancestors-before-Targets decision](https://github.com/kbak/clafer-semantics/issues/121)
-remains a frontend contract. The newer [qualified-super lookup review](https://github.com/kbak/clafer-compiler-lean/issues/129)
+is unimplemented by the pinned compiler (S10); the accepted [Ancestors-before-Targets decision](https://github.com/gsdlab/clafer-semantics/issues/121)
+remains a frontend contract. The newer [qualified-super lookup review](https://github.com/gsdlab/clafer-compiler-lean/issues/129)
 is separately owned. Resolved inputs keep these frontend obligations distinct
 from the independent semantics. No listed exclusion covers an integer/reference/
 structural prerequisite necessary for the required behavioral rows. Source `let`
@@ -404,22 +404,22 @@ Covers:
 [static]: https://github.com/gsdlab/clafer/blob/dbc06d37ef23eb9186d1016e3bf678858621e92d/doc/static-semantics-errata.md
 [cheat]: https://github.com/gsdlab/clafer/blob/dbc06d37ef23eb9186d1016e3bf678858621e92d/doc/CheatSheet.md
 [desugarer]: https://github.com/gsdlab/clafer/blob/dbc06d37ef23eb9186d1016e3bf678858621e92d/src/Language/Clafer/Intermediate/Desugarer.hs
-[S1]: https://github.com/kbak/clafer-semantics/issues/123
-[S2]: https://github.com/kbak/clafer-semantics/issues/124
-[S3]: https://github.com/kbak/clafer-semantics/issues/125
-[S4]: https://github.com/kbak/clafer-semantics/issues/126
-[S5]: https://github.com/kbak/clafer-semantics/issues/127
-[S6]: https://github.com/kbak/clafer-semantics/issues/128
-[S7]: https://github.com/kbak/clafer-semantics/issues/129
-[S8]: https://github.com/kbak/clafer-semantics/issues/130
-[C1]: https://github.com/kbak/clafer-compiler-lean/issues/70
-[C2]: https://github.com/kbak/clafer-compiler-lean/issues/71
-[C3]: https://github.com/kbak/clafer-compiler-lean/issues/72
-[C4]: https://github.com/kbak/clafer-compiler-lean/issues/73
-[C5]: https://github.com/kbak/clafer-compiler-lean/issues/74
-[C6]: https://github.com/kbak/clafer-compiler-lean/issues/75
-[C7]: https://github.com/kbak/clafer-compiler-lean/issues/76
-[C8]: https://github.com/kbak/clafer-compiler-lean/issues/77
-[C9]: https://github.com/kbak/clafer-compiler-lean/issues/78
-[C10]: https://github.com/kbak/clafer-compiler-lean/issues/79
-[C11]: https://github.com/kbak/clafer-compiler-lean/issues/80
+[S1]: https://github.com/gsdlab/clafer-semantics/issues/123
+[S2]: https://github.com/gsdlab/clafer-semantics/issues/124
+[S3]: https://github.com/gsdlab/clafer-semantics/issues/125
+[S4]: https://github.com/gsdlab/clafer-semantics/issues/126
+[S5]: https://github.com/gsdlab/clafer-semantics/issues/127
+[S6]: https://github.com/gsdlab/clafer-semantics/issues/128
+[S7]: https://github.com/gsdlab/clafer-semantics/issues/129
+[S8]: https://github.com/gsdlab/clafer-semantics/issues/130
+[C1]: https://github.com/gsdlab/clafer-compiler-lean/issues/70
+[C2]: https://github.com/gsdlab/clafer-compiler-lean/issues/71
+[C3]: https://github.com/gsdlab/clafer-compiler-lean/issues/72
+[C4]: https://github.com/gsdlab/clafer-compiler-lean/issues/73
+[C5]: https://github.com/gsdlab/clafer-compiler-lean/issues/74
+[C6]: https://github.com/gsdlab/clafer-compiler-lean/issues/75
+[C7]: https://github.com/gsdlab/clafer-compiler-lean/issues/76
+[C8]: https://github.com/gsdlab/clafer-compiler-lean/issues/77
+[C9]: https://github.com/gsdlab/clafer-compiler-lean/issues/78
+[C10]: https://github.com/gsdlab/clafer-compiler-lean/issues/79
+[C11]: https://github.com/gsdlab/clafer-compiler-lean/issues/80

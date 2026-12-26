@@ -6,7 +6,7 @@ public import Clafer.Behavioral.PrimitiveExpressionExamples
 /-!
 # Filtered comprehension aggregate witnesses and counterexamples
 
-Kernel-checked witnesses for issue kbak/clafer-semantics#441 (related to
+Kernel-checked witnesses for issue gsdlab/clafer-semantics#441 (related to
 gsdlab/chocosolver#198):
 - VM-packing counterexample separating `Fold.evalFiltered` / `guardedTerm` from
   naive D3-strict `strictIteTerm` lowering when an unselected VM has missing RAM.

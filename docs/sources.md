@@ -37,13 +37,13 @@ Browse the source map by topic:
   [shared foundations](#reusable-semantic-foundations).
 
 The decision history is retained in the
-[formalization roadmap issue](https://github.com/kbak/clafer-semantics/issues/2) and
-[source-audit review PR](https://github.com/kbak/clafer-semantics/pull/40), the
-[supporting-source issue](https://github.com/kbak/clafer-semantics/issues/41) and
-[assessment PR](https://github.com/kbak/clafer-semantics/pull/43), and the
-[graph representation issue](https://github.com/kbak/clafer-semantics/issues/13) and
-[design review PR](https://github.com/kbak/clafer-semantics/pull/39).
-The [self-description and telematics PR](https://github.com/kbak/clafer-semantics/pull/38)
+[formalization roadmap issue](https://github.com/gsdlab/clafer-semantics/issues/2) and
+[source-audit review PR](https://github.com/gsdlab/clafer-semantics/pull/40), the
+[supporting-source issue](https://github.com/gsdlab/clafer-semantics/issues/41) and
+[assessment PR](https://github.com/gsdlab/clafer-semantics/pull/43), and the
+[graph representation issue](https://github.com/gsdlab/clafer-semantics/issues/13) and
+[design review PR](https://github.com/gsdlab/clafer-semantics/pull/39).
+The [self-description and telematics PR](https://github.com/gsdlab/clafer-semantics/pull/38)
 records the bounded metamodel and Figure 21b implementation. Further source
 acquisition remains conditional on a necessary claim lacking adequate evidence.
 
@@ -245,7 +245,7 @@ and 359; pp. 349, 351, 358 and 360 remain unavailable.
 
 The inspected passages inform the comparisons of keys, names and marked arities
 below. Detailed provenance and file identities are retained with the research
-evidence tracked by the [supporting-source assessment issue](https://github.com/kbak/clafer-semantics/issues/41).
+evidence tracked by the [supporting-source assessment issue](https://github.com/gsdlab/clafer-semantics/issues/41).
 
 | Inspected locator | Finding and applicability boundary |
 | --- | --- |
@@ -328,7 +328,7 @@ proved; any future inferred declarations need their own soundness argument.
 
 ### Metamodel realization and translational semantics
 
-The [realization investigation](https://github.com/kbak/clafer-semantics/issues/100)
+The [realization investigation](https://github.com/gsdlab/clafer-semantics/issues/100)
 separates faithful encoding of CD syntax, semantic self-instantiation of the
 particular metamodel, and source-language preservation through Compile/gluing.
 The [restricted theorem](metamodel-realization.md) constructs the exact syntax
@@ -495,7 +495,7 @@ The scoped negative search cannot rule out other libraries or later versions.
 
 ## Span composition and relational reduction
 
-The [span-library issue](https://github.com/kbak/clafer-semantics/issues/4) covers SoSyM B.1 Definitions
+The [span-library issue](https://github.com/gsdlab/clafer-semantics/issues/4) covers SoSyM B.1 Definitions
 1–5, Theorems 1–2 and B.2.1–2. Its accepted implementation scope adopts the
 correction below. The [span library](../DPGraph/Span.lean) implements that law and
 its exact stronger-isomorphism criterion. This is a selected correction, not a
@@ -602,7 +602,7 @@ link their [requirements and proof obligations](traceability.md).
 | Counterexamples | [Examples.lean](../DPGraph/Span/Examples.lean): `Span.Examples.twoPaths`, `.oneReducedPair`, `.second_singleValued_not_sufficient`, `.parallel_uniqueIntermediate`, `.parallel_composite_not_iso` |
 
 Universe bounds remain compatible with the category and model-restriction
-contract recorded in the [semantics issue](https://github.com/kbak/clafer-semantics/issues/15):
+contract recorded in the [semantics issue](https://github.com/gsdlab/clafer-semantics/issues/15):
 the family-to-span head lies in the maximum of source and index universes, and
 the relation head in the maximum of the endpoint universes. A roundtrip need not
 return a head in the original syntactic universe. Explicit joins and the mixed-universe
@@ -610,7 +610,7 @@ examples track these bounds without imposing one global universe or a resizing a
 
 The span library requires no bicategory, quotient of all spans, global finiteness
 or executable object generation. The predicate contracts below, accepted in the
-[concrete-predicates issue](https://github.com/kbak/clafer-semantics/issues/16),
+[concrete-predicates issue](https://github.com/gsdlab/clafer-semantics/issues/16),
 interpret Table 3 commutation and inverse using link-preserving isomorphism;
 equality of reduced relations alone does not establish these predicates.
 
@@ -631,15 +631,15 @@ Covers:
 
 | Construct and exact SoSyM locator | Representation and obligations | Implemented result and decision history |
 | --- | --- | --- |
-| Predicate catalogue: B.3 Table 3, §6.1.1–2, A.1 Table 2 | Separate typed arities and span meanings; invariance, multiplicity and empty/repeated-family boundaries; [common-target disjointness correction (Q8)](sources.md#predicate-contracts-and-the-accepted-q8-correction) | Selected vocabulary is proved; the [predicate implementation PR](https://github.com/kbak/clafer-semantics/pull/34) records delivery. Unsupported predicates remain deferred. |
-| Formal CD: §6.1.1–3, Figure 21a–b | Raw/bundled CD, registry, naming and effective defaults; name-preserving morphisms are an explicit library specialization | Structure and morphisms are implemented in the [formal-CD PR](https://github.com/kbak/clafer-semantics/pull/35); whole Figure 21b models and guarded version comparison are implemented in the [telematics PR](https://github.com/kbak/clafer-semantics/pull/38). |
-| Metamodel: §6.1.3, Figure 21c | Compatible vocabulary, nd/ad disciplines, full graph bindings; separate syntactic self-description from semantic instantiation | The [metamodel PR](https://github.com/kbak/clafer-semantics/pull/36) implements these disciplines. [Bounded self-description](architecture.md#bounded-self-description-and-figure-21b) retains the literal-key and argument-totality limits below. |
-| Syntax and individual Shapes: §5.2 Figure 16, §6.2.2 Figure 22, Appendix 3 | Resolved deep AST and individual Shapes; IDs, containment, inheritance, references, abstractness, root/domains and finite traversal | [resolved syntax and Shapes issue](https://github.com/kbak/clafer-semantics/issues/3), [syntax](../Clafer/Syntax.lean) and [Shapes](../Clafer/Shape.lean) |
-| MCS: §6.2.3 Figure 23, Tables 5–8 (see Appendix 5) | Accepted guarded incidence/naming and analogous expansion, preserving exact Shape presence rules and distinct identity levels; see the [inventory](mcs-invariants.md). The accepted [Q9](mcs-invariants.md#figure-23-source-multiplicity-correction) correction applies source `0..1` to the four ordinary-map and three inclusion-role associations, retaining exact Shape presence. | The [MCS disciplines issue](https://github.com/kbak/clafer-semantics/issues/20) records accepted guards and ownership bounds; role/referent/name separation is retained. |
-| Constraints: Appendix D.1–D.4 | Resolved typed core, lexical binders, both joins, explicit inheritance widening and finite graph support; meaning remains distinct from syntax | The [core-typing issue](https://github.com/kbak/clafer-semantics/issues/21) records delivery; Appendix 4 notation decisions appear below. |
-| Compile: §6.2.4 | [Structural Compile](compile.md): finite resolved-AST-to-MCS construction; derived termination, freshness, incidence, cojoining and kind/name preservation under explicit input well-formedness | The [Compile issue](https://github.com/kbak/clafer-semantics/issues/22) records delivery. Its construction depends on resolved syntax, MCS disciplines and typed constraint support. |
-| Gluing: §6.2.5 and B.4 Definition 10 | Used-referent graph with approved [Q4](sources.md#mcs-gluing-and-the-approved-q4-rule) incidence/metadata consistency, exact declaration image and DP labeling; separate CD validity under naming/default completeness | [resolved-referent gluing issue](https://github.com/kbak/clafer-semantics/issues/23), [construction and proofs](#mcs-gluing-and-the-approved-q4-rule); no global pushout existence |
-| Integration: Appendix 6 and selected earlier figures | [Representative examples](representative-models.md) exercise Compile/gluing with explicit coverage limits; the [complete Appendix 6 model](telematics.md) separately satisfies all twelve bodies | [representative integration issue](https://github.com/kbak/clafer-semantics/issues/24) and [complete Appendix 6 model issue](https://github.com/kbak/clafer-semantics/issues/64), delivered under their distinct contracts |
+| Predicate catalogue: B.3 Table 3, §6.1.1–2, A.1 Table 2 | Separate typed arities and span meanings; invariance, multiplicity and empty/repeated-family boundaries; [common-target disjointness correction (Q8)](sources.md#predicate-contracts-and-the-accepted-q8-correction) | Selected vocabulary is proved; the [predicate implementation PR](https://github.com/gsdlab/clafer-semantics/pull/34) records delivery. Unsupported predicates remain deferred. |
+| Formal CD: §6.1.1–3, Figure 21a–b | Raw/bundled CD, registry, naming and effective defaults; name-preserving morphisms are an explicit library specialization | Structure and morphisms are implemented in the [formal-CD PR](https://github.com/gsdlab/clafer-semantics/pull/35); whole Figure 21b models and guarded version comparison are implemented in the [telematics PR](https://github.com/gsdlab/clafer-semantics/pull/38). |
+| Metamodel: §6.1.3, Figure 21c | Compatible vocabulary, nd/ad disciplines, full graph bindings; separate syntactic self-description from semantic instantiation | The [metamodel PR](https://github.com/gsdlab/clafer-semantics/pull/36) implements these disciplines. [Bounded self-description](architecture.md#bounded-self-description-and-figure-21b) retains the literal-key and argument-totality limits below. |
+| Syntax and individual Shapes: §5.2 Figure 16, §6.2.2 Figure 22, Appendix 3 | Resolved deep AST and individual Shapes; IDs, containment, inheritance, references, abstractness, root/domains and finite traversal | [resolved syntax and Shapes issue](https://github.com/gsdlab/clafer-semantics/issues/3), [syntax](../Clafer/Syntax.lean) and [Shapes](../Clafer/Shape.lean) |
+| MCS: §6.2.3 Figure 23, Tables 5–8 (see Appendix 5) | Accepted guarded incidence/naming and analogous expansion, preserving exact Shape presence rules and distinct identity levels; see the [inventory](mcs-invariants.md). The accepted [Q9](mcs-invariants.md#figure-23-source-multiplicity-correction) correction applies source `0..1` to the four ordinary-map and three inclusion-role associations, retaining exact Shape presence. | The [MCS disciplines issue](https://github.com/gsdlab/clafer-semantics/issues/20) records accepted guards and ownership bounds; role/referent/name separation is retained. |
+| Constraints: Appendix D.1–D.4 | Resolved typed core, lexical binders, both joins, explicit inheritance widening and finite graph support; meaning remains distinct from syntax | The [core-typing issue](https://github.com/gsdlab/clafer-semantics/issues/21) records delivery; Appendix 4 notation decisions appear below. |
+| Compile: §6.2.4 | [Structural Compile](compile.md): finite resolved-AST-to-MCS construction; derived termination, freshness, incidence, cojoining and kind/name preservation under explicit input well-formedness | The [Compile issue](https://github.com/gsdlab/clafer-semantics/issues/22) records delivery. Its construction depends on resolved syntax, MCS disciplines and typed constraint support. |
+| Gluing: §6.2.5 and B.4 Definition 10 | Used-referent graph with approved [Q4](sources.md#mcs-gluing-and-the-approved-q4-rule) incidence/metadata consistency, exact declaration image and DP labeling; separate CD validity under naming/default completeness | [resolved-referent gluing issue](https://github.com/gsdlab/clafer-semantics/issues/23), [construction and proofs](#mcs-gluing-and-the-approved-q4-rule); no global pushout existence |
+| Integration: Appendix 6 and selected earlier figures | [Representative examples](representative-models.md) exercise Compile/gluing with explicit coverage limits; the [complete Appendix 6 model](telematics.md) separately satisfies all twelve bodies | [representative integration issue](https://github.com/gsdlab/clafer-semantics/issues/24) and [complete Appendix 6 model issue](https://github.com/gsdlab/clafer-semantics/issues/64), delivered under their distinct contracts |
 
 ### Question dispositions and validation tasks
 
@@ -652,12 +652,12 @@ source gaps. Keep the original issue discussions as the decision history.
 
 | Question | Disposition and alternatives | Validation and owner |
 | --- | --- | --- |
-| Q1 — B.2.1 composition | Accepted: retain pullback links and prove equality after reduction. The unqualified relational-span isomorphism is false. | The [span implementation PR](https://github.com/kbak/clafer-semantics/pull/32) supplies `Span.red_comp`, the exact endpoint-injectivity criterion and two-path/parallel-link counterexamples; [source comparison](#span-composition-q1-research-for-4). |
+| Q1 — B.2.1 composition | Accepted: retain pullback links and prove equality after reduction. The unqualified relational-span isomorphism is false. | The [span implementation PR](https://github.com/gsdlab/clafer-semantics/pull/32) supplies `Span.red_comp`, the exact endpoint-injectivity criterion and two-path/parallel-link counterexamples; [source comparison](#span-composition-q1-research-for-4). |
 | Q2 — Appendix 5 analogous clauses | Accepted: incidence/naming equations apply only to present roles; existing Shape rules separately require or forbid each role. The analogous expansion includes Sing/root, every supported primitive domain, the accepted parentless exception and both directions of canonical naming equivalences. | The [complete Table 5–8 inventory](mcs-invariants.md#appendix-e-inventory) enumerates the guards. The inventory links definitions and positive/negative witnesses; the accepted Figure 23 multiplicity correction is [Q9](mcs-invariants.md#figure-23-source-multiplicity-correction). |
 | Q3 — Appendix 4 notation | Resolved for the selected core: ordinary common-element intersection is already printed as ∩ in D.4.2. D.4.1 equates E and S on set expressions, reconciling the mixed subscripts. D.1–D.3 govern typing; the implementation boundary is enumerated below. | [Core constraint typing](spec.md#resolved-core-constraint-typing) supplies typed syntax and explicit inheritance paths. The [denotation extension](constraint-denotation.md) supplies independent core meanings, local finite cardinality and the [singleton-extraction bridge](integer-extraction.md); no compiler-preservation theorem follows from a signature. |
 | Q4 — labels and identity | Accepted MCS representation: preserve role identities separately from resolved class/map referents and displayed names, and state the identity level of cojoining equalities. Repeated parent/dref/isA strings do not identify arrows. Approved [Q4](sources.md#mcs-gluing-and-the-approved-q4-rule): identify exactly equal class/map referents; equal map referents require equal endpoint class referents, and identified roles require equal names, predefined identities/kinds and modes. Reject conflicts. | The [MCS representation](mcs-invariants.md) retains the data needed for intended identifications and repeated-name witnesses; [resolved-referent gluing](architecture.md#mcs-gluing) implements this congruence and proves endpoint/declaration preservation, then separate CD validity under explicit default assumptions. [Structural Compile](compile.md) retains generated identities. Existing `FormalCD` names remain metadata. |
 | Q5 — self-description | Bounded syntactic representation and a separate restricted semantic self-instance are delivered. Universal every-CD realizability and a universe fixpoint remain outside scope. | The [bounded self-description proof](../FormalCD/SelfDescription.lean) establishes representation/well-formedness in explicit `CDOver` parameters. Preserve the ordered/isolated/repeated binding witnesses and literal key/total-args limits below. The [realization contract](metamodel-realization.md) supplies explicit source support/separation and proves the particular self-instance without changing those limits. |
-| Q6 — acquisition and visual completeness | Partial audit: 2003 full text missing; twelve recovered 2000 pages inspected with four page gaps. The criticality assessment above records alternate evidence and conditional acquisition. Visual inspection alone does not replace a construct-by-construct inventory. | The [supporting-source assessment issue](https://github.com/kbak/clafer-semantics/issues/41) records the bounded assessment and reviewed source disposition. The [syntax correspondence](#resolved-2014-clafer-and-individual-shapes), [MCS inventory](mcs-invariants.md) and [representative coverage](representative-models.md) pair Figures 16/22/23 and Appendix 6 with text, labels, incidence and examples. Reopen acquisition for a named necessary claim lacking adequate primary evidence; never mark unread definitions audited. |
+| Q6 — acquisition and visual completeness | Partial audit: 2003 full text missing; twelve recovered 2000 pages inspected with four page gaps. The criticality assessment above records alternate evidence and conditional acquisition. Visual inspection alone does not replace a construct-by-construct inventory. | The [supporting-source assessment issue](https://github.com/gsdlab/clafer-semantics/issues/41) records the bounded assessment and reviewed source disposition. The [syntax correspondence](#resolved-2014-clafer-and-individual-shapes), [MCS inventory](mcs-invariants.md) and [representative coverage](representative-models.md) pair Figures 16/22/23 and Appendix 6 with text, labels, incidence and examples. Reopen acquisition for a named necessary claim lacking adequate primary evidence; never mark unread definitions audited. |
 | Q7 — VC order and guard | Accepted: display.version ≥ server.version, guarded by a nonempty server fiber. Contrary adjacent PDF p.18 prose is the discrepancy. | The [guarded correspondence and whole-model proofs](#figure-21b-and-the-accepted-q7-correction) establish these cases: greater/equal pass, lower fails VC, absent server passes. No remaining implementation task for this correction. |
 | Q8 — disjointness shape | Accepted: §6.1.2/Figure 21 common-target maps with nonoverlapping images; Table 3's common-source shape is erroneous. | The [predicate proofs](../DPGraph/Predicates/Examples.lean) establish typed arity, interpretation and overlap/repeated-nonempty-binding failures. [Contract below](#predicate-contracts-and-the-accepted-q8-correction); no second predicate or source-object inequality. |
 | Q9 — Figure 23 source multiplicities | Accepted source correction: source `0..1` on the four ordinary-map and three inclusion-role associations means unique ownership within each image. The printed lower bounds force every MapRole into both parent_map and dref_map images, contradicting their distinct Table 8 names. | Shape/inheritance guards still require or forbid roles exactly. Head-class and formula source `1` are unchanged. The [correction and proof map](mcs-invariants.md#figure-23-source-multiplicity-correction) link the typed representation and nonempty witnesses. |
@@ -673,7 +673,7 @@ design rationale and proof-status boundaries separately from ticket completion.
 
 The published article identified above places D.1/Figure 28 on PDF p.32,
 D.2 on PDF pp.32–33,
-and D.3–D.4 on PDF pp.33–34. The [core constraint typing issue](https://github.com/kbak/clafer-semantics/issues/21)
+and D.3–D.4 on PDF pp.33–34. The [core constraint typing issue](https://github.com/gsdlab/clafer-semantics/issues/21)
 disposition follows D.1–D.3 for typing and the maintainer's Alloy-inspired
 relational set reading. Alloy is supplementary guidance, not a replacement
 specification. No compiler implementation or third-party code is incorporated.
@@ -733,7 +733,7 @@ expression truth and definedness belong to the separate denotation.
 ## Integer extraction and Appendix 6 version operands
 
 The [integer-extraction contract](integer-extraction.md), accepted in the
-[primitive-navigation issue](https://github.com/kbak/clafer-semantics/issues/67), extends the D.3–D.4
+[primitive-navigation issue](https://github.com/gsdlab/clafer-semantics/issues/67), extends the D.3–D.4
 boundary with an explicit partial unary collection-to-integer operation. This is
 a selected implementation contract for the primitive bridge, not a claim that
 the paper spells out a runtime error API. Success requires an exact singleton of
@@ -764,7 +764,7 @@ and retains these singleton obligations.
 
 ## Predicate contracts and the accepted Q8 correction
 
-The [predicate-vocabulary issue](https://github.com/kbak/clafer-semantics/issues/16) selects Table 3
+The [predicate-vocabulary issue](https://github.com/gsdlab/clafer-semantics/issues/16) selects Table 3
 (PDF p.13), §6.1.1–2 and Figure 21 (PDF pp.18–20), Appendix A.1 (PDF p.28),
 and B.1–3 (PDF pp.28–30) of the hashed published article above. The maintainer accepted
 §6.1.2/Figure 21's common-target disjointness meaning: distinct family members
@@ -823,7 +823,7 @@ not additional claims attributed verbatim to the paper.
 
 ## FormalCD structure and selected morphisms
 
-The [formal-CD structure issue](https://github.com/kbak/clafer-semantics/issues/17) adopts
+The [formal-CD structure issue](https://github.com/gsdlab/clafer-semantics/issues/17) adopts
 the structural contract from the same hashed published SoSyM article, §6.1.1–3 and Figure
 21b–c (PDF p.19; explanation PDF pp.20–21), over B.4 Definitions 6–10. The correspondence is:
 
@@ -861,7 +861,7 @@ source annotations connect the declarations to their requirements.
 ## Figure 21c metamodel
 
 The metamodel implementation, specified in the
-[Figure 21c issue](https://github.com/kbak/clafer-semantics/issues/18), independently formalizes
+[Figure 21c issue](https://github.com/gsdlab/clafer-semantics/issues/18), independently formalizes
 §6.1.1–3, Figure 21c on PDF p.19, the explanation on PDF p.21 and B.4 Definition 8
 on PDF p.31 of the 37-page publisher e-offprint with SHA-256
 `653fc7868637680c44b6176d8ff643ec20149534fe1681ea4fc4ce636db76f2d`.
@@ -977,7 +977,7 @@ remain separate instance conditions, with the projection failures above intact.
 
 ## Figure 21b and the accepted Q7 correction
 
-The [telematics issue](https://github.com/kbak/clafer-semantics/issues/19) selects the corrected
+The [telematics issue](https://github.com/gsdlab/clafer-semantics/issues/19) selects the corrected
 inequality **display.version ≥ server.version**. Figure 8 line 9 (PDF p.10), its
 accompanying §4.2.3 discussion and Appendix 6 (PDF p.34) support this direction.
 Section 4.3 (PDF pp.10–11) supplies the configuration context.
@@ -1027,7 +1027,7 @@ syntactic self-description theorem and the Figure 21c fragment witnesses.
 ## Resolved 2014 Clafer and individual Shapes
 
 The syntax and Shapes implementation, specified in the
-[resolved-syntax issue](https://github.com/kbak/clafer-semantics/issues/3), covers selected
+[resolved-syntax issue](https://github.com/gsdlab/clafer-semantics/issues/3), covers selected
 constructs from the same 37-page publisher e-offprint (SHA-256
 `653fc7868637680c44b6176d8ff643ec20149534fe1681ea4fc4ce636db76f2d`).
 Figures 16, 22 and 23 were visually cross-checked against their accompanying
@@ -1064,7 +1064,7 @@ Figure 22. Reference cycles are permitted and do not enter containment recursion
 ### Current child-default policy
 
 `GroupCard.childDefault` and `Defaults` adopt the numeric-group policy selected in
-[the defaulting decision](https://github.com/kbak/clafer-semantics/issues/118).
+[the defaulting decision](https://github.com/gsdlab/clafer-semantics/issues/118).
 An unannotated child has multiplicity `0..1` under `xor`, `or`, `mux`, `opt`,
 or a numeric group other than exactly `0..*`. A numeric `0..*` group gives
 `1..1`; an omitted group inherits its super's complete effective group, or uses
@@ -1075,7 +1075,7 @@ these defaults. Keyword provenance survives inheritance: `opt` and numeric
 This deliberately evolves Appendix 3/Figure 27 (PDF pp.31–32), whose general
 `1..1` child default has an exception for keyword groups. Numeric groups followed
 that general default when the SoSyM paper was completed. The
-[historical SoSyM checkpoint](https://github.com/kbak/clafer-semantics/tree/sosym)
+[historical SoSyM checkpoint](https://github.com/gsdlab/clafer-semantics/tree/sosym)
 at `8a300bff11af2f458af70d56394f1899815455e9` preserves that convention together
 with the accepted paper corrections. The numeric change is language evolution,
 not a paper erratum or a claim about the paper's original meaning.
@@ -1137,8 +1137,8 @@ No third-party implementation or publication text is copied into these modules.
 ## Pinned compiler compatibility audit
 
 The [resolved-IR comparison contract](resolved-ir-comparison.md) records the
-documentation/source audit specified in the [compiler compatibility audit issue](https://github.com/kbak/clafer-semantics/issues/49),
-under the [bounded semantic comparison project issue](https://github.com/kbak/clafer-semantics/issues/48), against compiler commit
+documentation/source audit specified in the [compiler compatibility audit issue](https://github.com/gsdlab/clafer-semantics/issues/49),
+under the [bounded semantic comparison project issue](https://github.com/gsdlab/clafer-semantics/issues/48), against compiler commit
 [`15adb2216909421bcb5022174d2d84ef2b42307c`](https://github.com/gsdlab/clafer/tree/15adb2216909421bcb5022174d2d84ef2b42307c)
 (package 0.5.3), with its MIT license inspected. Its matrix maps exact compiler
 passes/fields to SoSyM §§5.3–5.5, 6.1–6.2/Figures 16/22/23, Appendices 1–3/5
@@ -1177,7 +1177,7 @@ and [Q9](mcs-invariants.md#figure-23-source-multiplicity-correction) presence/ow
 Repeated references to one uniquely declared `DeclId` share its resolved class;
 separate declaration heads retain fresh identities even when names coincide.
 This sharing contract was accepted in the
-[Compile issue](https://github.com/kbak/clafer-semantics/issues/22) and is consistent with §6.2.5's one class in multiple roles. The inspected
+[Compile issue](https://github.com/gsdlab/clafer-semantics/issues/22) and is consistent with §6.2.5's one class in multiple roles. The inspected
 2000 p.354 passage supports the name/semantic-marker distinction but does not
 settle general [Q4](sources.md#mcs-gluing-and-the-approved-q4-rule) gluing.
 
@@ -1210,7 +1210,7 @@ gluing proofs establish the bounded correspondence, not whole-language semantics
 Primary source: SoSyM §6.2.5 (PDF p.23) describes labeling from class/map roles to
 the classes/maps they denote and preservation of predicate declarations.
 Appendix B.4 Definition 10 (PDF p.31) supplies the declaration-preserving DP-morphism
-condition. The [resolved-referent gluing issue](https://github.com/kbak/clafer-semantics/issues/23)
+condition. The [resolved-referent gluing issue](https://github.com/gsdlab/clafer-semantics/issues/23)
 selects the equality rule: equal classReferent/mapReferent values, with endpoint
 and metadata consistency required of the input. This is an explicit adopted
 interpretation of the paper's labels, not a theorem deriving identity from names.
@@ -1266,7 +1266,7 @@ is explanatory input, not evidence of a verified parser or elaborator.
 
 ## Declaration disjointness clarification
 
-The [declaration-disjointness issue](https://github.com/kbak/clafer-semantics/issues/87) adopts the static Alloy
+The [declaration-disjointness issue](https://github.com/gsdlab/clafer-semantics/issues/87) adopts the static Alloy
 translation's declaration-identity rule: distinct resolved declaration extents
 are disjoint unless one declaration reaches the other through super edges.
 This includes nested declarations and different inheritance trees. Containment
@@ -1575,8 +1575,8 @@ SoSyM checkpoint and saved capture identities remain unchanged.
 | Absent references — semantic / comparison boundary | `AlloyLtl.genConstraints` adds `always (this not in alive_x implies no this.@x_ref)` for declared references ([upstream #122](https://github.com/gsdlab/clafer/issues/122)), including abstract owners of inherited references. This implements the accepted empty-relation absence policy and removes the previous hidden-tuple defect at source level. Preserve the [accepted absence consequences](behavioral-formulas.md#absent-references-and-value-obligations), strict definedness and parent cancellation. Exact temporal value-obligation/replacement comparisons still need their own execution and domain qualification. |
 | Group-cardinality/layout — adapter / frontend | `LayoutResolver` inserts a sibling-line separator; a leading `2..3` belongs to that line's group, not the preceding declaration. Same-indent expression continuation is rejected. Capture effective bounds without inventing authored provenance or changing Lean defaults; `group_layout` tests exact positive/negative candidates, and the capture tests retain the syntax rejection. |
 | Ambiguous super diagnostics — frontend | `ResolverInheritance.resolveN` carries ancestor paths into uniqueness checking. Missing/ambiguous names remain compiler rejections, distinct from unsupported input and semantic violations. The importer still admits only its guarded resolved hierarchy. |
-| Qualified supers and name precedence — frontend / comparison boundary | `resolveNSuper` chooses enclosing/global path roots, own before inherited children, and sibling before inherited plain-name supers. The source audit rejects qualified type paths; nested abstract/inherited lookup is outside S. The broader adoption/audit belongs to [compiler #129](https://github.com/kbak/clafer-compiler-lean/issues/129) and #128. Concrete supers remain permitted by richer Lean semantics despite the Haskell abstract-only check (S10). |
-| S9 resolution order — frontend | The updated static errata records the accepted [Ancestors-before-Targets decision](https://github.com/kbak/clafer-semantics/issues/121). The resolved semantic API does not implement lookup. This established decision is distinct from the newer qualified-super audit. |
+| Qualified supers and name precedence — frontend / comparison boundary | `resolveNSuper` chooses enclosing/global path roots, own before inherited children, and sibling before inherited plain-name supers. The source audit rejects qualified type paths; nested abstract/inherited lookup is outside S. The broader adoption/audit belongs to [compiler #129](https://github.com/gsdlab/clafer-compiler-lean/issues/129) and #128. Concrete supers remain permitted by richer Lean semantics despite the Haskell abstract-only check (S10). |
+| S9 resolution order — frontend | The updated static errata records the accepted [Ancestors-before-Targets decision](https://github.com/gsdlab/clafer-semantics/issues/121). The resolved semantic API does not implement lookup. This established decision is distinct from the newer qualified-super audit. |
 | Maps, JSON and dependencies — adapter | `Data.Map` replaces StringMap, preserving ascending UID extraction; aeson replaces json-builder. The [adapter assessment](#compiler-058-adapter-sources) records metadata order and decoded-string agreement, including differing backspace/form-feed escape bytes. The qualified route uses Stack 3.11.1/GHC 9.12.4 and its exact nightly lock; regenerated lexer/parser and removed dependencies do not relax identity checks. |
 | Static Alloy — oracle | `Common.setReferenceKey` selects the own or nearest inherited set reference, excludes at-most-one multiplicities and top-level abstracts, and is shared by both Alloy generators ([upstream #121](https://github.com/gsdlab/clafer/issues/121)/[upstream #125](https://github.com/gsdlab/clafer/issues/125)). Thus different subclafers may share a target without an abstract global key. The exporter passes the consumed UID map. Reference-bearing abstracts and inherited references remain outside S, so the strict receipt equations and Lean admission stay unchanged; fresh direct set/bag comparisons and raw out-of-fragment key observations exercise the boundary. |
 | Patterns and reference modifiers since the behavioral baseline — semantic correspondence | The [PR113 corrections](#pr113-modifier-and-pattern-revisions) are present: response-between covers later triggers, precedence-after uses the first opener, finaltarget fixes parent images, and combined modifiers survive. They align with the existing D2/D5 meanings. Historical mutant witnesses remain; source inspection does not supply unrestricted temporal backend agreement. |
@@ -1624,12 +1624,12 @@ uses the original repository revision and tools, never rewritten receipts.
 The [import protocol](resolved-import.md) and [bounded comparison contract](bounded-comparison.md)
 retain source-stability, solver, arithmetic and representation assumptions.
 
-Downstream [compiler #128](https://github.com/kbak/clafer-compiler-lean/issues/128)
+Downstream [compiler #128](https://github.com/gsdlab/clafer-compiler-lean/issues/128)
 consumes the accepted immutable semantics commit, this profile and the build
 identities, retaining its separate lookup prerequisite. Compiler
-[#125](https://github.com/kbak/clafer-compiler-lean/issues/125),
-[#126](https://github.com/kbak/clafer-compiler-lean/issues/126) and
-[#127](https://github.com/kbak/clafer-compiler-lean/issues/127) own absent-reference
+[#125](https://github.com/gsdlab/clafer-compiler-lean/issues/125),
+[#126](https://github.com/gsdlab/clafer-compiler-lean/issues/126) and
+[#127](https://github.com/gsdlab/clafer-compiler-lean/issues/127) own absent-reference
 adoption, initializer elaboration and final feature qualification.
 This profile does not complete those tasks or prove Haskell
 preservation.
@@ -1719,7 +1719,7 @@ immutable source text above controls reproducibility:
 - [Errata review dispositions](https://github.com/gsdlab/clafer/issues/111#issuecomment-6636751998): trace-wide scopes, fixed parent across lifetimes, transition attachment and effective-group change.
 - [Root and parent correction](https://github.com/gsdlab/clafer/issues/112#issuecomment-6641299178): synthetic static root versus temporal root, actual parents of abstract instances and explicit backend limits.
 
-The [adopted D1 disposition](https://github.com/kbak/clafer-semantics/issues/123#issuecomment-6684849831)
+The [adopted D1 disposition](https://github.com/gsdlab/clafer-semantics/issues/123#issuecomment-6684849831)
 selects captured identities/sets with current navigation, including the distinct
 standalone-this and direct-navigation behavior. The
 [formula contract](behavioral-formulas.md) records that deliberate departure from
@@ -1760,7 +1760,7 @@ does not emit its counterpart. This observed code difference is a comparison
 obligation, not a reproduced end-to-end backend failure or authority to weaken
 source reference coherence. The file hashes remain in the source tables.
 
-The [reviewed partial-domain disposition](https://github.com/kbak/clafer-semantics/issues/126#issuecomment-6687520296)
+The [reviewed partial-domain disposition](https://github.com/gsdlab/clafer-semantics/issues/126#issuecomment-6687520296)
 adds strict definedness to the adopted partial mathematical arithmetic. It checks
 all Boolean operands and domain members and all active observations in a temporal
 operator's uninterrupted parent interval; next checks only its next state,
@@ -1780,8 +1780,8 @@ That base profile requires an unsupported-form diagnostic and preserved resolved
 presence/value views; the extension below supersedes its initializer restriction.
 All implementations and proofs are independently authored.
 
-The later [initializer definedness decision](https://github.com/kbak/clafer-semantics/issues/169)
-and [collection presence-guard extension](https://github.com/kbak/clafer-semantics/issues/170)
+The later [initializer definedness decision](https://github.com/gsdlab/clafer-semantics/issues/169)
+and [collection presence-guard extension](https://github.com/gsdlab/clafer-semantics/issues/170)
 select declaration-level definedness guards for both single references and
 collections. The [candidate equations and exact proof boundary](behavioral-structure.md#candidate-initializer-equations)
 combine behavioral §5 Definitions 3–5 and §6.1 with T7/T9 birth/attachment
@@ -1796,10 +1796,10 @@ retaining the historical strict API and installed compiler pin.
 ## Initializer supported-form decisions
 
 The [initializer contract](behavioral-initializers.md) consolidates the accepted
-#170 decisions: [inherited clocks and bag target sets](https://github.com/kbak/clafer-semantics/issues/170#issuecomment-6828814089),
-[narrowing and explicit abstract multiplicities](https://github.com/kbak/clafer-semantics/issues/170#issuecomment-6829541813),
-[global initialization and scalar RHSs](https://github.com/kbak/clafer-semantics/issues/170#issuecomment-6831046961),
-and [ordinary defaulting and diagnostics](https://github.com/kbak/clafer-semantics/issues/170#issuecomment-6831423636).
+#170 decisions: [inherited clocks and bag target sets](https://github.com/gsdlab/clafer-semantics/issues/170#issuecomment-6828814089),
+[narrowing and explicit abstract multiplicities](https://github.com/gsdlab/clafer-semantics/issues/170#issuecomment-6829541813),
+[global initialization and scalar RHSs](https://github.com/gsdlab/clafer-semantics/issues/170#issuecomment-6831046961),
+and [ordinary defaulting and diagnostics](https://github.com/gsdlab/clafer-semantics/issues/170#issuecomment-6831423636).
 The clock/lifecycle foundation is behavioral §5 Definitions 2–5 and §6.1, T7/T9;
 structural heads, reference keys and multiplicities retain SoSyM §§5.3–5.5 and
 Appendix 3, with the separately adopted child-default evolution above.
@@ -1821,7 +1821,7 @@ The focused contract records exact assumptions and fixture scope. Production
 elaboration now composes these results with original-context transport and
 conditional finality agreement; the historical SoSyM profile is unchanged.
 
-The [completed environment review](https://github.com/kbak/clafer-semantics/issues/171)
+The [completed environment review](https://github.com/gsdlab/clafer-semantics/issues/171)
 fixes conjunctive inheritance, original RHS environments and temporal attachment,
 and the within-lifetime finality conditions. Its source provenance includes
 [`d275c97`](https://github.com/gsdlab/clafer/commit/d275c97c8b537a9bfb419b7c3ef2a01cf7cea18c)
@@ -1829,14 +1829,14 @@ for conjunctive inheritance and
 [`98682b8`](https://github.com/gsdlab/clafer/commit/98682b8f6e30ec7dba50d3e614f7604945031ef6)
 for the finality correction. Value conditions retain the complete formula's raw
 truth and strict domain, as exposed by the pinned
-[compiler condition evaluator](https://github.com/kbak/clafer-compiler-lean/blob/7c1f78ff7dc17c488e7d645a67d1441cffadc3b6/ClaferCompiler/SemanticsBridge/Behavioral/Expression.lean).
+[compiler condition evaluator](https://github.com/gsdlab/clafer-compiler-lean/blob/7c1f78ff7dc17c488e7d645a67d1441cffadc3b6/ClaferCompiler/SemanticsBridge/Behavioral/Expression.lean).
 The independent `InitializerTransport` constructor and its partial-observation
 proof cover that domain without adopting compiler code. These are semantic
 source correspondences, not executed backend comparisons or a full 0.5.8 upgrade.
 
 ## Explicit initializer clock selection
 
-[Issue #194](https://github.com/kbak/clafer-semantics/issues/194) selects authored
+[Issue #194](https://github.com/gsdlab/clafer-semantics/issues/194) selects authored
 per-instance/per-collection clocks independently of multiplicity. Behavioral §5
 Definitions 3–5 and §6.1 supply births, repeated lifetimes and temporal constraints;
 they do not supply this syntax extension. SoSyM §5.2, §5.3.4 and §5.5 continue to
@@ -1852,12 +1852,12 @@ multi-target RHS is an admitted constraint conflict. Such a form need not agree
 with aggregate `=` even on a constant trace. The old scalar/head-bound theorem
 retains its premises; the unconditional constant-trace theorem states per-head
 meaning. This disposition is recorded for
-[semantic review](https://github.com/kbak/clafer-semantics/issues/194#issuecomment-6950965748),
+[semantic review](https://github.com/gsdlab/clafer-semantics/issues/194#issuecomment-6950965748),
 not attributed to the papers or the pinned Haskell compiler.
 
 ## Absent-reference decision and consequences
 
-The [accepted absent-reference decision](https://github.com/kbak/clafer-semantics/issues/168#issuecomment-6812362878)
+The [accepted absent-reference decision](https://github.com/gsdlab/clafer-semantics/issues/168#issuecomment-6812362878)
 selects no reference tuples for absent instances, including never-live identities.
 Its A–F cases qualify the original examples: relational next-state equality
 retains the same identity and requires its presence when its parent survives;
@@ -1881,7 +1881,7 @@ empty-image, literal equality, strict-domain, counter and whole-model
 consequences; the [formula contract](behavioral-formulas.md#absent-references-and-value-obligations)
 states the hypotheses and fixture limits.
 
-The [comparison recorded on the decision](https://github.com/kbak/clafer-semantics/issues/168#issuecomment-6807930922)
+The [comparison recorded on the decision](https://github.com/gsdlab/clafer-semantics/issues/168#issuecomment-6807930922)
 reports that `AlloyLtl.genConstraints` at
 `gsdlab/clafer@d275c97c8b537a9bfb419b7c3ef2a01cf7cea18c` still guards reference
 constraints by head presence without imposing absent-head emptiness. This is
@@ -1892,10 +1892,10 @@ does not establish elimination of other symmetry-equivalent traces.
 
 ## Behavioral arithmetic comparison
 
-The [D3 conversion decision](https://github.com/kbak/clafer-semantics/issues/126#issuecomment-6685233729)
-and [scalar arithmetic decision](https://github.com/kbak/clafer-semantics/issues/126#issuecomment-6685442865)
+The [D3 conversion decision](https://github.com/gsdlab/clafer-semantics/issues/126#issuecomment-6685233729)
+and [scalar arithmetic decision](https://github.com/gsdlab/clafer-semantics/issues/126#issuecomment-6685442865)
 select finite integer-set sums and mathematical scalar arithmetic, with division
-and remainder undefined at zero. The [comparison audit](https://github.com/kbak/clafer-semantics/issues/126#issuecomment-6685412556)
+and remainder undefined at zero. The [comparison audit](https://github.com/gsdlab/clafer-semantics/issues/126#issuecomment-6685412556)
 records backend differences and the limits of its executable evidence.
 
 Additional files from the same pinned Clafer candidate:
@@ -1956,7 +1956,7 @@ No source pin, historical SoSyM checkpoint or static oracle is changed.
 
 ## Empty-collection language extension
 
-The adopted [empty-set decision](https://github.com/kbak/clafer-semantics/issues/134)
+The adopted [empty-set decision](https://github.com/gsdlab/clafer-semantics/issues/134)
 extends SoSyM Appendix 4/Figure 28 with an explicit typed empty collection.
 [Alloy's Subtypes and Relational Expressions sections](https://alloytools.org/spec.html)
 and [Edwards, Jackson and Torlak (2004), §4](https://groups.csail.mit.edu/sdg/pubs/2004/typeSystem.pdf)
@@ -2043,9 +2043,9 @@ records later supplementary corrections without adopting their compiler pin.
   `desugarSequence`, `precondition`, `step`) distinguishes declaration attachment,
   entry guards and required suffixes. Lines 414–457 (`translateTmpPatterns`)
   supply the complete comparison inventory, not an assumed correctness oracle.
-- D2's [response-between correction](https://github.com/kbak/clafer-semantics/issues/127#issuecomment-6689325093)
+- D2's [response-between correction](https://github.com/gsdlab/clafer-semantics/issues/127#issuecomment-6689325093)
   moves the p implication inside the interval obligation. The
-  [after-precedence correction](https://github.com/kbak/clafer-semantics/issues/127#issuecomment-6689399331)
+  [after-precedence correction](https://github.com/gsdlab/clafer-semantics/issues/127#issuecomment-6689399331)
   prevents selecting a later q to discard a violation. `Patterns.response_interval`
   and `first_opener` give event-level characterizations; `PatternExamples`
   reproduces the distinguishing behavior of both pinned expansion shapes.
@@ -2059,7 +2059,7 @@ records later supplementary corrections without adopting their compiler pin.
   `inherited_ref_mutation` and `inherited_shallow_final` retain owner and depth
   boundaries. This is a documented compiler mismatch, not paper equivalence.
 
-The [accepted finality reduction](https://github.com/kbak/clafer-semantics/issues/192)
+The [accepted finality reduction](https://github.com/gsdlab/clafer-semantics/issues/192)
 uses behavioral §5 Definitions 3–5 and §§6.1–6.2 p.2:32 together with that D5
 completion. `ModifierLowering` reuses the existing adjacent-stability and
 expansion proofs, then eliminates rich modifiers and lifetime anchors into
@@ -2071,7 +2071,7 @@ core boundary and witnesses. The
 [compiler discussion](https://github.com/gsdlab/clafer/issues/127) motivates this
 reduction but supplies neither its correctness definition nor an attribution of
 `finalref`/`finaltarget` to the paper. Executable lowering and interchange remain
-[downstream work](https://github.com/kbak/clafer-compiler-lean/issues/143).
+[downstream work](https://github.com/gsdlab/clafer-compiler-lean/issues/143).
 
 The direct interval/sequence meanings and syntax expansions are separately defined
 and proved equal for both source signs. The complete thirty-cell finite witnesses
@@ -2124,8 +2124,8 @@ carry these exclusions, or review a compiler correction that preserves binding-t
 values and strict RHS definedness. Changing the normative language meaning would
 require a separate explicit decision; this source comparison does not supply one.
 
-[Issue #174](https://github.com/kbak/clafer-semantics/issues/174) owns the investigation
-and execution evidence; [the 0.5.8 upgrade](https://github.com/kbak/clafer-semantics/issues/175)
+[Issue #174](https://github.com/gsdlab/clafer-semantics/issues/174) owns the investigation
+and execution evidence; [the 0.5.8 upgrade](https://github.com/gsdlab/clafer-semantics/issues/175)
 consumes this disposition. The [retained comparison inputs](../tests/fixtures/temporal-let/README.md)
 identify the distinguishing models and replay assumptions. The checked
 `Formula.letSet_next_of_stable` law is limited to
@@ -2147,7 +2147,7 @@ comparisons. They do not rewrite `behavioral-0.5.7-candidate/v1` or the historic
 | Response between | `translateTmpPatterns` tests p only at q. | [`b2875f35916337f4b7945ab6451b019c59fbbc76`](https://github.com/gsdlab/clafer/commit/b2875f35916337f4b7945ab6451b019c59fbbc76) moves the implication inside the until interval in `Desugarer.hs`; `pinnedBetween` and `between_late_trigger_regression` retain the old shape. |
 | Precedence after | `translateTmpPatterns` may choose a later q. | The same `b2875f3` patch requires the first q. `pinnedAfterPrecedence` and `first_opener_regression` retain the historical shape; `root_attachment_not_initially` distinguishes repeated root evaluations from one anchored evaluation. |
 | Parent target image | `AlloyLtl.hs` emits per-head equality for both reference modifiers. | `b2875f3` adds parent-scoped image equality and keeps per-head equality for finalref, including inherited owner lookup. Existing swap witnesses and `ModifierBoundaryExamples` distinguish assignments, target sets, multiplicities, and head replacement. |
-| Combined reference modifiers | `desugarRefModifier` retains only the first reference modifier, represented by `Maybe` fields. | [`8a12ae70b7c44a10ee45bcf34f45cd5abe335e60`](https://github.com/gsdlab/clafer/commit/8a12ae70b7c44a10ee45bcf34f45cd5abe335e60) changes direct/inherited IR fields to lists, deduplicates parsed modifiers and checks membership in the generator. Lean's semantic input is already a set; effective obligations are conjoined. Spelling order and repeated-token parsing belong to [compiler modifier elaboration](https://github.com/kbak/clafer-compiler-lean/issues/76). |
+| Combined reference modifiers | `desugarRefModifier` retains only the first reference modifier, represented by `Maybe` fields. | [`8a12ae70b7c44a10ee45bcf34f45cd5abe335e60`](https://github.com/gsdlab/clafer/commit/8a12ae70b7c44a10ee45bcf34f45cd5abe335e60) changes direct/inherited IR fields to lists, deduplicates parsed modifiers and checks membership in the generator. Lean's semantic input is already a set; effective obligations are conjoined. Spelling order and repeated-token parsing belong to [compiler modifier elaboration](https://github.com/gsdlab/clafer-compiler-lean/issues/76). |
 
 The [`96b5264452a6c82b53e24c22160bfcf1b48a31bd` fixture patch](https://github.com/gsdlab/clafer/commit/96b5264452a6c82b53e24c22160bfcf1b48a31bd)
 adds `finalref finaltarget` to an inherited reference and the reverse spelling to
@@ -2157,7 +2157,7 @@ the admitted Lean witnesses supply those boundaries without claiming parser test
 
 [`9a0f16ed18bdfb5277bedcc6577731f4b422be77`](https://github.com/gsdlab/clafer/commit/9a0f16ed18bdfb5277bedcc6577731f4b422be77)
 adds temporal explicit output and containment-qualified nested assertion domains.
-Explicit normalization belongs to [the downstream compiler task](https://github.com/kbak/clafer-compiler-lean/issues/86);
+Explicit normalization belongs to [the downstream compiler task](https://github.com/gsdlab/clafer-compiler-lean/issues/86);
 this comparison adds no semantics parser or external UID/schema migration.
 Reading these patches is not execution of the newer Haskell compiler or adoption
 of its toolchain. Historical mutant names, source pins and execution receipts
@@ -2173,10 +2173,10 @@ This historical comparison retained the primary `behavioral-0.5.7-candidate/v1` 
 dispositions. The separate compiler comparison profile
 `behavioral-pr113-c7a2fb7/v1` pins
 [`c7a2fb7d0ba601f52efeac459d12f859a40580fe`](https://github.com/gsdlab/clafer/commit/c7a2fb7d0ba601f52efeac459d12f859a40580fe).
-Its immutable [downstream source ledger](https://github.com/kbak/clafer-compiler-lean/blob/b68c30b765756adc508cde7485061fa2aaed8966/docs/sources.md#pr113-union-and-root-binding-delta)
-and [workflow comparison contract](https://github.com/kbak/clafer-compiler-lean/blob/b68c30b765756adc508cde7485061fa2aaed8966/docs/behavioral-source.md#source-candidate-and-haskell-comparison-disposition)
+Its immutable [downstream source ledger](https://github.com/gsdlab/clafer-compiler-lean/blob/b68c30b765756adc508cde7485061fa2aaed8966/docs/sources.md#pr113-union-and-root-binding-delta)
+and [workflow comparison contract](https://github.com/gsdlab/clafer-compiler-lean/blob/b68c30b765756adc508cde7485061fa2aaed8966/docs/behavioral-source.md#source-candidate-and-haskell-comparison-disposition)
 retain the complete revision inventory, tool identities and comparison boundaries.
-The [accepted compiler qualification](https://github.com/kbak/clafer-compiler-lean/issues/79)
+The [accepted compiler qualification](https://github.com/gsdlab/clafer-compiler-lean/issues/79)
 owns the execution and acceptance records; they are not fresh execution of those
 compiler revisions by this semantics repository.
 
@@ -2250,7 +2250,7 @@ Covers:
 
 The [past-time contract](behavioral-past.md) extends the behavioral paper §5
 Definitions 3–5 / §6.1 with independently defined history intervals. The
-[selected lifetime decision](https://github.com/kbak/clafer-semantics/issues/187)
+[selected lifetime decision](https://github.com/gsdlab/clafer-semantics/issues/187)
 bounds history by the original attachment's parent's current lifetime. This
 mirrors the existing future attachment and permits events before a child's birth;
 an absent parent separates histories. Context-lifetime anchors retain their
@@ -2274,13 +2274,13 @@ describes the representation boundary. These source observations do not establis
 Lean/compiler agreement or qualify a newer Haskell release. The existing
 [selected compiler/profile](#qualified-058-source-and-comparison-profile) is unchanged.
 
-The [selected integration](https://github.com/kbak/clafer-semantics/issues/188#issuecomment-6924419619)
+The [selected integration](https://github.com/gsdlab/clafer-semantics/issues/188#issuecomment-6924419619)
 adds signed source/core preservation, strict partial history domains, guarded
 initializer lowering and finite machines with exact reachable-orbit search.
 Ordinary implication still cannot erase source definedness, and equal lasso slots
 are not identified when their history states differ. The independent interval
 meanings, kernel-checked composition theorems and executable regressions are
-separate evidence. [Downstream adoption](https://github.com/kbak/clafer-compiler-lean/issues/141)
+separate evidence. [Downstream adoption](https://github.com/gsdlab/clafer-compiler-lean/issues/141)
 must preserve the same attachment and partial-domain assumptions.
 
 ## Aggregate abstract multiplicity
@@ -2288,7 +2288,7 @@ must preserve the same attachment and partial-domain assumptions.
 <!-- [impl->req~behavioral-source-correspondence~1] -->
 
 The [aggregate abstract contract](abstract-multiplicity.md) implements the
-accepted [issue #193 decision](https://github.com/kbak/clafer-semantics/issues/193)
+accepted [issue #193 decision](https://github.com/gsdlab/clafer-semantics/issues/193)
 and [proposal/paper comparison](https://github.com/gsdlab/clafer/issues/129#issuecomment-6921561554).
 SoSyM §5.2 (PDF p.14) supplies interval multiplicity; §5.3.4 (PDF p.15)
 and §5.5 (PDF p.17) supply abstract views and shared-object inheritance.

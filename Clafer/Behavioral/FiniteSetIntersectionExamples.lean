@@ -9,7 +9,7 @@ public import Mathlib.Tactic.FinCases
 # Concrete witnesses and counterexamples for finite-domain set intersection, clique cover, and monotonic lookup rewrites
 
 Kernel-checked positive witnesses and negative counterexamples for
-`Clafer.Behavioral.FiniteSetIntersection` (`kbak/clafer-semantics#447`,
+`Clafer.Behavioral.FiniteSetIntersection` (`gsdlab/clafer-semantics#447`,
 `gsdlab/chocosolver#194` / PR #222):
 
 1. Exact PB lowering across all six `CardOp`s and extreme bounds `k ∈ {-1, 0, 1, 5}`,

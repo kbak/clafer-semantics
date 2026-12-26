@@ -8,7 +8,7 @@ for requirement links beside individual definitions, proofs and tests. The
 [key proved properties](proved-properties.md) give a reader-facing selection of
 the main guarantees with their hypotheses and exact declaration links.
 
-The repository `kbak/clafer-semantics` contains one Lake package, `clafer`, with sibling
+The repository `gsdlab/clafer-semantics` contains one Lake package, `clafer`, with sibling
 public roots. Imports flow `Clafer -> FormalCD -> DPGraph -> Mathlib`.
 
 | Layer | Responsibility | Public entrypoint |
@@ -200,7 +200,7 @@ project declarations, including unimported helpers.
 ## DP-graph representation decision
 
 Keep Mathlib `Quiver`, `Prefunctor` and bundled `Quiv` for SoSyM Appendix 2
-Definitions 6–10. The [graph representation assessment issue](https://github.com/kbak/clafer-semantics/issues/13)
+Definitions 6–10. The [graph representation assessment issue](https://github.com/gsdlab/clafer-semantics/issues/13)
 records the acceptance evidence and dependency-cost comparison. The delivered
 [core requirements](spec.md#graphs-signatures-and-typed-declarations) and
 [core representation](../DPGraph/Basic.lean) state the checked contract.
@@ -240,7 +240,7 @@ preservation and larger semantic universes.
 Retain the current `Mathlib.CategoryTheory.Category.Quiv` import and both
 dependency pins. That module includes category, adjunction and path-category
 machinery beyond the smaller `Mathlib.Combinatorics.Quiver.Prefunctor` import.
-The [representation assessment](https://github.com/kbak/clafer-semantics/issues/13) measures the exact imported environments, cached import
+The [representation assessment](https://github.com/gsdlab/clafer-semantics/issues/13) measures the exact imported environments, cached import
 processes and rebuilding each named Mathlib module with cached prerequisites.
 
 Retained and fresh full validation runs assess a fresh project build with pinned
@@ -257,12 +257,12 @@ end-to-end comparison including adapters, build/kernel checks and public API
 compatibility. Reassess if supported-runner validation approaches its budget or
 a separately scoped syntax-only consumer needs smaller imports. Measurements,
 commands, source identities and review results are retained with the
-[representation review PR](https://github.com/kbak/clafer-semantics/pull/39).
+[representation review PR](https://github.com/gsdlab/clafer-semantics/pull/39).
 
 The original representation criteria are met by the delivered core and its
-witnesses. The [formalization roadmap issue](https://github.com/kbak/clafer-semantics/issues/2)
+witnesses. The [formalization roadmap issue](https://github.com/gsdlab/clafer-semantics/issues/2)
 retains the dependency and acceptance history. The
-[self-description and telematics PR](https://github.com/kbak/clafer-semantics/pull/38)
+[self-description and telematics PR](https://github.com/gsdlab/clafer-semantics/pull/38)
 establishes the bounded results described below; neither semantic
 self-instantiation nor global pushout existence follows.
 
@@ -423,13 +423,13 @@ closure does not strengthen a theorem: the [proof-status table](#theorem-stateme
 states what is proved and what remains outside scope.
 
 The [GitHub Project](https://github.com/users/kbak/projects/2),
-[three phase milestones](https://github.com/kbak/clafer-semantics/milestones?state=all)
-and [formalization roadmap issue](https://github.com/kbak/clafer-semantics/issues/2)
+[three phase milestones](https://github.com/gsdlab/clafer-semantics/milestones?state=all)
+and [formalization roadmap issue](https://github.com/gsdlab/clafer-semantics/issues/2)
 retain planning and acceptance history. The
-[source-audit and roadmap PR](https://github.com/kbak/clafer-semantics/pull/40)
-and [supporting-source assessment PR](https://github.com/kbak/clafer-semantics/pull/43)
+[source-audit and roadmap PR](https://github.com/gsdlab/clafer-semantics/pull/40)
+and [supporting-source assessment PR](https://github.com/gsdlab/clafer-semantics/pull/43)
 record their documentation acceptance. The
-[supporting-source research issue](https://github.com/kbak/clafer-semantics/issues/41)
+[supporting-source research issue](https://github.com/gsdlab/clafer-semantics/issues/41)
 retains the bounded assessment and conditions for further research.
 
 Covers:
@@ -437,9 +437,9 @@ Covers:
 
 | Layer | Construction order (links to planning issues) | Delivered result and limit |
 | --- | --- | --- |
-| Reusable DP-graphs | [Graph representation](https://github.com/kbak/clafer-semantics/issues/13) → [typed declarations and maps](https://github.com/kbak/clafer-semantics/issues/14) → [category and model restriction](https://github.com/kbak/clafer-semantics/issues/15), with [split restriction laws](https://github.com/kbak/clafer-semantics/issues/28) and [conditional pushouts](https://github.com/kbak/clafer-semantics/issues/30). Separately, [link-preserving spans](https://github.com/kbak/clafer-semantics/issues/4) support [concrete predicate meanings](https://github.com/kbak/clafer-semantics/issues/16). | The [DPGraph API](../DPGraph.lean) remains independently importable; pushout and amalgamation results require a supplied carrier pushout. |
-| Formal class diagrams | Concrete predicates → [CD structure and morphisms](https://github.com/kbak/clafer-semantics/issues/17) → [metamodel vocabulary and disciplines](https://github.com/kbak/clafer-semantics/issues/18) → [bounded self-description and telematics](https://github.com/kbak/clafer-semantics/issues/19). | The [FormalCD API](../FormalCD.lean) covers metadata, compatible vocabulary and Figure 21c; [Telematics examples](../FormalCD/Telematics/Examples.lean) give guarded Figure 21b models. The separate [restricted realization](metamodel-realization.md) proves a bounded semantic self-instance under its canonical context; syntactic self-description alone does not imply it. |
-| Structural Clafer | [Resolved syntax and Shapes](https://github.com/kbak/clafer-semantics/issues/3) support [MCS disciplines](https://github.com/kbak/clafer-semantics/issues/20) and [typed constraints](https://github.com/kbak/clafer-semantics/issues/21), then [Compile](https://github.com/kbak/clafer-semantics/issues/22), [resolved-referent gluing](https://github.com/kbak/clafer-semantics/issues/23) and [representative integration](https://github.com/kbak/clafer-semantics/issues/24). | [Compile](compile.md) and gluing retain their input and default-completeness assumptions. [Representative models](representative-models.md) check structure, xor groups and version attachment. [Core denotation](constraint-denotation.md) and [selected preservation](constraint-preservation.md) connect typed bodies to predicate satisfaction; the [complete Appendix 6 model](telematics.md) supplies simultaneous satisfaction for one concrete model. Textual elaboration and unrestricted compiler correctness remain outside these results. |
+| Reusable DP-graphs | [Graph representation](https://github.com/gsdlab/clafer-semantics/issues/13) → [typed declarations and maps](https://github.com/gsdlab/clafer-semantics/issues/14) → [category and model restriction](https://github.com/gsdlab/clafer-semantics/issues/15), with [split restriction laws](https://github.com/gsdlab/clafer-semantics/issues/28) and [conditional pushouts](https://github.com/gsdlab/clafer-semantics/issues/30). Separately, [link-preserving spans](https://github.com/gsdlab/clafer-semantics/issues/4) support [concrete predicate meanings](https://github.com/gsdlab/clafer-semantics/issues/16). | The [DPGraph API](../DPGraph.lean) remains independently importable; pushout and amalgamation results require a supplied carrier pushout. |
+| Formal class diagrams | Concrete predicates → [CD structure and morphisms](https://github.com/gsdlab/clafer-semantics/issues/17) → [metamodel vocabulary and disciplines](https://github.com/gsdlab/clafer-semantics/issues/18) → [bounded self-description and telematics](https://github.com/gsdlab/clafer-semantics/issues/19). | The [FormalCD API](../FormalCD.lean) covers metadata, compatible vocabulary and Figure 21c; [Telematics examples](../FormalCD/Telematics/Examples.lean) give guarded Figure 21b models. The separate [restricted realization](metamodel-realization.md) proves a bounded semantic self-instance under its canonical context; syntactic self-description alone does not imply it. |
+| Structural Clafer | [Resolved syntax and Shapes](https://github.com/gsdlab/clafer-semantics/issues/3) support [MCS disciplines](https://github.com/gsdlab/clafer-semantics/issues/20) and [typed constraints](https://github.com/gsdlab/clafer-semantics/issues/21), then [Compile](https://github.com/gsdlab/clafer-semantics/issues/22), [resolved-referent gluing](https://github.com/gsdlab/clafer-semantics/issues/23) and [representative integration](https://github.com/gsdlab/clafer-semantics/issues/24). | [Compile](compile.md) and gluing retain their input and default-completeness assumptions. [Representative models](representative-models.md) check structure, xor groups and version attachment. [Core denotation](constraint-denotation.md) and [selected preservation](constraint-preservation.md) connect typed bodies to predicate satisfaction; the [complete Appendix 6 model](telematics.md) supplies simultaneous satisfaction for one concrete model. Textual elaboration and unrestricted compiler correctness remain outside these results. |
 
 ### Nine architectural decision areas
 

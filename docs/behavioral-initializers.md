@@ -1,13 +1,13 @@
 # Initializer contract
 
 This contract defines the hard initializer extension adopted in the
-[definedness](https://github.com/kbak/clafer-semantics/issues/169),
-[supported-form](https://github.com/kbak/clafer-semantics/issues/170) and
-[environment/lifetime](https://github.com/kbak/clafer-semantics/issues/171)
+[definedness](https://github.com/gsdlab/clafer-semantics/issues/169),
+[supported-form](https://github.com/gsdlab/clafer-semantics/issues/170) and
+[environment/lifetime](https://github.com/gsdlab/clafer-semantics/issues/171)
 reviews. These are constraints on a trace; they neither assign values in sequence
 nor provide overridable defaults. The **initializer-clocks/v1** extension adds
 independent clock selection over [aggregate abstract multiplicity](abstract-multiplicity.md),
-as specified in [#194](https://github.com/kbak/clafer-semantics/issues/194). Production `Initializers.elaborate` selects the
+as specified in [#194](https://github.com/gsdlab/clafer-semantics/issues/194). Production `Initializers.elaborate` selects the
 accepted clocks and diagnostics. Its generated expansion is proved equivalent to
 the independent [equations](behavioral-structure.md#candidate-initializer-equations).
 The historical strict-implication and `:=` rejection API is explicitly retained in
@@ -36,7 +36,7 @@ including zero, optional, exact, finite-range and unbounded intervals. Invalid
 ranges are still rejected first; per-instance abstract scalar admission still
 applies after clock selection. Neither the head bound nor RHS size changes an
 explicit clock. The compiler spelling proposed in
-[the grammar discussion](https://github.com/kbak/clafer-semantics/issues/194#issuecomment-6949122683)
+[the grammar discussion](https://github.com/gsdlab/clafer-semantics/issues/194#issuecomment-6949122683)
 is `:= each e` / `:= together e`; this resolved API implements no keyword grammar.
 
 With no explicit choice, retain this shorthand table exactly:
@@ -230,7 +230,7 @@ equality to `1,2` succeeds while `:= each 1,2` fails. Therefore a frontend must
 not erase an explicit instance choice in a static-first pass.
 
 This compatibility boundary is the
-[explicit disposition for review](https://github.com/kbak/clafer-semantics/issues/194#issuecomment-6950965748).
+[explicit disposition for review](https://github.com/gsdlab/clafer-semantics/issues/194#issuecomment-6950965748).
 It extends the expressible forms without changing `=`, general strict Boolean
 meaning, or any old supported shorthand. Collection static agreement still uses
 `collection_constant` and `global_static`, with their live/context/head/target/RHS
@@ -313,7 +313,7 @@ head/target views from valid traces, proves shared inherited targets, and obtain
 original environments from fibers. Effective inheritance retains the complete
 authored obligation, including clock, RHS and scope. `Bundle` conjoins obligations;
 its permutation theorem states simultaneous constraint meaning. Qualified or
-same-name super lookup remains [compiler #129](https://github.com/kbak/clafer-compiler-lean/issues/129).
+same-name super lookup remains [compiler #129](https://github.com/gsdlab/clafer-compiler-lean/issues/129).
 A replacement parent cannot own the old child identity; fixed ownership requires
 a different child with a fresh birth obligation.
 
@@ -347,7 +347,7 @@ obligations do not override each other. Reference lookup, source order or names
 cannot introduce an override policy.
 
 Frontend construction of resolved input, static-first temporal classification,
-backend preservation and [temporal-let reference compatibility](https://github.com/kbak/clafer-semantics/issues/174)
+backend preservation and [temporal-let reference compatibility](https://github.com/gsdlab/clafer-semantics/issues/174)
 remain downstream. The present transport preserves the adopted captured-value
 semantics and does not assert agreement with Haskell substitution. Pure assertions
 remain separate from model constraints, and soft constraints/default optimization
